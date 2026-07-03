@@ -22,6 +22,18 @@ const Footer = () => {
           content: '';
           position: absolute;
           top: 0;
+          left: 50%;
+          width: min(320px, 48vw);
+          height: 22px;
+          transform: translateX(-50%);
+          border-top: 1px solid rgba(247,55,79,0.42);
+          border-radius: 50% 50% 0 0;
+          background: radial-gradient(ellipse at top, rgba(247,55,79,0.08), transparent 62%);
+        }
+        .site-footer::after {
+          content: '';
+          position: absolute;
+          top: 0;
           left: 0;
           right: 0;
           height: 1px;

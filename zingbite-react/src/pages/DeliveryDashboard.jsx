@@ -1,15 +1,35 @@
-import React, { useState, useEffect, useContext, useMemo, useCallback, useRef } from 'react';
+import React, { useState, useEffect, useContext, useMemo } from 'react';
 import axios from 'axios';
 import { AuthContext } from '../context/AuthContext';
 import { useNavigate } from 'react-router-dom';
 import { useModal } from '../context/ModalContext';
-import { Bike, CheckCircle2, Navigation, IndianRupee, Loader, AlertTriangle, MapPin, ClipboardCheck, LogOut, MessageSquare, ChevronRight } from 'lucide-react';
+import {
+  Activity,
+  ArrowDown,
+  Bike,
+  CheckCircle2,
+  Clock,
+  Navigation,
+  IndianRupee,
+  Loader,
+  AlertTriangle,
+  MapPin,
+  ClipboardCheck,
+  LogOut,
+  MessageSquare,
+  ChevronRight,
+  PackageCheck,
+  Radio,
+  Route,
+  ShieldCheck,
+  Sparkles,
+  WalletCards
+} from 'lucide-react';
 import ChatWidget from '../components/ChatWidget';
 import useSSE from '../hooks/useSSE';
 import useLeaflet from '../hooks/useLeaflet';
 
 const DELIVERY_LIST_PAGE_SIZE = 4;
-const FETCH_DEBOUNCE_MS = 5000;
 const DEFAULT_RESTAURANT_COORDS = [12.9716, 77.5946];
 const DEFAULT_CUSTOMER_COORDS = [12.9821, 77.6085];
 
@@ -91,8 +111,32 @@ const interpolatePolyline = (points, progressPercent) => {
   return points[points.length - 1];
 };
 
+const FallbackDeliveryMap = ({ order, currentLat, currentLng, isRealGPS }) => (
+  <div className="fallback-route-map" role="img" aria-label="Delivery route preview">
+    <div className="fallback-map-grid" />
+    <div className="fallback-route-line" />
+    <div className="fallback-route-pulse" />
+    <div className="fallback-pin fallback-pin-kitchen">
+      <span>K</span>
+      <strong>{order?.restaurantName || 'Kitchen'}</strong>
+    </div>
+    <div className="fallback-pin fallback-pin-rider">
+      <span>R</span>
+      <strong>{isRealGPS ? 'Live rider' : 'Projected rider'}</strong>
+    </div>
+    <div className="fallback-pin fallback-pin-customer">
+      <span>C</span>
+      <strong>{order?.customerName || 'Customer'}</strong>
+    </div>
+    <div className="fallback-map-note">
+      <strong>Route preview active</strong>
+      <span>{currentLat.toFixed(5)}, {currentLng.toFixed(5)}</span>
+    </div>
+  </div>
+);
+
 const ActiveDeliveryMap = React.memo(({ order }) => {
-  const { leafletLoaded, L } = useLeaflet();
+  const { leafletLoaded, leafletError, L } = useLeaflet();
   const mapRef = React.useRef(null);
   const mapInstanceRef = React.useRef(null);
   const riderMarkerRef = React.useRef(null);
@@ -101,6 +145,16 @@ const ActiveDeliveryMap = React.memo(({ order }) => {
   const routePolylineRef = React.useRef(null);
   const polylineFMRef = React.useRef(null);
   const polylineLMRef = React.useRef(null);
+  const hasFitBoundsRef = React.useRef(false);
+  const [loadWaitExpired, setLoadWaitExpired] = React.useState(false);
+
+  useEffect(() => {
+    setLoadWaitExpired(false);
+    if (leafletLoaded) return undefined;
+
+    const timeoutId = setTimeout(() => setLoadWaitExpired(true), 3500);
+    return () => clearTimeout(timeoutId);
+  }, [leafletLoaded, order?.orderId]);
 
   // Initialize Map
   useEffect(() => {
@@ -136,9 +190,14 @@ const ActiveDeliveryMap = React.memo(({ order }) => {
         routePolylineRef.current = null;
         polylineFMRef.current = null;
         polylineLMRef.current = null;
+        hasFitBoundsRef.current = false;
       }
     };
   }, [leafletLoaded, order?.orderId, L]);
+
+  useEffect(() => {
+    hasFitBoundsRef.current = false;
+  }, [order?.orderId]);
 
   // Resolve current coordinates
   const restaurantCoords = useMemo(
@@ -153,8 +212,6 @@ const ActiveDeliveryMap = React.memo(({ order }) => {
     () => getOrderLatLng(order, 'riderLat', 'riderLon', restaurantCoords),
     [order?.riderLat, order?.riderLon, restaurantCoords]
   );
-  const [restaurantLat, restaurantLng] = restaurantCoords;
-  const [customerLat, customerLng] = customerCoords;
 
   let currentLat = riderBaseCoords[0];
   let currentLng = riderBaseCoords[1];
@@ -203,24 +260,24 @@ const ActiveDeliveryMap = React.memo(({ order }) => {
 
     // 1. Setup Icons
     const restaurantIcon = L.divIcon({
-      html: `<div style="font-size: 24px; text-align: center; line-height: 24px;">🍳</div>`,
+      html: '<div class="delivery-map-pin kitchen">K</div>',
       className: 'custom-map-marker-restaurant',
-      iconSize: [24, 24],
-      iconAnchor: [12, 12]
+      iconSize: [30, 30],
+      iconAnchor: [15, 15]
     });
 
     const customerIcon = L.divIcon({
-      html: `<div style="font-size: 24px; text-align: center; line-height: 24px;">🏠</div>`,
+      html: '<div class="delivery-map-pin customer">C</div>',
       className: 'custom-map-marker-customer',
-      iconSize: [24, 24],
-      iconAnchor: [12, 12]
+      iconSize: [30, 30],
+      iconAnchor: [15, 15]
     });
 
     const riderIcon = L.divIcon({
-      html: `<div style="font-size: 28px; text-align: center; line-height: 28px; filter: drop-shadow(0 2px 4px rgba(0,0,0,0.3));">🛵</div>`,
+      html: '<div class="delivery-map-pin rider">R</div>',
       className: 'custom-map-marker-rider',
-      iconSize: [28, 28],
-      iconAnchor: [14, 14]
+      iconSize: [34, 34],
+      iconAnchor: [17, 17]
     });
 
     // 2. Keep pins on the actual backend coordinates; route geometry may be road-snapped.
@@ -270,21 +327,25 @@ const ActiveDeliveryMap = React.memo(({ order }) => {
       polylineLMRef.current = L.polyline(latlngsLM, { color: '#8b5cf6', weight: 4, opacity: 0.8, dashArray: '6, 6' }).addTo(map);
     }
 
-    // 6. Fit map bounds to cover all points
-    const bounds = L.latLngBounds([
-      [currentLat, currentLng],
-      restCoords,
-      custCoords,
-      ...latlngsFM,
-      ...latlngsLM
-    ]);
-    map.fitBounds(bounds, { padding: [40, 40] });
+    // 6. Fit map bounds once per order. After that, keep rider zoom/pan untouched.
+    if (!hasFitBoundsRef.current) {
+      const bounds = L.latLngBounds([
+        [currentLat, currentLng],
+        restCoords,
+        custCoords,
+        ...latlngsFM,
+        ...latlngsLM
+      ]);
+      map.fitBounds(bounds, { padding: [40, 40] });
+      hasFitBoundsRef.current = true;
+    }
 
   }, [leafletLoaded, order?.pathFM, order?.pathLM1, currentLat, currentLng, restaurantCoords, customerCoords, order?.orderId, order?.gpsCoordinates, order?.status, order?.gpsProgress, L]);
 
   const mapWrapperStyle = useMemo(() => ({
-    height: '200px', position: 'relative', marginTop: '16px', borderRadius: '8px', overflow: 'hidden', border: '1px solid var(--border-medium)'
+    height: 'clamp(320px, 48vh, 520px)', minHeight: '320px', position: 'relative', marginTop: '12px', borderRadius: '8px', overflow: 'hidden', border: '1px solid var(--border-medium)'
   }), []);
+  const showFallbackMap = Boolean(leafletError || (!leafletLoaded && loadWaitExpired));
 
   return (
     <div className="map-wrapper" style={mapWrapperStyle}>
@@ -301,7 +362,7 @@ const ActiveDeliveryMap = React.memo(({ order }) => {
         zIndex: 10,
         boxShadow: '0 2px 4px rgba(0,0,0,0.1)'
       }}>
-        {isRealGPS ? '🔴 LIVE GPS MAP' : '📍 PROJECTED ROUTE MAP'}
+        {isRealGPS ? 'LIVE GPS MAP' : 'PROJECTED ROUTE MAP'}
       </div>
       
       {leafletLoaded && (
@@ -315,11 +376,20 @@ const ActiveDeliveryMap = React.memo(({ order }) => {
         />
       )}
 
-      {!leafletLoaded && (
+      {!leafletLoaded && showFallbackMap && (
+        <FallbackDeliveryMap
+          order={order}
+          currentLat={currentLat}
+          currentLng={currentLng}
+          isRealGPS={isRealGPS}
+        />
+      )}
+
+      {!leafletLoaded && !showFallbackMap && (
         <div style={{ position: 'absolute', top: 0, left: 0, width: '100%', height: '100%', display: 'flex', flexDirection: 'column', justifyContent: 'center', alignItems: 'center', background: '#f4f6f8', gap: '8px', zIndex: 5 }}>
           <Loader size={20} className="spin" style={{ color: '#8b5cf6' }} />
           <span style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-secondary)' }}>
-            Loading Leaflet Interactive Map...
+            Loading interactive map...
           </span>
         </div>
       )}
@@ -365,7 +435,6 @@ const DeliveryDashboard = () => {
   const [activeChatOrderId, setActiveChatOrderId] = useState(null);
   const [visibleAvailableCount, setVisibleAvailableCount] = useState(DELIVERY_LIST_PAGE_SIZE);
   const [visibleActiveCount, setVisibleActiveCount] = useState(DELIVERY_LIST_PAGE_SIZE);
-  const [visibleCompletedCount, setVisibleCompletedCount] = useState(DELIVERY_LIST_PAGE_SIZE);
   const [activeTab, setActiveTab] = useState('tasks');
   const [searchTerm, setSearchTerm] = useState('');
   const [expandedOrders, setExpandedOrders] = useState({});
@@ -520,17 +589,6 @@ const DeliveryDashboard = () => {
     }
   };
 
-  const lastFetchRef = useRef(0);
-
-  const debouncedFetchDeliveryData = useCallback((isBackground = false) => {
-    const now = Date.now();
-    if (isBackground && (now - lastFetchRef.current < FETCH_DEBOUNCE_MS)) {
-      return;
-    }
-    lastFetchRef.current = now;
-    fetchDeliveryData(isBackground);
-  }, []);
-
   useEffect(() => {
     if (authLoading) return;
     if (!user) {
@@ -556,7 +614,9 @@ const DeliveryDashboard = () => {
           const audio = new Audio('https://assets.mixkit.co/active_storage/sfx/2869/2869-84.wav');
           audio.volume = 0.5;
           audio.play();
-        } catch (audioErr) {}
+        } catch {
+          // Optional notification audio can be blocked by browser autoplay rules.
+        }
         fetchDeliveryData(true);
       } else if (payload && payload.orderId) {
         if (payload.event === 'rider_accepted') {
@@ -575,7 +635,9 @@ const DeliveryDashboard = () => {
             const audio = new Audio('https://assets.mixkit.co/active_storage/sfx/2019/2019-84.wav');
             audio.volume = 0.4;
             audio.play();
-          } catch (audioErr) {}
+          } catch {
+            // Optional notification audio can be blocked by browser autoplay rules.
+          }
 
           // Update status in active and available list
           setData(prev => ({
@@ -626,17 +688,43 @@ const DeliveryDashboard = () => {
   const completedRuns = data?.completed || [];
   const visibleAvailableRuns = useMemo(() => availableRuns.slice(0, visibleAvailableCount), [availableRuns, visibleAvailableCount]);
   const visibleActiveRuns = useMemo(() => activeRuns.slice(0, visibleActiveCount), [activeRuns, visibleActiveCount]);
-  const visibleCompletedRuns = useMemo(() => completedRuns.slice(0, visibleCompletedCount), [completedRuns, visibleCompletedCount]);
+  const activeRouteQueue = useMemo(
+    () => activeRuns.filter((order) => !['DELIVERED', 'CANCELLED', 'PENDING_PAYMENT'].includes(normalizeDeliveryStatus(order.status))),
+    [activeRuns]
+  );
+  const activeMapOrder = useMemo(() => {
+    const routeInProgress = activeRouteQueue.find((order) => ['PICKED_UP', 'OUT_FOR_DELIVERY'].includes(normalizeDeliveryStatus(order.status)));
+    return routeInProgress || activeRouteQueue[0] || null;
+  }, [activeRouteQueue]);
+  const activeMapOrderId = activeMapOrder?.orderId;
+  const formatCurrency = (amount) => Number(amount ?? 0).toFixed(2);
+  const getBadgeClass = (status) => normalizeDeliveryStatus(status).toLowerCase().replace(/_/g, '-');
+  const activeMapStatus = normalizeDeliveryStatus(activeMapOrder?.status);
+  const routeProgress = Number(activeMapOrder?.gpsProgress || 0);
+  const openPayoutEstimate = availableRuns.length * 45;
+  const activeCollectTotal = activeRuns.reduce((sum, order) => sum + Number(order.total || 0), 0);
+  const dailyEarningsEntries = Object.entries(data.dailyEarnings || {});
+  const weeklyEarningsEntries = Object.entries(data.weeklyEarnings || {});
+  const filteredCompletedRuns = useMemo(() => {
+    const query = searchTerm.trim().toLowerCase();
+    if (!query) return completedRuns;
+    return completedRuns.filter((order) => {
+      const idMatch = order.formattedId?.toLowerCase().includes(query) || String(order.orderId).includes(query);
+      const restaurantMatch = order.restaurantName?.toLowerCase().includes(query);
+      const dateMatch = order.completedAt?.toLowerCase().includes(query);
+      return idMatch || restaurantMatch || dateMatch;
+    });
+  }, [completedRuns, searchTerm]);
   const hasMoreAvailableRuns = visibleAvailableCount < availableRuns.length;
   const hasMoreActiveRuns = visibleActiveCount < activeRuns.length;
-  const hasMoreCompletedRuns = visibleCompletedCount < completedRuns.length;
 
   const renderRiderStepper = (o) => {
     const getStatusStep = (status) => {
-      switch (status) {
+      switch (normalizeDeliveryStatus(status)) {
         case 'PLACED': return 0;
         case 'ACCEPTED': return 0;
         case 'PREPARING': return 1;
+        case 'WAITING_TO_DISPATCH': return 2;
         case 'READY_FOR_PICKUP': return 2;
         case 'PICKED_UP': return 3;
         case 'OUT_FOR_DELIVERY': return 4;
@@ -648,24 +736,33 @@ const DeliveryDashboard = () => {
     const currentStep = getStatusStep(o.status);
 
     const steps = [
-      { key: 0, label: 'Claimed' },
-      { key: 1, label: 'Cooking' },
-      { key: 2, label: 'Ready for Pickup', targetStatus: 'PICKED_UP', actionLabel: 'Pick Up' },
-      { key: 3, label: 'Picked Up', targetStatus: 'OUT_FOR_DELIVERY', actionLabel: 'Start Route' },
-      { key: 4, label: 'In Transit', targetStatus: 'DELIVERED', actionLabel: 'Deliver' },
-      { key: 5, label: 'Delivered' }
+      { key: 0, label: 'Accepted', detail: 'Run is claimed' },
+      { key: 1, label: 'Kitchen Prep', detail: 'Restaurant is preparing' },
+      { key: 2, label: 'Pickup Ready', detail: 'Collect from restaurant', targetStatus: 'PICKED_UP', actionLabel: 'Pick Up' },
+      { key: 3, label: 'Picked Up', detail: 'Food is with rider', targetStatus: 'OUT_FOR_DELIVERY', actionLabel: 'Start Route' },
+      { key: 4, label: 'On The Way', detail: 'Deliver to customer', targetStatus: 'DELIVERED', actionLabel: 'Deliver' },
+      { key: 5, label: 'Completed', detail: 'Run closed' }
+    ];
+
+    const statusNotes = [
+      'Waiting for the kitchen to begin.',
+      'Kitchen is preparing this order.',
+      'Pickup is ready when the package is collected.',
+      'Start the customer route after pickup.',
+      'Use the live route board, then mark delivered.',
+      'Delivery completed.'
     ];
 
     return (
-      <div className="premium-stepper-container">
-        <div className="premium-stepper">
+      <div className="run-timeline" aria-label={`Delivery progress for order ${o.formattedId || o.orderId}`}>
+        <div className="run-timeline-list">
           {steps.map((step, idx) => {
             const isCompleted = currentStep > idx;
             const isActive = currentStep === idx;
             const isPending = currentStep < idx;
             const isActionable = step.actionLabel && currentStep === idx;
 
-            let nodeClass = 'stepper-node';
+            let nodeClass = 'run-timeline-step';
             if (isCompleted) nodeClass += ' completed';
             if (isActive) nodeClass += ' active';
             if (isPending) nodeClass += ' pending';
@@ -673,15 +770,19 @@ const DeliveryDashboard = () => {
 
             return (
               <React.Fragment key={step.key}>
-                {idx > 0 && (
-                  <div className={`stepper-line ${isCompleted || isActive ? 'active' : ''}`} />
-                )}
                 <div className={nodeClass}>
+                  <div className="run-timeline-dot">
+                    {isCompleted ? <CheckCircle2 size={14} /> : idx + 1}
+                  </div>
+                  <div className="run-timeline-copy">
+                    <span>{step.label}</span>
+                    <small>{step.detail}</small>
+                  </div>
                   {isActionable ? (
                     <button
                       disabled={actionLoading === o.orderId}
                       onClick={() => handleUpdateStatus(o.orderId, step.targetStatus)}
-                      className="stepper-btn-node"
+                      className="timeline-action-btn"
                       title={step.actionLabel}
                     >
                       {actionLoading === o.orderId ? (
@@ -689,45 +790,20 @@ const DeliveryDashboard = () => {
                       ) : (
                         <CheckCircle2 size={14} />
                       )}
-                      <span className="stepper-btn-label">{step.actionLabel}</span>
+                      <span>{step.actionLabel}</span>
                     </button>
-                  ) : (
-                    <div className="stepper-circle">
-                      {isCompleted ? <CheckCircle2 size={14} /> : idx + 1}
-                    </div>
-                  )}
-                  <span className="stepper-label">{step.label}</span>
+                  ) : null}
                 </div>
+                {idx < steps.length - 1 && (
+                  <div className={`timeline-arrow ${currentStep > idx ? 'completed' : ''}`}>
+                    <ArrowDown size={14} />
+                  </div>
+                )}
               </React.Fragment>
             );
           })}
         </div>
-        
-        {currentStep === 0 && (
-          <div style={{ padding: '8px 12px', background: 'rgba(54,162,235,0.04)', border: '1px solid rgba(54,162,235,0.1)', borderRadius: '6px', marginTop: '16px', fontSize: '0.78rem', color: '#36a2eb', fontWeight: 600, textAlign: 'center' }}>
-            Waiting for restaurant to start cooking...
-          </div>
-        )}
-        {currentStep === 1 && (
-          <div style={{ padding: '8px 12px', background: 'rgba(255,159,64,0.04)', border: '1px solid rgba(255,159,64,0.1)', borderRadius: '6px', marginTop: '16px', fontSize: '0.78rem', color: '#ff9f40', fontWeight: 600, textAlign: 'center' }}>
-            Kitchen is preparing the food...
-          </div>
-        )}
-        {currentStep === 2 && (
-          <div style={{ padding: '8px 12px', background: 'rgba(255,206,86,0.04)', border: '1px solid rgba(255,206,86,0.1)', borderRadius: '6px', marginTop: '16px', fontSize: '0.78rem', color: '#e09f00', fontWeight: 600, textAlign: 'center' }}>
-            Food is ready! Click "Pick Up" above when you collect the order from the restaurant.
-          </div>
-        )}
-        {currentStep === 3 && (
-          <div style={{ padding: '8px 12px', background: 'rgba(153,102,255,0.04)', border: '1px solid rgba(153,102,255,0.1)', borderRadius: '6px', marginTop: '16px', fontSize: '0.78rem', color: '#9966ff', fontWeight: 600, textAlign: 'center' }}>
-            Order picked up! Click "Start Route" to begin transit.
-          </div>
-        )}
-        {currentStep === 4 && (
-          <div style={{ padding: '8px 12px', background: 'rgba(75,192,192,0.04)', border: '1px solid rgba(75,192,192,0.1)', borderRadius: '6px', marginTop: '16px', fontSize: '0.78rem', color: '#4bc0c0', fontWeight: 600, textAlign: 'center' }}>
-            In transit! Click "Deliver" above once the package reaches the customer.
-          </div>
-        )}
+        <p className={`run-status-note step-${currentStep}`}>{statusNotes[currentStep]}</p>
       </div>
     );
   };
@@ -1033,8 +1109,498 @@ const DeliveryDashboard = () => {
           50% { transform: translateY(-12px) scale(1.03); box-shadow: 0 6px 14px rgba(75, 192, 192, 0.4); }
           100% { transform: translateY(-12px) scale(1); }
         }
+        @keyframes routePreviewPulse {
+          0% { box-shadow: 0 0 0 0 rgba(22, 163, 74, 0.36), 0 12px 28px rgba(22, 163, 74, 0.3); }
+          70% { box-shadow: 0 0 0 14px rgba(22, 163, 74, 0), 0 12px 28px rgba(22, 163, 74, 0.3); }
+          100% { box-shadow: 0 0 0 0 rgba(22, 163, 74, 0), 0 12px 28px rgba(22, 163, 74, 0.3); }
+        }
+
+        .badge.waiting-to-dispatch,
+        .badge.ready-for-pickup {
+          background: rgba(255, 206, 86, 0.12);
+          color: #b7791f;
+        }
+        .badge.picked-up {
+          background: rgba(6, 182, 212, 0.1);
+          color: #0e7490;
+        }
+
+        .section-kicker {
+          display: block;
+          color: var(--brand-red);
+          font-size: 0.72rem;
+          font-weight: 800;
+          letter-spacing: 0;
+          text-transform: uppercase;
+          margin-bottom: 4px;
+        }
+        .section-title.compact {
+          margin: 0;
+        }
+        .active-route-board {
+          background: #fff;
+          border: 1px solid var(--border-medium);
+          border-radius: 8px;
+          box-shadow: var(--shadow-sm);
+          padding: 18px;
+          margin: 30px 0;
+        }
+        .route-board-header {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 14px;
+          margin-bottom: 14px;
+        }
+        .route-board-summary {
+          display: grid;
+          grid-template-columns: repeat(4, minmax(0, 1fr));
+          gap: 10px;
+          margin-bottom: 10px;
+        }
+        .route-board-summary > div {
+          background: #f8fafc;
+          border: 1px solid var(--border-light);
+          border-radius: 8px;
+          padding: 10px 12px;
+          min-width: 0;
+        }
+        .route-board-summary span {
+          display: block;
+          color: var(--text-muted);
+          font-size: 0.72rem;
+          font-weight: 700;
+          margin-bottom: 4px;
+        }
+        .route-board-summary strong {
+          display: block;
+          color: var(--text-primary);
+          font-size: 0.9rem;
+          overflow: hidden;
+          text-overflow: ellipsis;
+          white-space: nowrap;
+        }
+        .active-route-board .map-wrapper {
+          min-height: 360px;
+        }
+        .map-wrapper .leaflet-container {
+          height: 100%;
+          width: 100%;
+        }
+        .fallback-route-map {
+          background:
+            linear-gradient(90deg, rgba(148, 163, 184, 0.16) 1px, transparent 1px),
+            linear-gradient(0deg, rgba(148, 163, 184, 0.16) 1px, transparent 1px),
+            radial-gradient(circle at 20% 25%, rgba(239, 68, 68, 0.14), transparent 26%),
+            radial-gradient(circle at 80% 75%, rgba(14, 165, 233, 0.18), transparent 28%),
+            #eef2f7;
+          background-size: 34px 34px, 34px 34px, 100% 100%, 100% 100%, 100% 100%;
+          height: 100%;
+          inset: 0;
+          min-height: 320px;
+          overflow: hidden;
+          position: absolute;
+          width: 100%;
+          z-index: 4;
+        }
+        .fallback-map-grid {
+          background:
+            linear-gradient(35deg, transparent 0 44%, rgba(100, 116, 139, 0.26) 45% 47%, transparent 48% 100%),
+            linear-gradient(145deg, transparent 0 46%, rgba(100, 116, 139, 0.18) 47% 49%, transparent 50% 100%);
+          inset: 0;
+          position: absolute;
+        }
+        .fallback-route-line {
+          background: linear-gradient(90deg, #ef4444, #8b5cf6, #0ea5e9);
+          border-radius: 999px;
+          box-shadow: 0 0 0 5px rgba(255, 255, 255, 0.56), 0 12px 28px rgba(15, 23, 42, 0.22);
+          height: 8px;
+          left: 16%;
+          position: absolute;
+          top: 54%;
+          transform: rotate(-19deg);
+          transform-origin: left center;
+          width: 70%;
+        }
+        .fallback-route-pulse {
+          animation: routePreviewPulse 2s ease-in-out infinite;
+          background: #16a34a;
+          border: 3px solid #fff;
+          border-radius: 50%;
+          height: 22px;
+          left: 52%;
+          position: absolute;
+          top: 43%;
+          width: 22px;
+        }
+        .fallback-pin {
+          align-items: center;
+          display: flex;
+          flex-direction: column;
+          gap: 6px;
+          position: absolute;
+          text-align: center;
+        }
+        .fallback-pin span {
+          align-items: center;
+          border: 3px solid #fff;
+          border-radius: 50%;
+          box-shadow: 0 14px 28px rgba(15, 23, 42, 0.22);
+          color: #fff;
+          display: inline-flex;
+          font-size: 0.8rem;
+          font-weight: 900;
+          height: 34px;
+          justify-content: center;
+          width: 34px;
+        }
+        .fallback-pin strong {
+          background: rgba(255, 255, 255, 0.92);
+          border: 1px solid rgba(203, 213, 225, 0.8);
+          border-radius: 999px;
+          color: #111827;
+          font-size: 0.72rem;
+          max-width: 160px;
+          overflow: hidden;
+          padding: 5px 8px;
+          text-overflow: ellipsis;
+          white-space: nowrap;
+        }
+        .fallback-pin-kitchen {
+          left: 11%;
+          top: 58%;
+        }
+        .fallback-pin-kitchen span {
+          background: #ef4444;
+        }
+        .fallback-pin-rider {
+          left: 48%;
+          top: 36%;
+        }
+        .fallback-pin-rider span {
+          background: #16a34a;
+        }
+        .fallback-pin-customer {
+          right: 9%;
+          top: 24%;
+        }
+        .fallback-pin-customer span {
+          background: #0ea5e9;
+        }
+        .fallback-map-note {
+          background: rgba(17, 24, 39, 0.88);
+          border: 1px solid rgba(255, 255, 255, 0.12);
+          border-radius: 8px;
+          bottom: 12px;
+          color: #fff;
+          left: 12px;
+          padding: 10px 12px;
+          position: absolute;
+        }
+        .fallback-map-note strong,
+        .fallback-map-note span {
+          display: block;
+        }
+        .fallback-map-note strong {
+          font-size: 0.82rem;
+        }
+        .fallback-map-note span {
+          color: rgba(255, 255, 255, 0.72);
+          font-size: 0.72rem;
+          font-weight: 700;
+          margin-top: 2px;
+        }
+        .delivery-map-pin {
+          width: 30px;
+          height: 30px;
+          border-radius: 50%;
+          display: grid;
+          place-items: center;
+          border: 2px solid #fff;
+          color: #fff;
+          font-size: 0.74rem;
+          font-weight: 900;
+          box-shadow: 0 8px 18px rgba(15, 23, 42, 0.22);
+        }
+        .delivery-map-pin.kitchen {
+          background: #ef4444;
+        }
+        .delivery-map-pin.customer {
+          background: #0ea5e9;
+        }
+        .delivery-map-pin.rider {
+          width: 34px;
+          height: 34px;
+          background: #16a34a;
+        }
+        .route-controls {
+          margin-top: 14px;
+          background: #f8fafc;
+          border: 1px solid var(--border-light);
+          border-radius: 8px;
+          padding: 14px;
+        }
+        .route-controls-header {
+          display: flex;
+          align-items: center;
+          gap: 10px;
+          flex-wrap: wrap;
+          justify-content: space-between;
+          margin-bottom: 12px;
+        }
+        .route-controls-header div {
+          display: flex;
+          flex-direction: column;
+          gap: 2px;
+        }
+        .route-controls-header strong {
+          color: var(--text-primary);
+          font-size: 0.92rem;
+        }
+        .route-controls-header span,
+        .route-coordinates {
+          color: var(--text-secondary);
+          font-size: 0.78rem;
+          font-weight: 700;
+        }
+        .route-coordinates {
+          font-family: monospace;
+          margin: 0 0 10px;
+        }
+        .live-pill,
+        .simulate-pill {
+          border-radius: 999px;
+          padding: 4px 8px;
+          font-size: 0.7rem;
+          font-weight: 800;
+        }
+        .live-pill {
+          background: rgba(22, 163, 74, 0.12);
+          color: #15803d;
+        }
+        .simulate-pill {
+          background: rgba(245, 158, 11, 0.13);
+          color: #b45309;
+        }
+        .route-progress-input {
+          width: 100%;
+          accent-color: var(--brand-red);
+          cursor: pointer;
+          margin-bottom: 12px;
+        }
+        .route-control-actions {
+          display: grid;
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+          gap: 10px;
+        }
+        .route-control-btn {
+          min-height: 40px;
+          border: none;
+          border-radius: 6px;
+          color: #fff;
+          cursor: pointer;
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          gap: 8px;
+          font-size: 0.82rem;
+          font-weight: 800;
+        }
+        .route-control-btn.primary {
+          background: #8b5cf6;
+        }
+        .route-control-btn.warning {
+          background: #f59e0b;
+        }
+        .route-control-btn.success {
+          background: #16a34a;
+        }
+        .route-control-btn.danger {
+          background: #dc2626;
+        }
+        .route-control-btn:disabled {
+          cursor: not-allowed;
+          opacity: 0.55;
+        }
+        .route-empty {
+          margin: 0;
+        }
+        .active-runs-flow {
+          display: flex;
+          flex-direction: column;
+          gap: 14px;
+        }
+        .active-run-card {
+          padding-left: 72px;
+          min-height: 150px;
+          border-left: 4px solid #cbd5e1;
+        }
+        .active-run-card.focused {
+          border-color: #8b5cf6;
+          box-shadow: 0 14px 30px rgba(139, 92, 246, 0.12);
+        }
+        .active-run-rail {
+          position: absolute;
+          top: 18px;
+          bottom: 18px;
+          left: 20px;
+          width: 30px;
+          display: flex;
+          flex-direction: column;
+          align-items: center;
+          gap: 10px;
+          color: #8b5cf6;
+        }
+        .active-run-rail::before {
+          content: "";
+          position: absolute;
+          top: 30px;
+          bottom: 20px;
+          left: 50%;
+          width: 2px;
+          transform: translateX(-50%);
+          background: linear-gradient(180deg, rgba(139, 92, 246, 0.4), rgba(14, 165, 233, 0.14));
+          z-index: 0;
+        }
+        .active-run-rail span,
+        .active-run-rail svg {
+          position: relative;
+          z-index: 1;
+        }
+        .active-run-rail span {
+          width: 30px;
+          height: 30px;
+          border-radius: 50%;
+          display: grid;
+          place-items: center;
+          background: #fff;
+          border: 2px solid #8b5cf6;
+          color: #5b21b6;
+          font-size: 0.78rem;
+          font-weight: 900;
+        }
+        .run-timeline {
+          border-top: 1px dashed var(--border-medium);
+          margin-top: 16px;
+          padding-top: 14px;
+        }
+        .run-timeline-list {
+          display: flex;
+          flex-direction: column;
+          gap: 0;
+        }
+        .run-timeline-step {
+          display: grid;
+          grid-template-columns: 32px minmax(0, 1fr) auto;
+          align-items: center;
+          gap: 10px;
+          min-height: 36px;
+        }
+        .run-timeline-dot {
+          width: 28px;
+          height: 28px;
+          border-radius: 50%;
+          display: grid;
+          place-items: center;
+          border: 2px solid var(--border-medium);
+          background: #fff;
+          color: var(--text-muted);
+          font-size: 0.76rem;
+          font-weight: 800;
+        }
+        .run-timeline-step.completed .run-timeline-dot {
+          background: #16a34a;
+          border-color: #16a34a;
+          color: #fff;
+        }
+        .run-timeline-step.active .run-timeline-dot {
+          border-color: var(--brand-red);
+          color: var(--brand-red);
+          box-shadow: 0 0 0 4px rgba(247, 55, 79, 0.12);
+        }
+        .run-timeline-copy {
+          min-width: 0;
+        }
+        .run-timeline-copy span {
+          display: block;
+          color: var(--text-primary);
+          font-size: 0.86rem;
+          font-weight: 800;
+        }
+        .run-timeline-copy small {
+          color: var(--text-secondary);
+          display: block;
+          font-size: 0.74rem;
+          font-weight: 600;
+        }
+        .timeline-arrow {
+          width: 32px;
+          display: flex;
+          justify-content: center;
+          color: #cbd5e1;
+          margin: 2px 0;
+        }
+        .timeline-arrow.completed {
+          color: #16a34a;
+        }
+        .timeline-action-btn {
+          min-height: 32px;
+          border: none;
+          border-radius: 6px;
+          background: var(--brand-red);
+          color: #fff;
+          cursor: pointer;
+          display: inline-flex;
+          align-items: center;
+          gap: 6px;
+          padding: 7px 10px;
+          font-size: 0.76rem;
+          font-weight: 800;
+          white-space: nowrap;
+        }
+        .timeline-action-btn:disabled {
+          background: var(--border-medium);
+          cursor: not-allowed;
+        }
+        .run-status-note {
+          border-radius: 8px;
+          margin: 12px 0 0;
+          padding: 9px 11px;
+          background: #f8fafc;
+          color: var(--text-secondary);
+          font-size: 0.78rem;
+          font-weight: 700;
+        }
 
         @media (max-width: 640px) {
+          .route-board-header {
+            align-items: flex-start;
+            flex-direction: column;
+          }
+          .route-board-summary,
+          .route-control-actions {
+            grid-template-columns: 1fr;
+          }
+          .active-route-board {
+            padding: 14px;
+          }
+          .active-route-board .map-wrapper {
+            min-height: 300px;
+          }
+          .active-run-card {
+            padding-left: 58px;
+          }
+          .active-run-rail {
+            left: 14px;
+          }
+          .run-timeline-step {
+            grid-template-columns: 32px minmax(0, 1fr);
+          }
+          .timeline-action-btn {
+            grid-column: 1 / -1;
+            justify-self: start;
+            margin-left: 42px;
+          }
           .premium-stepper-container {
             padding: 12px 0 0;
           }
@@ -1085,382 +1651,1088 @@ const DeliveryDashboard = () => {
             font-size: 0.72rem !important;
           }
         }
+
+        .delivery-container.delivery-premium-shell {
+          max-width: 1440px;
+          margin: 0 auto;
+          padding: 24px;
+          color: #18202f;
+        }
+        .premium-command-header {
+          background:
+            linear-gradient(135deg, rgba(25, 27, 38, 0.98), rgba(99, 24, 35, 0.96)),
+            #1b1d29;
+          border: 1px solid rgba(255, 255, 255, 0.1);
+          border-radius: 8px;
+          color: #fff;
+          display: grid;
+          grid-template-columns: minmax(0, 1fr) auto;
+          gap: 24px;
+          padding: 28px;
+          box-shadow: 0 20px 44px rgba(31, 41, 55, 0.18);
+          margin-bottom: 18px;
+        }
+        .premium-eyebrow {
+          align-items: center;
+          color: rgba(255, 255, 255, 0.74);
+          display: inline-flex;
+          font-size: 0.78rem;
+          font-weight: 800;
+          gap: 8px;
+          letter-spacing: 0;
+          text-transform: uppercase;
+        }
+        .premium-command-header h1 {
+          font-size: clamp(2rem, 4vw, 3.3rem);
+          line-height: 1;
+          margin: 10px 0 10px;
+          letter-spacing: 0;
+        }
+        .premium-command-header p {
+          color: rgba(255, 255, 255, 0.72);
+          font-size: 0.98rem;
+          margin: 0;
+          max-width: 680px;
+        }
+        .premium-header-actions {
+          align-items: flex-end;
+          display: flex;
+          flex-direction: column;
+          gap: 12px;
+          justify-content: space-between;
+        }
+        .premium-status-card {
+          align-items: center;
+          background: rgba(255, 255, 255, 0.1);
+          border: 1px solid rgba(255, 255, 255, 0.14);
+          border-radius: 8px;
+          display: flex;
+          gap: 12px;
+          min-width: 230px;
+          padding: 12px;
+        }
+        .premium-status-dot {
+          background: #cbd5e1;
+          border-radius: 50%;
+          box-shadow: 0 0 0 6px rgba(203, 213, 225, 0.12);
+          height: 10px;
+          width: 10px;
+        }
+        .premium-status-dot.active {
+          background: #22c55e;
+          box-shadow: 0 0 0 6px rgba(34, 197, 94, 0.14);
+        }
+        .premium-status-card span {
+          color: rgba(255, 255, 255, 0.68);
+          display: block;
+          font-size: 0.72rem;
+          font-weight: 800;
+          text-transform: uppercase;
+        }
+        .premium-status-card strong {
+          display: block;
+          font-size: 1.03rem;
+          margin-top: 2px;
+        }
+        .premium-action-row {
+          display: flex;
+          gap: 10px;
+          justify-content: flex-end;
+        }
+        .premium-availability-btn,
+        .premium-logout-btn {
+          align-items: center;
+          border-radius: 8px;
+          cursor: pointer;
+          display: inline-flex;
+          font-size: 0.84rem;
+          font-weight: 900;
+          gap: 8px;
+          min-height: 42px;
+          padding: 0 14px;
+        }
+        .premium-availability-btn {
+          background: #fff;
+          border: 1px solid transparent;
+          color: #991b1b;
+        }
+        .premium-availability-btn.active {
+          color: #166534;
+        }
+        .premium-availability-btn:disabled {
+          cursor: not-allowed;
+          opacity: 0.72;
+        }
+        .premium-logout-btn {
+          background: rgba(255, 255, 255, 0.08);
+          border: 1px solid rgba(255, 255, 255, 0.16);
+          color: #fff;
+        }
+        .premium-kpi-grid {
+          display: grid;
+          gap: 14px;
+          grid-template-columns: repeat(4, minmax(0, 1fr));
+          margin-bottom: 18px;
+        }
+        .premium-kpi-card {
+          background: #fff;
+          border: 1px solid #e5e7eb;
+          border-radius: 8px;
+          box-shadow: 0 12px 28px rgba(15, 23, 42, 0.07);
+          display: grid;
+          gap: 12px;
+          grid-template-columns: 44px minmax(0, 1fr);
+          min-height: 112px;
+          padding: 18px;
+        }
+        .premium-kpi-icon {
+          align-items: center;
+          border-radius: 8px;
+          display: inline-flex;
+          height: 44px;
+          justify-content: center;
+          width: 44px;
+        }
+        .premium-kpi-icon.money { background: rgba(34, 197, 94, 0.1); color: #15803d; }
+        .premium-kpi-icon.done { background: rgba(14, 165, 233, 0.1); color: #0369a1; }
+        .premium-kpi-icon.live { background: rgba(247, 55, 79, 0.1); color: var(--brand-red); }
+        .premium-kpi-icon.offer { background: rgba(245, 158, 11, 0.12); color: #b45309; }
+        .premium-kpi-card span {
+          color: #64748b;
+          display: block;
+          font-size: 0.76rem;
+          font-weight: 800;
+          text-transform: uppercase;
+        }
+        .premium-kpi-card strong {
+          color: #111827;
+          display: block;
+          font-size: 1.55rem;
+          line-height: 1.1;
+          margin-top: 5px;
+        }
+        .premium-kpi-card small {
+          color: #64748b;
+          display: block;
+          font-size: 0.78rem;
+          font-weight: 700;
+          margin-top: 5px;
+        }
+        .premium-tabs {
+          background: #fff;
+          border: 1px solid #e5e7eb;
+          border-radius: 8px;
+          box-shadow: 0 10px 26px rgba(15, 23, 42, 0.05);
+          display: inline-flex;
+          gap: 6px;
+          margin-bottom: 18px;
+          padding: 6px;
+        }
+        .premium-tab-btn {
+          align-items: center;
+          background: transparent;
+          border: 0;
+          border-radius: 6px;
+          color: #64748b;
+          cursor: pointer;
+          display: inline-flex;
+          font-size: 0.9rem;
+          font-weight: 900;
+          gap: 8px;
+          min-height: 40px;
+          padding: 0 16px;
+        }
+        .premium-tab-btn.active {
+          background: #111827;
+          color: #fff;
+        }
+        .premium-task-grid {
+          display: grid;
+          gap: 18px;
+          grid-template-columns: minmax(0, 1.35fr) minmax(340px, 0.8fr);
+          margin-bottom: 18px;
+        }
+        .premium-panel,
+        .premium-route-console,
+        .premium-queue-panel {
+          background: #fff;
+          border: 1px solid #e5e7eb;
+          border-radius: 8px;
+          box-shadow: 0 18px 42px rgba(15, 23, 42, 0.08);
+        }
+        .premium-route-console,
+        .premium-queue-panel,
+        .premium-panel {
+          padding: 18px;
+        }
+        .premium-panel-header {
+          align-items: flex-start;
+          display: flex;
+          gap: 14px;
+          justify-content: space-between;
+          margin-bottom: 16px;
+        }
+        .premium-panel-header h2,
+        .premium-panel-header h3 {
+          color: #111827;
+          font-size: 1.15rem;
+          line-height: 1.15;
+          margin: 0;
+        }
+        .premium-panel-header p {
+          color: #64748b;
+          font-size: 0.84rem;
+          font-weight: 650;
+          margin: 5px 0 0;
+        }
+        .premium-chip {
+          align-items: center;
+          background: #f8fafc;
+          border: 1px solid #e5e7eb;
+          border-radius: 999px;
+          color: #334155;
+          display: inline-flex;
+          font-size: 0.75rem;
+          font-weight: 900;
+          gap: 6px;
+          padding: 6px 10px;
+          white-space: nowrap;
+        }
+        .premium-route-strip {
+          border: 1px solid #e5e7eb;
+          border-radius: 8px;
+          display: grid;
+          gap: 0;
+          grid-template-columns: repeat(4, minmax(0, 1fr));
+          margin-bottom: 12px;
+          overflow: hidden;
+        }
+        .premium-route-strip div {
+          border-right: 1px solid #e5e7eb;
+          min-width: 0;
+          padding: 12px;
+        }
+        .premium-route-strip div:last-child {
+          border-right: 0;
+        }
+        .premium-route-strip span {
+          color: #64748b;
+          display: block;
+          font-size: 0.72rem;
+          font-weight: 900;
+          text-transform: uppercase;
+        }
+        .premium-route-strip strong {
+          color: #111827;
+          display: block;
+          font-size: 0.9rem;
+          margin-top: 5px;
+          overflow: hidden;
+          text-overflow: ellipsis;
+          white-space: nowrap;
+        }
+        .premium-map-shell {
+          background: #f8fafc;
+          border-radius: 8px;
+          overflow: hidden;
+        }
+        .premium-route-console .map-wrapper {
+          min-height: 430px;
+        }
+        .premium-route-console .map-overlay-text {
+          color: #991b1b !important;
+        }
+        .premium-empty {
+          align-items: center;
+          background: #f8fafc;
+          border: 1px dashed #cbd5e1;
+          border-radius: 8px;
+          color: #64748b;
+          display: grid;
+          justify-items: center;
+          min-height: 220px;
+          padding: 30px;
+          text-align: center;
+        }
+        .premium-empty strong {
+          color: #111827;
+          display: block;
+          margin-bottom: 5px;
+        }
+        .premium-route-controls {
+          background: #111827;
+          border-radius: 8px;
+          color: #fff;
+          margin-top: 12px;
+          padding: 14px;
+        }
+        .premium-route-controls-head {
+          align-items: center;
+          display: flex;
+          gap: 12px;
+          justify-content: space-between;
+          margin-bottom: 12px;
+        }
+        .premium-route-controls-head strong {
+          display: block;
+          font-size: 0.92rem;
+        }
+        .premium-route-controls-head span,
+        .premium-route-controls small {
+          color: rgba(255, 255, 255, 0.68);
+          display: block;
+          font-size: 0.76rem;
+          font-weight: 750;
+        }
+        .premium-route-progress {
+          width: 100%;
+          accent-color: #ef4444;
+          margin: 4px 0 12px;
+        }
+        .premium-control-actions {
+          display: grid;
+          gap: 10px;
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+        .premium-control-btn {
+          align-items: center;
+          border: 0;
+          border-radius: 6px;
+          color: #fff;
+          cursor: pointer;
+          display: inline-flex;
+          font-size: 0.8rem;
+          font-weight: 900;
+          gap: 8px;
+          justify-content: center;
+          min-height: 40px;
+          padding: 0 12px;
+        }
+        .premium-control-btn.primary { background: #ef4444; }
+        .premium-control-btn.warning { background: #f59e0b; }
+        .premium-control-btn.success { background: #16a34a; }
+        .premium-control-btn.danger { background: #dc2626; }
+        .premium-control-btn:disabled {
+          cursor: not-allowed;
+          opacity: 0.55;
+        }
+        .premium-queue-list {
+          display: flex;
+          flex-direction: column;
+          gap: 12px;
+        }
+        .premium-queue-card {
+          border: 1px solid #e5e7eb;
+          border-radius: 8px;
+          display: grid;
+          gap: 12px;
+          grid-template-columns: 36px minmax(0, 1fr);
+          padding: 14px;
+          position: relative;
+        }
+        .premium-queue-card.focused {
+          border-color: rgba(247, 55, 79, 0.55);
+          box-shadow: 0 12px 26px rgba(247, 55, 79, 0.09);
+        }
+        .premium-queue-rail {
+          align-items: center;
+          color: var(--brand-red);
+          display: flex;
+          flex-direction: column;
+          gap: 8px;
+        }
+        .premium-queue-rail span {
+          align-items: center;
+          background: #fff1f2;
+          border: 1px solid rgba(247, 55, 79, 0.24);
+          border-radius: 50%;
+          color: #991b1b;
+          display: inline-flex;
+          font-size: 0.8rem;
+          font-weight: 900;
+          height: 30px;
+          justify-content: center;
+          width: 30px;
+        }
+        .premium-queue-main {
+          min-width: 0;
+        }
+        .premium-queue-top,
+        .premium-offer-top {
+          align-items: center;
+          display: flex;
+          gap: 10px;
+          justify-content: space-between;
+          margin-bottom: 10px;
+        }
+        .premium-order-id {
+          color: #475569;
+          font-size: 0.78rem;
+          font-weight: 900;
+        }
+        .premium-queue-main h3,
+        .premium-offer-card h3 {
+          color: #111827;
+          font-size: 1rem;
+          margin: 0 0 10px;
+        }
+        .premium-address-box {
+          background: #f8fafc;
+          border: 1px solid #e5e7eb;
+          border-radius: 8px;
+          display: grid;
+          gap: 8px;
+          padding: 10px;
+        }
+        .premium-address-line {
+          align-items: flex-start;
+          color: #475569;
+          display: flex;
+          font-size: 0.82rem;
+          font-weight: 700;
+          gap: 7px;
+          line-height: 1.35;
+        }
+        .premium-chat-btn {
+          align-items: center;
+          background: #fff;
+          border: 1px solid #fecdd3;
+          border-radius: 6px;
+          color: var(--brand-red);
+          cursor: pointer;
+          display: inline-flex;
+          font-size: 0.76rem;
+          font-weight: 900;
+          gap: 5px;
+          padding: 6px 8px;
+        }
+        .premium-run-meta {
+          align-items: center;
+          color: #64748b;
+          display: flex;
+          flex-wrap: wrap;
+          font-size: 0.8rem;
+          font-weight: 800;
+          gap: 12px;
+          margin-top: 10px;
+        }
+        .premium-run-meta span {
+          align-items: center;
+          display: inline-flex;
+          gap: 5px;
+        }
+        .premium-offer-grid {
+          display: grid;
+          gap: 14px;
+          grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+        }
+        .premium-offer-card {
+          background: #fff;
+          border: 1px solid #e5e7eb;
+          border-radius: 8px;
+          box-shadow: 0 10px 24px rgba(15, 23, 42, 0.05);
+          display: flex;
+          flex-direction: column;
+          justify-content: space-between;
+          min-height: 210px;
+          padding: 16px;
+        }
+        .premium-offer-card .action-btn {
+          border-radius: 6px;
+          margin-top: 14px;
+        }
+        .premium-load-more {
+          display: flex;
+          justify-content: center;
+          margin-top: 16px;
+        }
+        .premium-earnings-view {
+          display: grid;
+          gap: 18px;
+        }
+        .premium-earnings-grid {
+          display: grid;
+          gap: 14px;
+          grid-template-columns: repeat(3, minmax(0, 1fr));
+        }
+        .premium-earnings-card {
+          background: #fff;
+          border: 1px solid #e5e7eb;
+          border-radius: 8px;
+          box-shadow: 0 12px 28px rgba(15, 23, 42, 0.06);
+          padding: 18px;
+        }
+        .premium-earnings-card h3 {
+          align-items: center;
+          color: #111827;
+          display: flex;
+          font-size: 1rem;
+          gap: 8px;
+          margin: 0 0 14px;
+        }
+        .premium-payout-list {
+          display: grid;
+          gap: 10px;
+          max-height: 220px;
+          overflow: auto;
+          padding-right: 4px;
+        }
+        .premium-payout-row {
+          align-items: center;
+          border-bottom: 1px solid #e5e7eb;
+          display: flex;
+          justify-content: space-between;
+          padding-bottom: 9px;
+        }
+        .premium-payout-row span {
+          color: #64748b;
+          font-size: 0.86rem;
+          font-weight: 750;
+        }
+        .premium-payout-row strong {
+          color: #15803d;
+        }
+        .premium-history-head {
+          align-items: center;
+          display: flex;
+          gap: 14px;
+          justify-content: space-between;
+          margin-bottom: 16px;
+        }
+        .premium-search {
+          border: 1px solid #cbd5e1;
+          border-radius: 8px;
+          color: #111827;
+          font-size: 0.88rem;
+          min-height: 42px;
+          outline: none;
+          padding: 0 14px;
+          width: min(320px, 100%);
+        }
+        .premium-table-wrap {
+          overflow: auto;
+        }
+        .premium-history-table {
+          border-collapse: collapse;
+          min-width: 780px;
+          width: 100%;
+        }
+        .premium-history-table th {
+          background: #f8fafc;
+          color: #64748b;
+          font-size: 0.74rem;
+          font-weight: 900;
+          padding: 12px;
+          text-align: left;
+          text-transform: uppercase;
+        }
+        .premium-history-table td {
+          border-bottom: 1px solid #e5e7eb;
+          color: #334155;
+          font-size: 0.88rem;
+          padding: 12px;
+        }
+        .premium-breakdown-btn {
+          background: #fff;
+          border: 1px solid #cbd5e1;
+          border-radius: 6px;
+          color: #334155;
+          cursor: pointer;
+          font-size: 0.78rem;
+          font-weight: 900;
+          padding: 7px 10px;
+        }
+        .premium-breakdown-row {
+          background: #f8fafc;
+        }
+        .premium-breakdown-grid {
+          display: grid;
+          gap: 12px;
+          grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+        }
+        .premium-breakdown-grid span {
+          color: #64748b;
+          display: block;
+          font-size: 0.78rem;
+          font-weight: 800;
+        }
+        .premium-breakdown-grid strong {
+          color: #111827;
+          display: block;
+          margin-top: 4px;
+        }
+
+        @media (max-width: 1120px) {
+          .premium-kpi-grid,
+          .premium-earnings-grid {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+          }
+          .premium-task-grid {
+            grid-template-columns: 1fr;
+          }
+        }
+
+        @media (max-width: 760px) {
+          .delivery-container.delivery-premium-shell {
+            padding: 14px;
+          }
+          .premium-command-header {
+            grid-template-columns: 1fr;
+            padding: 20px;
+          }
+          .premium-header-actions {
+            align-items: stretch;
+          }
+          .premium-action-row,
+          .premium-status-card,
+          .premium-tabs,
+          .premium-history-head {
+            width: 100%;
+          }
+          .premium-action-row,
+          .premium-history-head {
+            flex-direction: column;
+          }
+          .premium-availability-btn,
+          .premium-logout-btn,
+          .premium-tab-btn {
+            justify-content: center;
+            width: 100%;
+          }
+          .premium-tabs,
+          .premium-kpi-grid,
+          .premium-route-strip,
+          .premium-control-actions,
+          .premium-earnings-grid {
+            grid-template-columns: 1fr;
+          }
+          .premium-tabs {
+            display: grid;
+          }
+          .premium-route-console .map-wrapper {
+            min-height: 320px;
+          }
+        }
       `}</style>
 
-      <div className="delivery-container fade-in page-enter">
-        <div className="dashboard-header">
+      <div className="delivery-container delivery-premium-shell fade-in page-enter">
+        <header className="premium-command-header">
           <div>
-            <h1 style={{ fontSize: '1.8rem', fontWeight: 800 }}>Delivery Partner Portal</h1>
-            <p style={{ color: 'var(--text-secondary)', marginTop: '4px' }}>Welcome back, {user?.userName || 'Delivery Rider'}!</p>
+            <span className="premium-eyebrow"><Sparkles size={15} /> ZingBite delivery command</span>
+            <h1>Delivery Partner Portal</h1>
+            <p>Welcome back, {user?.userName || 'Delivery Rider'}. Manage offers, active runs, route telemetry, and payouts from one focused premium workspace.</p>
           </div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-            <button
-              onClick={handleToggleAvailability}
-              disabled={toggleLoading}
-              style={{
-                width: 'auto',
-                marginTop: 0,
-                padding: '8px 16px',
-                borderRadius: '20px',
-                fontWeight: 700,
-                fontSize: '0.85rem',
-                display: 'flex',
-                alignItems: 'center',
-                gap: '6px',
-                cursor: 'pointer',
-                background: riderStatus === 'Active' ? 'var(--success)' : '#cbd5e1',
-                color: riderStatus === 'Active' ? '#fff' : '#475569',
-                border: 'none',
-                boxShadow: 'var(--shadow-sm)',
-                transition: 'all 0.2s ease'
-              }}
-            >
-              <Bike size={16} />
-              Status: {riderStatus === 'Active' ? 'Active' : 'Inactive'}
-            </button>
-            <button onClick={handleLogout} className="portal-logout-btn">
-              <LogOut size={16} /> Logout
-            </button>
+          <div className="premium-header-actions">
+            <div className="premium-status-card">
+              <span className={`premium-status-dot ${riderStatus === 'Active' ? 'active' : ''}`} />
+              <div>
+                <span>Availability</span>
+                <strong>{riderStatus === 'Active' ? 'Active for runs' : 'Offline'}</strong>
+              </div>
+            </div>
+            <div className="premium-action-row">
+              <button
+                type="button"
+                onClick={handleToggleAvailability}
+                disabled={toggleLoading}
+                className={`premium-availability-btn ${riderStatus === 'Active' ? 'active' : ''}`}
+              >
+                {toggleLoading ? <Loader size={16} className="spin" /> : <Bike size={16} />}
+                {riderStatus === 'Active' ? 'Go offline' : 'Go active'}
+              </button>
+              <button type="button" onClick={handleLogout} className="premium-logout-btn">
+                <LogOut size={16} /> Logout
+              </button>
+            </div>
           </div>
-        </div>
+        </header>
 
-        {/* Stats Section */}
-        <div className="stats-grid">
-          <div className="stat-card">
-            <div className="stat-icon green"><IndianRupee size={24} /></div>
+        <section className="premium-kpi-grid" aria-label="Delivery performance summary">
+          <article className="premium-kpi-card">
+            <div className="premium-kpi-icon money"><IndianRupee size={22} /></div>
             <div>
-              <span style={{ fontSize: '0.85rem', color: 'var(--text-muted)', fontWeight: 600 }}>Rider Earnings</span>
-              <div className="stat-number">&#8377;{(data?.totalEarnings ?? 0).toFixed(2)}</div>
+              <span>Total earnings</span>
+              <strong>&#8377;{formatCurrency(data?.totalEarnings)}</strong>
+              <small>Settled rider payouts</small>
             </div>
-          </div>
-          <div className="stat-card">
-            <div className="stat-icon blue"><CheckCircle2 size={24} /></div>
+          </article>
+          <article className="premium-kpi-card">
+            <div className="premium-kpi-icon done"><PackageCheck size={22} /></div>
             <div>
-              <span style={{ fontSize: '0.85rem', color: 'var(--text-muted)', fontWeight: 600 }}>Completed Trips</span>
-              <div className="stat-number">{(data?.completedCount ?? 0)}</div>
+              <span>Completed trips</span>
+              <strong>{data?.completedCount ?? 0}</strong>
+              <small>Delivered successfully</small>
             </div>
-          </div>
-          <div className="stat-card">
-            <div className="stat-icon red"><Bike size={24} /></div>
+          </article>
+          <article className="premium-kpi-card">
+            <div className="premium-kpi-icon live"><Radio size={22} /></div>
             <div>
-              <span style={{ fontSize: '0.85rem', color: 'var(--text-muted)', fontWeight: 600 }}>Active Runs</span>
-              <div className="stat-number">{activeRuns.length}</div>
+              <span>Active queue</span>
+              <strong>{activeRuns.length}</strong>
+              <small>&#8377;{formatCurrency(activeCollectTotal)} collect value</small>
             </div>
-          </div>
-        </div>
+          </article>
+          <article className="premium-kpi-card">
+            <div className="premium-kpi-icon offer"><Clock size={22} /></div>
+            <div>
+              <span>Open offers</span>
+              <strong>{availableRuns.length}</strong>
+              <small>&#8377;{formatCurrency(openPayoutEstimate)} payout estimate</small>
+            </div>
+          </article>
+        </section>
 
-        {/* Tab Navigation */}
-        <div className="tab-bar" style={{ display: 'flex', borderBottom: '2px solid var(--border-light)', marginBottom: '24px', gap: '24px' }}>
-          <button 
-            className={`tab-btn ${activeTab === 'tasks' ? 'active' : ''}`} 
+        <nav className="premium-tabs" aria-label="Delivery portal sections">
+          <button
+            type="button"
+            className={`premium-tab-btn ${activeTab === 'tasks' ? 'active' : ''}`}
             onClick={() => setActiveTab('tasks')}
-            style={{
-              background: 'none', border: 'none', padding: '12px 4px', fontWeight: 700, fontSize: '1rem',
-              color: activeTab === 'tasks' ? 'var(--brand-red)' : 'var(--text-secondary)', cursor: 'pointer',
-              position: 'relative', borderBottom: activeTab === 'tasks' ? '2px solid var(--brand-red)' : 'none',
-              marginBottom: '-2px'
-            }}
           >
-            Delivery Tasks
+            <Route size={16} /> Run command
           </button>
-          <button 
-            className={`tab-btn ${activeTab === 'earnings' ? 'active' : ''}`} 
+          <button
+            type="button"
+            className={`premium-tab-btn ${activeTab === 'earnings' ? 'active' : ''}`}
             onClick={() => setActiveTab('earnings')}
-            style={{
-              background: 'none', border: 'none', padding: '12px 4px', fontWeight: 700, fontSize: '1rem',
-              color: activeTab === 'earnings' ? 'var(--brand-red)' : 'var(--text-secondary)', cursor: 'pointer',
-              position: 'relative', borderBottom: activeTab === 'earnings' ? '2px solid var(--brand-red)' : 'none',
-              marginBottom: '-2px'
-            }}
           >
-            Earnings Tracker
+            <WalletCards size={16} /> Earnings
           </button>
-        </div>
+        </nav>
 
         {activeTab === 'tasks' && (
-          <>
-            {/* Available Runs (Claim Feed) */}
-            <h2 className="section-title">Available Delivery Runs ({availableRuns.length})</h2>
-            {availableRuns.length === 0 ? (
-              <div className="empty-state">
-                <AlertTriangle size={32} style={{ margin: '0 auto 12px', color: 'var(--text-muted)' }} />
-                <p>No available delivery runs at the moment. Waiting for new customer orders...</p>
-              </div>
-            ) : (
-          <div className="orders-grid">
-            {visibleAvailableRuns.map((o) => (
-              <div key={o.orderId} className="delivery-card">
-                <div>
-                  <div className="delivery-card-header">
-                    <span style={{ fontWeight: 800 }}>ID: {o.formattedId}</span>
-                    <span className="badge placed">UNCLAIMED</span>
+          <div className="premium-task-view">
+            <div className="premium-task-grid">
+              <section className="premium-route-console">
+                <div className="premium-panel-header">
+                  <div>
+                    <span className="premium-eyebrow" style={{ color: '#991b1b' }}><Route size={15} /> Live route console</span>
+                    <h2>{activeMapOrder ? 'Current delivery map' : 'Route map standby'}</h2>
+                    <p>{activeMapOrder ? 'One active route is displayed at a time.' : 'Accepted runs will appear here as the route priority.'}</p>
                   </div>
-                  <h4 style={{ fontSize: '1.05rem', fontWeight: 700 }}>{o.restaurantName}</h4>
-                  
-                  <div className="loc-box">
-                    <p style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
-                      <MapPin size={12} style={{ flexShrink: 0 }} /> Customer details unlock after acceptance
-                    </p>
-                  </div>
-                  
-                  <p style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', marginTop: '12px' }}>
-                    Payout Incentives: <strong style={{ color: 'var(--success)' }}>&#8377;45.00</strong>
-                  </p>
-                </div>
-                
-                <button
-                  disabled={actionLoading === o.orderId}
-                  onClick={() => handleClaimRun(o.orderId)}
-                  className="action-btn claim"
-                >
-                  {actionLoading === o.orderId ? (
-                    <Loader size={16} style={{ animation: 'spin 1s linear infinite' }} />
-                  ) : (
-                    <><ClipboardCheck size={16} /> ACCEPT RUN</>
-                  )}
-                </button>
-              </div>
-            ))}
-            {hasMoreAvailableRuns && (
-              <div className="load-more-wrap" style={{ gridColumn: '1 / -1', margin: '4px auto 0' }}>
-                <button
-                  type="button"
-                  className="load-more-btn"
-                  onClick={() => setVisibleAvailableCount(count => count + DELIVERY_LIST_PAGE_SIZE)}
-                >
-                  Load more available runs ({availableRuns.length - visibleAvailableCount} left) <ChevronRight className="load-more-icon" size={16} />
-                </button>
-              </div>
-            )}
-          </div>
-        )}
-
-        {/* Active Deliveries */}
-        <h2 className="section-title">My Active Tasks ({activeRuns.length})</h2>
-        {activeRuns.length === 0 ? (
-          <div className="empty-state" style={{ marginBottom: '32px' }}>
-            <p>No active delivery runs claimed. Accept a run from the feed above!</p>
-          </div>
-        ) : (
-          <div className="orders-grid">
-            {visibleActiveRuns.map((o) => (
-              <div key={o.orderId} className="delivery-card">
-                <div>
-                  <div className="delivery-card-header">
-                    <span style={{ fontWeight: 800 }}>ID: {o.formattedId}</span>
-                    <span className={`badge ${(o.status || '').toLowerCase().replace(/\s+/g, '-')}`}>
-                      {o.status}
+                  {activeMapOrder && (
+                    <span className={`badge ${getBadgeClass(activeMapOrder.status)}`}>
+                      {activeMapOrder.status}
                     </span>
-                  </div>
-                  <h4 style={{ fontSize: '1.05rem', fontWeight: 700 }}>{o.restaurantName}</h4>
-                  
-                  <div className="loc-box" style={{ background: '#f5f0ff' }}>
-                    <p style={{ fontWeight: 700, marginBottom: '4px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                      <span>Customer: {o.customerName}</span>
-                      <button 
-                        onClick={() => setActiveChatOrderId(o.orderId)}
-                        style={{
-                          background: 'none',
-                          border: 'none',
-                          color: 'var(--brand-red)',
-                          cursor: 'pointer',
-                          display: 'flex',
-                          alignItems: 'center',
-                          gap: '4px',
-                          fontSize: '0.78rem',
-                          fontWeight: 700
-                        }}
-                      >
-                        <MessageSquare size={14} /> Chat
-                      </button>
-                    </p>
-                    <p style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
-                      <MapPin size={12} style={{ flexShrink: 0 }} /> Address: {o.customerAddress}
-                    </p>
-                  </div>
-                  
-                  <p style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', marginTop: '12px' }}>
-                    Collect Amount: <strong>&#8377;{(o.total ?? 0).toFixed(2)}</strong> ({o.payment})
-                  </p>
+                  )}
                 </div>
-                
-                {renderRiderStepper(o)}
 
-                {/* Route map visible to delivery partner for all active statuses */}
-                <ActiveDeliveryMap order={o} />
-
-                {(o.status === 'OUT_FOR_DELIVERY' || o.status === 'Out for Delivery') && (
-                  <div style={{ marginTop: '20px', padding: '16px', background: '#fcfaff', border: '1px solid #dcd3ff', borderRadius: '8px' }}>
-                    <h5 style={{ fontSize: '0.88rem', fontWeight: 700, color: '#9966ff', display: 'flex', alignItems: 'center', gap: '6px', marginBottom: '8px', margin: '0 0 8px 0' }}>
-                      <Bike size={16} /> Live GPS Telemetry & Geolocation
-                    </h5>
-                    <p style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', marginBottom: '12px', margin: '0 0 12px 0' }}>
-                      Route Progress: <strong>{(o.gpsProgress || 0).toFixed(0)}%</strong>
-                      {simulators[o.orderId] && <span style={{ color: '#ff9f40', fontWeight: 700, marginLeft: '8px' }}>• Auto-Simulating...</span>}
-                      {watchers[o.orderId] && <span style={{ color: '#2ec4b6', fontWeight: 700, marginLeft: '8px' }}>• Live GPS Active...</span>}
-                    </p>
-
-                    {o.gpsCoordinates && (
-                      <p style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', margin: '-6px 0 10px 0', fontFamily: 'monospace' }}>
-                        Coords: {o.gpsCoordinates}
-                      </p>
-                    )}
-                    
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '12px' }}>
-                      <input 
-                        type="range" 
-                        min="0" 
-                        max="100" 
-                        step="1"
-                        value={o.gpsProgress || 0}
-                        onChange={(e) => handleUpdateGPS(o.orderId, parseFloat(e.target.value))}
-                        style={{ flex: 1, accentColor: '#9966ff', cursor: 'pointer' }}
-                        disabled={!!simulators[o.orderId] || !!watchers[o.orderId]}
-                      />
+                {activeMapOrder ? (
+                  <>
+                    <div className="premium-route-strip">
+                      <div>
+                        <span>Order</span>
+                        <strong>{activeMapOrder.formattedId || activeMapOrder.orderId}</strong>
+                      </div>
+                      <div>
+                        <span>Pickup</span>
+                        <strong>{activeMapOrder.restaurantName}</strong>
+                      </div>
+                      <div>
+                        <span>Customer</span>
+                        <strong>{activeMapOrder.customerName || 'Accepted customer'}</strong>
+                      </div>
+                      <div>
+                        <span>Collect</span>
+                        <strong>&#8377;{formatCurrency(activeMapOrder.total)}</strong>
+                      </div>
                     </div>
 
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                      <button 
-                        onClick={() => toggleAutoSimulate(o.orderId, o.gpsProgress || 0)}
-                        style={{
-                          width: '100%',
-                          padding: '8px',
-                          fontSize: '0.78rem',
-                          fontWeight: 700,
-                          background: simulators[o.orderId] ? '#ff9f40' : '#9966ff',
-                          color: '#fff',
-                          border: 'none',
-                          borderRadius: '4px',
-                          cursor: 'pointer',
-                          transition: 'background 0.2s',
-                          opacity: watchers[o.orderId] ? 0.5 : 1
-                        }}
-                        disabled={!!watchers[o.orderId]}
-                      >
-                        {simulators[o.orderId] ? 'STOP AUTO-SIMULATION' : 'START AUTO-SIMULATION'}
-                      </button>
+                    <div className="premium-map-shell">
+                      <ActiveDeliveryMap order={activeMapOrder} />
+                    </div>
 
-                      <button 
-                        onClick={() => toggleWatchLocation(o.orderId)}
-                        style={{
-                          width: '100%',
-                          padding: '8px',
-                          fontSize: '0.78rem',
-                          fontWeight: 700,
-                          background: watchers[o.orderId] ? '#ff4d4f' : '#2ec4b6',
-                          color: '#fff',
-                          border: 'none',
-                          borderRadius: '4px',
-                          cursor: 'pointer',
-                          transition: 'background 0.2s',
-                          display: 'flex',
-                          alignItems: 'center',
-                          justifyContent: 'center',
-                          gap: '6px'
-                        }}
-                      >
-                        <Navigation size={12} className={watchers[o.orderId] ? 'animate-pulse' : ''} />
-                        {watchers[o.orderId] ? 'STOP WATCHING REAL LOCATION' : 'USE REAL GEOLOCATION API'}
-                      </button>
+                    {activeMapStatus === 'OUT_FOR_DELIVERY' && (
+                      <div className="premium-route-controls">
+                        <div className="premium-route-controls-head">
+                          <div>
+                            <strong>Live GPS telemetry</strong>
+                            <span>{routeProgress.toFixed(0)}% route progress</span>
+                          </div>
+                          <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+                            {watchers[activeMapOrder.orderId] && <span className="premium-chip">Live GPS</span>}
+                            {simulators[activeMapOrder.orderId] && <span className="premium-chip">Simulating</span>}
+                          </div>
+                        </div>
+
+                        {activeMapOrder.gpsCoordinates && (
+                          <small>Coords: {activeMapOrder.gpsCoordinates}</small>
+                        )}
+
+                        <input
+                          type="range"
+                          min="0"
+                          max="100"
+                          step="1"
+                          value={routeProgress}
+                          onChange={(e) => handleUpdateGPS(activeMapOrder.orderId, parseFloat(e.target.value))}
+                          className="premium-route-progress"
+                          disabled={!!simulators[activeMapOrder.orderId] || !!watchers[activeMapOrder.orderId]}
+                        />
+
+                        <div className="premium-control-actions">
+                          <button
+                            type="button"
+                            onClick={() => toggleAutoSimulate(activeMapOrder.orderId, routeProgress)}
+                            className={`premium-control-btn ${simulators[activeMapOrder.orderId] ? 'warning' : 'primary'}`}
+                            disabled={!!watchers[activeMapOrder.orderId]}
+                          >
+                            <Activity size={14} />
+                            {simulators[activeMapOrder.orderId] ? 'Stop simulation' : 'Start simulation'}
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={() => toggleWatchLocation(activeMapOrder.orderId)}
+                            className={`premium-control-btn ${watchers[activeMapOrder.orderId] ? 'danger' : 'success'}`}
+                          >
+                            <Navigation size={14} className={watchers[activeMapOrder.orderId] ? 'animate-pulse' : ''} />
+                            {watchers[activeMapOrder.orderId] ? 'Stop real location' : 'Use real location'}
+                          </button>
+                        </div>
+                      </div>
+                    )}
+                  </>
+                ) : (
+                  <div className="premium-empty">
+                    <Route size={34} />
+                    <div>
+                      <strong>No accepted route yet</strong>
+                      <span>Claim an offer to open the single live map.</span>
                     </div>
                   </div>
                 )}
-              </div>
-            ))}
-            {hasMoreActiveRuns && (
-              <div className="load-more-wrap" style={{ gridColumn: '1 / -1', margin: '4px auto 0' }}>
-                <button
-                  type="button"
-                  className="load-more-btn"
-                  onClick={() => setVisibleActiveCount(count => count + DELIVERY_LIST_PAGE_SIZE)}
-                >
-                  Load more active tasks ({activeRuns.length - visibleActiveCount} left) <ChevronRight className="load-more-icon" size={16} />
-                </button>
-              </div>
-            )}
-          </div>
-        )}
+              </section>
 
-          </>
+              <aside className="premium-queue-panel">
+                <div className="premium-panel-header">
+                  <div>
+                    <span className="premium-eyebrow" style={{ color: '#991b1b' }}><Radio size={15} /> Active run sequence</span>
+                    <h2>Downward run queue</h2>
+                    <p>{activeRuns.length} accepted run{activeRuns.length === 1 ? '' : 's'} in motion</p>
+                  </div>
+                  <span className="premium-chip">{activeRuns.length} active</span>
+                </div>
+
+                {activeRuns.length === 0 ? (
+                  <div className="premium-empty">
+                    <Bike size={32} />
+                    <div>
+                      <strong>No active runs</strong>
+                      <span>Accepted orders will stack here.</span>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="premium-queue-list">
+                    {visibleActiveRuns.map((o, index) => (
+                      <article key={o.orderId} className={`premium-queue-card ${o.orderId === activeMapOrderId ? 'focused' : ''}`}>
+                        <div className="premium-queue-rail" aria-hidden="true">
+                          <span>{index + 1}</span>
+                          {index < visibleActiveRuns.length - 1 && <ArrowDown size={16} />}
+                        </div>
+                        <div className="premium-queue-main">
+                          <div className="premium-queue-top">
+                            <span className="premium-order-id">{o.formattedId}</span>
+                            <span className={`badge ${getBadgeClass(o.status)}`}>{o.status}</span>
+                          </div>
+                          <h3>{o.restaurantName}</h3>
+                          <div className="premium-address-box">
+                            <div className="premium-address-line">
+                              <ShieldCheck size={14} /> Customer: {o.customerName || 'Accepted customer'}
+                              <button type="button" className="premium-chat-btn" onClick={() => setActiveChatOrderId(o.orderId)}>
+                                <MessageSquare size={13} /> Chat
+                              </button>
+                            </div>
+                            <div className="premium-address-line">
+                              <MapPin size={14} /> {o.customerAddress || 'Address synced after acceptance'}
+                            </div>
+                          </div>
+                          <div className="premium-run-meta">
+                            <span><WalletCards size={14} /> &#8377;{formatCurrency(o.total)}</span>
+                            <span>{o.payment || 'Payment synced'}</span>
+                          </div>
+                          {renderRiderStepper(o)}
+                        </div>
+                      </article>
+                    ))}
+                    {hasMoreActiveRuns && (
+                      <div className="premium-load-more">
+                        <button
+                          type="button"
+                          className="load-more-btn"
+                          onClick={() => setVisibleActiveCount(count => count + DELIVERY_LIST_PAGE_SIZE)}
+                        >
+                          Load more active tasks ({activeRuns.length - visibleActiveCount} left) <ChevronRight className="load-more-icon" size={16} />
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                )}
+              </aside>
+            </div>
+
+            <section className="premium-panel">
+              <div className="premium-panel-header">
+                <div>
+                  <span className="premium-eyebrow" style={{ color: '#991b1b' }}><ClipboardCheck size={15} /> Offer board</span>
+                  <h2>Available delivery runs</h2>
+                  <p>{availableRuns.length} claimable offer{availableRuns.length === 1 ? '' : 's'} waiting for a rider</p>
+                </div>
+                <span className="premium-chip">&#8377;{formatCurrency(openPayoutEstimate)} estimate</span>
+              </div>
+
+              {availableRuns.length === 0 ? (
+                <div className="premium-empty">
+                  <AlertTriangle size={32} />
+                  <div>
+                    <strong>No open offers</strong>
+                    <span>New customer orders will appear here.</span>
+                  </div>
+                </div>
+              ) : (
+                <>
+                  <div className="premium-offer-grid">
+                    {visibleAvailableRuns.map((o) => (
+                      <article key={o.orderId} className="premium-offer-card">
+                        <div>
+                          <div className="premium-offer-top">
+                            <span className="premium-order-id">{o.formattedId}</span>
+                            <span className="badge placed">UNCLAIMED</span>
+                          </div>
+                          <h3>{o.restaurantName}</h3>
+                          <div className="premium-address-box">
+                            <div className="premium-address-line">
+                              <MapPin size={14} /> Customer details unlock after acceptance
+                            </div>
+                            <div className="premium-address-line">
+                              <IndianRupee size={14} /> Payout incentive: <strong>&#8377;45.00</strong>
+                            </div>
+                          </div>
+                        </div>
+                        <button
+                          disabled={actionLoading === o.orderId}
+                          onClick={() => handleClaimRun(o.orderId)}
+                          className="action-btn claim"
+                        >
+                          {actionLoading === o.orderId ? (
+                            <Loader size={16} className="spin" />
+                          ) : (
+                            <><ClipboardCheck size={16} /> Accept run</>
+                          )}
+                        </button>
+                      </article>
+                    ))}
+                  </div>
+                  {hasMoreAvailableRuns && (
+                    <div className="premium-load-more">
+                      <button
+                        type="button"
+                        className="load-more-btn"
+                        onClick={() => setVisibleAvailableCount(count => count + DELIVERY_LIST_PAGE_SIZE)}
+                      >
+                        Load more available runs ({availableRuns.length - visibleAvailableCount} left) <ChevronRight className="load-more-icon" size={16} />
+                      </button>
+                    </div>
+                  )}
+                </>
+              )}
+            </section>
+          </div>
         )}
 
         {activeTab === 'earnings' && (
-          <div className="fade-in">
-            {/* Daily/Weekly Summaries */}
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: '20px', marginBottom: '32px' }}>
-              {/* Daily Earnings Card */}
-              <div style={{ background: '#fff', border: '1px solid var(--border-medium)', borderRadius: '12px', padding: '24px', boxShadow: 'var(--shadow-sm)' }}>
-                <h3 style={{ fontSize: '1.1rem', fontWeight: 800, color: 'var(--text-primary)', marginBottom: '16px', display: 'flex', alignItems: 'center', gap: '8px' }}>
-                  <span style={{ width: '8px', height: '8px', borderRadius: '50%', background: 'var(--success)', display: 'inline-block' }} />
-                  Daily Payouts History
-                </h3>
-                {data.dailyEarnings && Object.keys(data.dailyEarnings).length > 0 ? (
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', maxHeight: '200px', overflowY: 'auto', paddingRight: '4px' }}>
-                    {Object.entries(data.dailyEarnings).map(([date, amt]) => (
-                      <div key={date} style={{ display: 'flex', justifyContent: 'space-between', borderBottom: '1px solid var(--border-light)', paddingBottom: '8px', fontSize: '0.9rem' }}>
-                        <span style={{ fontWeight: 600, color: 'var(--text-secondary)' }}>{date}</span>
-                        <strong style={{ color: 'var(--success)' }}>&#8377;{amt.toFixed(2)}</strong>
+          <div className="premium-earnings-view fade-in">
+            <section className="premium-earnings-grid">
+              <article className="premium-earnings-card">
+                <h3><IndianRupee size={18} /> Daily payouts</h3>
+                {dailyEarningsEntries.length > 0 ? (
+                  <div className="premium-payout-list">
+                    {dailyEarningsEntries.map(([date, amt]) => (
+                      <div key={date} className="premium-payout-row">
+                        <span>{date}</span>
+                        <strong>&#8377;{formatCurrency(amt)}</strong>
                       </div>
                     ))}
                   </div>
                 ) : (
-                  <p style={{ color: 'var(--text-muted)', fontSize: '0.88rem', textAlign: 'center', padding: '16px 0' }}>No daily payout history found.</p>
+                  <div className="premium-empty">
+                    <strong>No daily payouts</strong>
+                    <span>Completed trip earnings will appear here.</span>
+                  </div>
                 )}
-              </div>
+              </article>
 
-              {/* Weekly Earnings Card */}
-              <div style={{ background: '#fff', border: '1px solid var(--border-medium)', borderRadius: '12px', padding: '24px', boxShadow: 'var(--shadow-sm)' }}>
-                <h3 style={{ fontSize: '1.1rem', fontWeight: 800, color: 'var(--text-primary)', marginBottom: '16px', display: 'flex', alignItems: 'center', gap: '8px' }}>
-                  <span style={{ width: '8px', height: '8px', borderRadius: '50%', background: '#36a2eb', display: 'inline-block' }} />
-                  Weekly Payouts History
-                </h3>
-                {data.weeklyEarnings && Object.keys(data.weeklyEarnings).length > 0 ? (
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', maxHeight: '200px', overflowY: 'auto', paddingRight: '4px' }}>
-                    {Object.entries(data.weeklyEarnings).map(([week, amt]) => (
-                      <div key={week} style={{ display: 'flex', justifyContent: 'space-between', borderBottom: '1px solid var(--border-light)', paddingBottom: '8px', fontSize: '0.9rem' }}>
-                        <span style={{ fontWeight: 600, color: 'var(--text-secondary)' }}>Week #{week.substring(6)} ({week.substring(0, 4)})</span>
-                        <strong style={{ color: '#36a2eb' }}>&#8377;{amt.toFixed(2)}</strong>
+              <article className="premium-earnings-card">
+                <h3><WalletCards size={18} /> Weekly payouts</h3>
+                {weeklyEarningsEntries.length > 0 ? (
+                  <div className="premium-payout-list">
+                    {weeklyEarningsEntries.map(([week, amt]) => (
+                      <div key={week} className="premium-payout-row">
+                        <span>Week #{String(week).substring(6)} ({String(week).substring(0, 4)})</span>
+                        <strong>&#8377;{formatCurrency(amt)}</strong>
                       </div>
                     ))}
                   </div>
                 ) : (
-                  <p style={{ color: 'var(--text-muted)', fontSize: '0.88rem', textAlign: 'center', padding: '16px 0' }}>No weekly payout history found.</p>
+                  <div className="premium-empty">
+                    <strong>No weekly payouts</strong>
+                    <span>Weekly settlement history will appear here.</span>
+                  </div>
                 )}
-              </div>
-            </div>
+              </article>
 
-            {/* Searchable Logs Table */}
-            <div style={{ background: '#fff', border: '1px solid var(--border-medium)', borderRadius: '12px', padding: '24px', boxShadow: 'var(--shadow-sm)' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px', flexWrap: 'wrap', gap: '12px' }}>
-                <h3 style={{ fontSize: '1.25rem', fontWeight: 800, margin: 0 }}>Completed Trip Log & Earnings Breakdown</h3>
-                <input 
-                  type="text" 
-                  placeholder="Search by ID, restaurant, date..." 
-                  value={searchTerm} 
-                  onChange={(e) => setSearchTerm(e.target.value)} 
-                  style={{
-                    padding: '8px 16px', border: '1.5px solid var(--border-medium)', borderRadius: '8px',
-                    fontSize: '0.88rem', width: '280px', outline: 'none'
-                  }}
+              <article className="premium-earnings-card">
+                <h3><PackageCheck size={18} /> Delivery summary</h3>
+                <div className="premium-payout-list">
+                  <div className="premium-payout-row">
+                    <span>Completed trips</span>
+                    <strong>{data?.completedCount ?? 0}</strong>
+                  </div>
+                  <div className="premium-payout-row">
+                    <span>Total earnings</span>
+                    <strong>&#8377;{formatCurrency(data?.totalEarnings)}</strong>
+                  </div>
+                  <div className="premium-payout-row">
+                    <span>Open offer estimate</span>
+                    <strong>&#8377;{formatCurrency(openPayoutEstimate)}</strong>
+                  </div>
+                </div>
+              </article>
+            </section>
+
+            <section className="premium-panel">
+              <div className="premium-history-head">
+                <div>
+                  <span className="premium-eyebrow" style={{ color: '#991b1b' }}><ShieldCheck size={15} /> Completed trip ledger</span>
+                  <h2 style={{ margin: '6px 0 0', fontSize: '1.2rem' }}>Earnings breakdown</h2>
+                </div>
+                <input
+                  type="text"
+                  placeholder="Search by ID, restaurant, date..."
+                  value={searchTerm}
+                  onChange={(e) => setSearchTerm(e.target.value)}
+                  className="premium-search"
                 />
               </div>
 
               {completedRuns.length === 0 ? (
-                <div style={{ textAlign: 'center', padding: '40px', color: 'var(--text-secondary)' }}>
-                  Your completed delivery logs will show up here.
+                <div className="premium-empty">
+                  <PackageCheck size={32} />
+                  <div>
+                    <strong>No completed trips yet</strong>
+                    <span>Your completed delivery logs will show up here.</span>
+                  </div>
                 </div>
-              ) : completedRuns.filter(o => {
-                  const idMatch = o.formattedId?.toLowerCase().includes(searchTerm.toLowerCase()) || String(o.orderId).includes(searchTerm);
-                  const restMatch = o.restaurantName?.toLowerCase().includes(searchTerm.toLowerCase());
-                  const dateMatch = o.completedAt?.toLowerCase().includes(searchTerm.toLowerCase());
-                  return idMatch || restMatch || dateMatch;
-                }).length === 0 ? (
-                <div style={{ textAlign: 'center', padding: '40px', color: 'var(--text-secondary)' }}>
-                  No completed runs matching the search criteria.
+              ) : filteredCompletedRuns.length === 0 ? (
+                <div className="premium-empty">
+                  <AlertTriangle size={32} />
+                  <div>
+                    <strong>No matching trips</strong>
+                    <span>Try another trip ID, restaurant, or date.</span>
+                  </div>
                 </div>
               ) : (
-                <div className="admin-table-wrapper" style={{ boxShadow: 'none', border: 'none', margin: 0 }}>
-                  <table className="admin-table" style={{ width: '100%' }}>
+                <div className="premium-table-wrap">
+                  <table className="premium-history-table">
                     <thead>
                       <tr>
                         <th>Trip ID</th>
@@ -1472,51 +2744,43 @@ const DeliveryDashboard = () => {
                       </tr>
                     </thead>
                     <tbody>
-                      {completedRuns.filter(o => {
-                        const idMatch = o.formattedId?.toLowerCase().includes(searchTerm.toLowerCase()) || String(o.orderId).includes(searchTerm);
-                        const restMatch = o.restaurantName?.toLowerCase().includes(searchTerm.toLowerCase());
-                        const dateMatch = o.completedAt?.toLowerCase().includes(searchTerm.toLowerCase());
-                        return idMatch || restMatch || dateMatch;
-                      }).map(o => (
+                      {filteredCompletedRuns.map((o) => (
                         <React.Fragment key={o.orderId}>
                           <tr>
-                            <td style={{ fontWeight: 700 }}>{o.formattedId}</td>
+                            <td style={{ fontWeight: 900 }}>{o.formattedId}</td>
                             <td>{o.completedAt || 'N/A'}</td>
                             <td>{o.restaurantName}</td>
                             <td>{o.customerAddress}</td>
-                            <td style={{ fontWeight: 700, color: 'var(--success)' }}>&#8377;{((o.payoutBreakdown?.totalCommission) ?? 45.00).toFixed(2)}</td>
+                            <td style={{ fontWeight: 900, color: '#15803d' }}>&#8377;{formatCurrency((o.payoutBreakdown?.totalCommission) ?? 45.00)}</td>
                             <td>
-                              <button 
+                              <button
+                                type="button"
                                 onClick={() => setExpandedOrders(prev => ({ ...prev, [o.orderId]: !prev[o.orderId] }))}
-                                style={{
-                                  background: 'none', border: '1px solid var(--border-medium)',
-                                  padding: '4px 10px', borderRadius: '4px', fontSize: '0.78rem',
-                                  fontWeight: 700, cursor: 'pointer', color: 'var(--text-secondary)'
-                                }}
+                                className="premium-breakdown-btn"
                               >
-                                {expandedOrders[o.orderId] ? 'Hide Breakdown' : 'View Breakdown'}
+                                {expandedOrders[o.orderId] ? 'Hide breakdown' : 'View breakdown'}
                               </button>
                             </td>
                           </tr>
                           {expandedOrders[o.orderId] && (
-                            <tr style={{ background: '#fafafc' }}>
-                              <td colSpan="6" style={{ padding: '16px 24px', borderBottom: '1px solid var(--border-medium)' }}>
-                                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '16px', fontSize: '0.85rem' }}>
+                            <tr className="premium-breakdown-row">
+                              <td colSpan="6">
+                                <div className="premium-breakdown-grid">
                                   <div>
-                                    <span style={{ color: 'var(--text-muted)' }}>Base Payout Fare:</span>
-                                    <div style={{ fontWeight: 700, marginTop: '4px' }}>&#8377;{((o.payoutBreakdown?.baseFare) ?? 30.00).toFixed(2)}</div>
+                                    <span>Base payout fare</span>
+                                    <strong>&#8377;{formatCurrency((o.payoutBreakdown?.baseFare) ?? 30.00)}</strong>
                                   </div>
                                   <div>
-                                    <span style={{ color: 'var(--text-muted)' }}>Distance Incentive:</span>
-                                    <div style={{ fontWeight: 700, marginTop: '4px' }}>&#8377;{((o.payoutBreakdown?.distanceIncentive) ?? 10.00).toFixed(2)}</div>
+                                    <span>Distance incentive</span>
+                                    <strong>&#8377;{formatCurrency((o.payoutBreakdown?.distanceIncentive) ?? 10.00)}</strong>
                                   </div>
                                   <div>
-                                    <span style={{ color: 'var(--text-muted)' }}>Peak Hours Surge:</span>
-                                    <div style={{ fontWeight: 700, marginTop: '4px' }}>&#8377;{((o.payoutBreakdown?.surgeIncentive) ?? 5.00).toFixed(2)}</div>
+                                    <span>Peak hours surge</span>
+                                    <strong>&#8377;{formatCurrency((o.payoutBreakdown?.surgeIncentive) ?? 5.00)}</strong>
                                   </div>
-                                  <div style={{ borderLeft: '1px dashed var(--border-medium)', paddingLeft: '20px' }}>
-                                    <span style={{ color: 'var(--text-muted)' }}>Total Earnings:</span>
-                                    <div style={{ fontWeight: 800, fontSize: '1rem', color: 'var(--success)', marginTop: '4px' }}>&#8377;{((o.payoutBreakdown?.totalCommission) ?? 45.00).toFixed(2)}</div>
+                                  <div>
+                                    <span>Total earnings</span>
+                                    <strong>&#8377;{formatCurrency((o.payoutBreakdown?.totalCommission) ?? 45.00)}</strong>
                                   </div>
                                 </div>
                               </td>
@@ -1528,7 +2792,7 @@ const DeliveryDashboard = () => {
                   </table>
                 </div>
               )}
-            </div>
+            </section>
           </div>
         )}
       </div>

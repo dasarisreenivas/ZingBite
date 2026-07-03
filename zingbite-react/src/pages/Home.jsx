@@ -28,6 +28,7 @@ const RESTAURANT_FALLBACK_IMAGE = 'https://images.unsplash.com/photo-15046749002
 const CATEGORY_DISH_FALLBACK_IMAGE = 'https://images.unsplash.com/photo-1546069901-ba9599a7e63c?q=80&w=1200&auto=format&fit=crop';
 const PUBLIC_ASSET_BASE = import.meta.env.BASE_URL || '/';
 const PROMO_50_OFF_CHARACTER = `${PUBLIC_ASSET_BASE}images/promo-50-off-character.png`;
+const PROMO_DELIVERY_RIDER = `${PUBLIC_ASSET_BASE}images/promo-delivery-rider.png`;
 const withPublicAssetBase = (assetPath) => `${PUBLIC_ASSET_BASE}${assetPath.replace(/^\/+/, '')}`;
 const normalizePublicAssetUrl = (assetUrl) => {
   if (!assetUrl) return '';
@@ -120,7 +121,7 @@ const DEFAULT_SDUI_CONFIG = {
     { id: "hero_banner", visible: true, order: 1, props: { title: "Hungry? Grab a ZingBite!", subtitle: "Delivering fresh meals to your doorstep within minutes." } },
     { id: "weather_surge_banner", visible: true, order: 2, props: { title: "Weather Alert", subtitle: "Raining heavily outside. Weather surge helps support our delivery partners." } },
     { id: "group_order_cta", visible: true, order: 3, props: { title: "Planning a Group Meal?", description: "Browse restaurants and choose a menu everyone can enjoy.", ctaText: "Browse Restaurants" } },
-    { id: "promo_deals", visible: true, order: 4, props: { deals: [ { id: 1, title: "50% OFF", description: "Up to ₹100 | Use Code: ZING50", bgGradient: "linear-gradient(135deg, #f97316, #ec4899)", characterImage: PROMO_50_OFF_CHARACTER }, { id: 2, title: "Free Delivery", description: "On orders above ₹299", bgGradient: "linear-gradient(135deg, #3b82f6, #4f46e5)" } ] } },
+    { id: "promo_deals", visible: true, order: 4, props: { deals: [ { id: 1, title: "50% OFF", description: "Up to ₹100 | Use Code: ZING50", bgGradient: "linear-gradient(135deg, #f97316, #ec4899)", characterImage: PROMO_50_OFF_CHARACTER }, { id: 2, title: "Free Delivery", description: "On orders above ₹299", bgGradient: "linear-gradient(135deg, #3b82f6, #4f46e5)", characterImage: PROMO_DELIVERY_RIDER } ] } },
     { id: "category_carousel", visible: true, order: 5, props: { title: "In the Mood for..." } },
     { id: "food_moods", visible: true, order: 6, props: { title: "What's your vibe today?", moods: [ { iconName: "Dumbbell", tag: "Gym Fuel", cuisine: "healthy" }, { iconName: "Code2", tag: "Late Night Coding", cuisine: "chinese" }, { iconName: "Film", tag: "Movie Night", cuisine: "pizza" }, { iconName: "Flame", tag: "Spicy Craving", cuisine: "biryani" } ] } },
     { id: "trending_combos", visible: true, order: 8, props: { title: "Popular AI Combos", subtitle: "Perfect food pairings calculated by our AI engine", maxCombos: 3 } },
@@ -1910,7 +1911,7 @@ const Home = () => {
           background-size: cover, cover, cover, cover;
           background-position: center;
         }
-        .promo-poster-card.promo-50-off-art {
+        .promo-poster-card.promo-with-character {
           padding-right: clamp(190px, 36vw, 440px);
         }
         .promo-poster-card.promo-50-off-art::before {
@@ -1921,18 +1922,24 @@ const Home = () => {
         .promo-poster-character {
           position: absolute;
           right: clamp(16px, 4vw, 62px);
-          bottom: clamp(-20px, -2vw, -6px);
+          top: 50%;
           z-index: 1;
           width: min(29vw, 350px);
           max-width: 36%;
-          max-height: 78%;
+          max-height: 82%;
           object-fit: contain;
-          object-position: right bottom;
+          object-position: right center;
           pointer-events: none;
+          transform: translateY(-50%);
           filter: drop-shadow(0 22px 30px rgba(0,0,0,0.34));
         }
-        .promo-poster-card.promo-50-off-art .promo-poster-content {
+        .promo-poster-card.promo-with-character .promo-poster-content {
           max-width: min(560px, 50%);
+        }
+        .promo-poster-card.promo-delivery-art .promo-poster-character {
+          right: clamp(14px, 5vw, 76px);
+          width: min(31vw, 350px);
+          max-width: 38%;
         }
         .promo-poster-card.promo-tint-delivery {
           background:
@@ -2049,12 +2056,12 @@ const Home = () => {
             min-height: 216px;
             padding: 20px;
           }
-          .promo-poster-card.promo-50-off-art {
+          .promo-poster-card.promo-with-character {
             padding-right: min(34vw, 180px);
           }
           .promo-poster-character {
             right: -4px;
-            bottom: -16px;
+            top: 50%;
             width: min(36vw, 210px);
             max-width: 38%;
             max-height: 72%;
@@ -2062,7 +2069,7 @@ const Home = () => {
           .promo-poster-content {
             max-width: 82%;
           }
-          .promo-poster-card.promo-50-off-art .promo-poster-content {
+          .promo-poster-card.promo-with-character .promo-poster-content {
             max-width: 62%;
           }
           .promo-poster-content strong {
@@ -2075,13 +2082,13 @@ const Home = () => {
             min-height: 202px;
             padding: 18px;
           }
-          .promo-poster-card.promo-50-off-art {
+          .promo-poster-card.promo-with-character {
             padding-right: 18px;
             padding-bottom: 76px;
           }
           .promo-poster-character {
             right: -8px;
-            bottom: -20px;
+            top: calc(100% - 62px);
             width: min(50vw, 180px);
             max-width: 52%;
             max-height: 52%;
@@ -2089,7 +2096,7 @@ const Home = () => {
           .promo-poster-content {
             max-width: 88%;
           }
-          .promo-poster-card.promo-50-off-art .promo-poster-content {
+          .promo-poster-card.promo-with-character .promo-poster-content {
             max-width: 100%;
           }
           .promo-poster-content span:last-child {
@@ -4244,17 +4251,22 @@ function PromoDealsCarousel({ deals }) {
   const posterDeals = useMemo(() => deals.map((deal, index) => {
     const tintVariant = getPromoTintVariant(deal, index);
     const isFiftyOffDeal = tintVariant === 'discount' && /50|zing50/i.test(`${deal?.title || ''} ${deal?.description || ''} ${deal?.code || ''}`);
+    const isDeliveryDeal = tintVariant === 'delivery';
+    const configuredCharacter = normalizePublicAssetUrl(deal.characterImage || deal.mascotImage);
+    const characterImage = isFiftyOffDeal
+      ? PROMO_50_OFF_CHARACTER
+      : configuredCharacter || (isDeliveryDeal ? PROMO_DELIVERY_RIDER : null);
 
     return {
       ...deal,
       posterImage: deal.posterImage || deal.imageUrl || PROMO_POSTER_IMAGES[index % PROMO_POSTER_IMAGES.length],
-      characterImage: isFiftyOffDeal
-        ? PROMO_50_OFF_CHARACTER
-        : normalizePublicAssetUrl(deal.characterImage || deal.mascotImage),
+      characterImage,
       accent: getPromoBackground(deal.bgGradient),
       code: deal.code || (String(deal.description || '').match(/code:\s*([A-Z0-9]+)/i)?.[1]),
       tintVariant,
-      isFiftyOffDeal
+      isFiftyOffDeal,
+      isDeliveryDeal,
+      hasCharacter: Boolean(characterImage)
     };
   }), [deals]);
 
@@ -4293,7 +4305,7 @@ function PromoDealsCarousel({ deals }) {
             <button
               key={deal.id || deal.title || index}
               type="button"
-              className={`promo-poster-card promo-tint-${deal.tintVariant} ${deal.isFiftyOffDeal ? 'promo-50-off-art' : ''}`}
+              className={`promo-poster-card promo-tint-${deal.tintVariant} ${deal.hasCharacter ? 'promo-with-character' : ''} ${deal.isFiftyOffDeal ? 'promo-50-off-art' : ''} ${deal.isDeliveryDeal ? 'promo-delivery-art' : ''}`}
               style={{
                 '--deal-poster-image': `url("${deal.posterImage}")`,
                 '--deal-accent': deal.accent

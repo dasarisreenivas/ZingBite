@@ -21,9 +21,21 @@ function loadLeaflet() {
     // Load JS
     if (!document.querySelector(`script[src="${LEAFLET_JS}"]`)) {
       const script = document.createElement('script');
+      const timeoutId = setTimeout(() => {
+        loadingPromise = null;
+        reject(new Error('Leaflet load timeout'));
+      }, 10000);
       script.src = LEAFLET_JS;
-      script.onload = () => resolve(window.L);
-      script.onerror = (e) => { loadingPromise = null; reject(e); };
+      script.async = true;
+      script.onload = () => {
+        clearTimeout(timeoutId);
+        resolve(window.L);
+      };
+      script.onerror = (e) => {
+        clearTimeout(timeoutId);
+        loadingPromise = null;
+        reject(e);
+      };
       document.head.appendChild(script);
     } else {
       // Script tag exists, poll for L
@@ -40,17 +52,26 @@ function loadLeaflet() {
 
 export default function useLeaflet() {
   const [leafletLoaded, setLeafletLoaded] = useState(!!window.L);
+  const [leafletError, setLeafletError] = useState(null);
   const mountedRef = useRef(true);
 
   useEffect(() => {
     mountedRef.current = true;
     if (!leafletLoaded) {
       loadLeaflet()
-        .then(() => { if (mountedRef.current) setLeafletLoaded(true); })
-        .catch((err) => console.error('[useLeaflet] Failed to load Leaflet:', err));
+        .then(() => {
+          if (mountedRef.current) {
+            setLeafletError(null);
+            setLeafletLoaded(true);
+          }
+        })
+        .catch((err) => {
+          console.error('[useLeaflet] Failed to load Leaflet:', err);
+          if (mountedRef.current) setLeafletError(err);
+        });
     }
     return () => { mountedRef.current = false; };
   }, [leafletLoaded]);
 
-  return { leafletLoaded, L: window.L };
+  return { leafletLoaded, leafletError, L: window.L };
 }
