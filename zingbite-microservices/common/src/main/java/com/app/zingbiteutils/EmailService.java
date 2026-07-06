@@ -3,6 +3,8 @@ package com.app.zingbiteutils;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.Date;
 import java.util.Properties;
 import java.util.concurrent.ExecutorService;
@@ -18,11 +20,12 @@ import jakarta.mail.internet.InternetAddress;
 import jakarta.mail.internet.MimeMessage;
 import org.hibernate.Transaction;
 import com.app.zingbitemodels.EmailNotification;
-import com.app.zingbitemodels.User;
+import com.google.gson.JsonObject;
 
 public class EmailService {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(EmailService.class);
+    private static final DateTimeFormatter TIMESTAMP_FORMATTER = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
 
     private static final ExecutorService executor = new ThreadPoolExecutor(
         2, 2, 0L, TimeUnit.MILLISECONDS,
@@ -64,6 +67,7 @@ public class EmailService {
             public void run() {
                 int notificationId = 0;
                 EmailNotification notification = new EmailNotification(userId, recipientEmail, subject, htmlBody, "PENDING");
+                notification.setSentDate(currentTimestamp());
 
                 try (org.hibernate.Session dbSession = DBUtils.openSession()) {
                     Transaction tx = dbSession.beginTransaction();
@@ -71,6 +75,7 @@ public class EmailService {
                         dbSession.persist(notification);
                         tx.commit();
                         notificationId = notification.getId();
+                        broadcastMailboxUpdate(notification, "email_created");
                     } catch (Exception e) {
                         if (tx != null && tx.isActive()) {
                             tx.rollback();
@@ -108,7 +113,7 @@ public class EmailService {
                     for (int attempt = 1; attempt <= maxRetries; attempt++) {
                         try {
                             Transport.send(message);
-                            String sentDateStr = new java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss").format(new Date());
+                            String sentDateStr = currentTimestamp();
                             updateStatus(notificationId, "SENT", sentDateStr);
                             LOGGER.info("[EmailService] Email sent successfully to " + recipientEmail + " on attempt " + attempt);
                             lastException = null;
@@ -124,11 +129,11 @@ public class EmailService {
                     }
                     if (lastException != null) {
                         LOGGER.warn("[EmailService] All " + maxRetries + " attempts failed for " + recipientEmail + ": " + lastException.getMessage());
-                        updateStatus(notificationId, "FAILED", null);
+                        updateStatus(notificationId, "FAILED", currentTimestamp());
                     }
                 } catch (Exception e) {
                     LOGGER.warn("[EmailService] Failed to prepare email for " + recipientEmail + ": " + e.getMessage());
-                    updateStatus(notificationId, "FAILED", null);
+                    updateStatus(notificationId, "FAILED", currentTimestamp());
                 }
             }
         });
@@ -136,10 +141,12 @@ public class EmailService {
 
     private static void logNotification(int userId, String recipientEmail, String subject, String htmlBody, String status) {
         EmailNotification notification = new EmailNotification(userId, recipientEmail, subject, htmlBody, status);
+        notification.setSentDate(currentTimestamp());
         try (org.hibernate.Session dbSession = DBUtils.openSession()) {
             Transaction tx = dbSession.beginTransaction();
             dbSession.persist(notification);
             tx.commit();
+            broadcastMailboxUpdate(notification, "email_created");
         } catch (Exception e) {
             LOGGER.warn("[EmailService] Failed to log disabled notification: " + e.getMessage());
         }
@@ -157,9 +164,40 @@ public class EmailService {
                 dbSession.merge(notif);
             }
             tx.commit();
+            if (notif != null) {
+                broadcastMailboxUpdate(notif, "email_status_updated");
+            }
         } catch (Exception e) {
             if (tx != null) tx.rollback();
             LOGGER.warn("[EmailService] Failed to update notification status: " + e.getMessage());
+        }
+    }
+
+    private static String currentTimestamp() {
+        return LocalDateTime.now().format(TIMESTAMP_FORMATTER);
+    }
+
+    private static void broadcastMailboxUpdate(EmailNotification notification, String eventType) {
+        if (notification == null) {
+            return;
+        }
+
+        try {
+            JsonObject msg = new JsonObject();
+            msg.addProperty("event", eventType);
+            msg.addProperty("emailId", notification.getId());
+            msg.addProperty("userId", notification.getUserId());
+            msg.addProperty("recipientEmail", notification.getRecipientEmail());
+            msg.addProperty("subject", notification.getSubject());
+            msg.addProperty("status", notification.getStatus());
+            msg.addProperty("sentDate", notification.getSentDate());
+            msg.addProperty("timestamp", System.currentTimeMillis());
+
+            String jsonMessage = msg.toString();
+            OrderEventBroker.getInstance().broadcastTopicUpdate("topic:mailbox:" + notification.getUserId(), jsonMessage);
+            OrderEventBroker.getInstance().broadcastTopicUpdate("topic:mailbox:all", jsonMessage);
+        } catch (Exception ex) {
+            LOGGER.warn("[EmailService] Failed to broadcast mailbox update: " + ex.getMessage());
         }
     }
 }

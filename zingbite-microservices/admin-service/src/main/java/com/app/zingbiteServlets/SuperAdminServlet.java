@@ -27,7 +27,6 @@ import com.app.zingbitemodels.Orders;
 import com.app.zingbitemodels.OrderStatus;
 import com.app.zingbitemodels.Job;
 import com.app.zingbitemodels.Application;
-import com.app.zingbitemodels.EmailNotification;
 import com.app.zingbiteutils.DBUtils;
 import com.app.zingbiteutils.UserResponseUtils;
 import com.app.zingbiteutils.AuthorizationUtils;
@@ -308,26 +307,7 @@ public class SuperAdminServlet extends HttpServlet {
                         Job job = hibernateSession.get(Job.class, app.getJobId());
                         String jobTitle = job != null ? job.getTitle() : "Position";
 
-                        // Create simulated email notification
                         String subject = "Job Application Update: " + jobTitle;
-                        String body = "Dear " + app.getCandidateName() + ",\n\n"
-                                    + "We wanted to let you know that we have updated the status of your application for the "
-                                    + jobTitle + " position. Your application is now in state: \"" + status + "\".\n\n"
-                                    + "Should there be next steps, our recruitment team will get in touch with you shortly.\n\n"
-                                    + "Best regards,\n"
-                                    + "ZingBite Careers & Operations Team";
-
-                EmailNotification note = new EmailNotification(
-                    app.getUserId(),
-                    app.getEmail(),
-                    subject,
-                    body,
-                    "PENDING"
-                );
-                note.setSentDate(new SimpleDateFormat("MMMM dd, yyyy HH:mm").format(new Date()));
-                        hibernateSession.persist(note);
-
-                        // Send real email to candidate
                         com.app.zingbiteutils.EmailService.sendEmailAsync(
                             app.getUserId(),
                             app.getEmail(),

@@ -1,4 +1,4 @@
-import { useState, useEffect, useContext, useRef } from 'react';
+import { useState, useEffect, useContext, useRef, useCallback } from 'react';
 import axios from 'axios';
 import {
   Mail,
@@ -11,10 +11,48 @@ import {
   Search,
   RefreshCw,
   ShieldCheck,
-  Sparkles
+  Radio,
+  WifiOff
 } from 'lucide-react';
 import { AuthContext } from '../context/AuthContext';
+import useSSE from '../hooks/useSSE';
 import '../styles/mailbox.css';
+
+const getApiPath = (path) => (
+  window.location.pathname.startsWith('/zingbite') ? `/zingbite${path}` : path
+);
+
+const getMailboxErrorMessage = (err) => (
+  err.response?.data?.error
+    || err.response?.data?.message
+    || 'Mailbox is temporarily unavailable. Please try again.'
+);
+
+const escapeHtml = (value) => String(value || '')
+  .replace(/&/g, '&amp;')
+  .replace(/</g, '&lt;')
+  .replace(/>/g, '&gt;')
+  .replace(/"/g, '&quot;')
+  .replace(/'/g, '&#39;');
+
+const hasHtmlMarkup = (value) => /<\/?[a-z][\s\S]*>/i.test(String(value || ''));
+
+const getEmailSrcDoc = (body) => {
+  if (hasHtmlMarkup(body)) return body;
+  return `
+    <body style="margin:0;padding:24px;font-family:Arial,sans-serif;color:#1f2937;background:#fff;">
+      <pre style="white-space:pre-wrap;word-break:break-word;margin:0;font:14px/1.6 Arial,sans-serif;">${escapeHtml(body || 'No message content available.')}</pre>
+    </body>
+  `;
+};
+
+const normalizeStatus = (status) => String(status || 'PENDING').trim().toUpperCase();
+const getStatusLabel = (status) => normalizeStatus(status).replace(/_/g, ' ');
+const getLiveStatusLabel = (connected, reconnecting) => {
+  if (connected) return 'Live updates';
+  if (reconnecting) return 'Reconnecting';
+  return 'Refresh fallback';
+};
 
 const Mailbox = () => {
   const { user } = useContext(AuthContext);
@@ -24,37 +62,56 @@ const Mailbox = () => {
   const [error, setError] = useState('');
   const [showAllSystem, setShowAllSystem] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
+  const [lastUpdated, setLastUpdated] = useState(null);
 
   const pollTimerRef = useRef(null);
+  const isFetchingRef = useRef(false);
+  const emailsCountRef = useRef(0);
 
-  const fetchEmails = async () => {
-    if (!user) return;
+  const fetchEmails = useCallback(async ({ background = false } = {}) => {
+    if (!user) {
+      setEmails([]);
+      setSelectedEmail(null);
+      setError('Please sign in to view your mailbox.');
+      setLoading(false);
+      return;
+    }
+
+    if (isFetchingRef.current) return;
+    isFetchingRef.current = true;
+    if (!background) setLoading(true);
+
     try {
       const allParam = showAllSystem ? '?all=true' : '';
       const res = await axios.get(`/api/emails${allParam}`);
-      setEmails(res.data || []);
+      const nextEmails = Array.isArray(res.data) ? res.data : [];
+      emailsCountRef.current = nextEmails.length;
+      setEmails(nextEmails);
+      setLastUpdated(new Date());
       setError('');
     } catch (err) {
-      console.error('Failed to fetch simulated emails:', err);
-      setError('Failed to load mailbox.');
+      console.error('Failed to fetch mailbox emails:', err);
+      if (!background || emailsCountRef.current === 0) {
+        setError(getMailboxErrorMessage(err));
+      }
     } finally {
-      setLoading(false);
+      if (!background) setLoading(false);
+      isFetchingRef.current = false;
     }
-  };
+  }, [showAllSystem, user]);
 
   useEffect(() => {
-    setLoading(true);
     fetchEmails();
 
     pollTimerRef.current = setInterval(() => {
       if (document.visibilityState === 'visible') {
-        fetchEmails();
+        fetchEmails({ background: true });
       }
-    }, 7500);
+    }, 30000);
 
     const handleVisibility = () => {
       if (document.visibilityState === 'visible') {
-        fetchEmails();
+        fetchEmails({ background: true });
       }
     };
     document.addEventListener('visibilitychange', handleVisibility);
@@ -63,7 +120,48 @@ const Mailbox = () => {
       if (pollTimerRef.current) clearInterval(pollTimerRef.current);
       document.removeEventListener('visibilitychange', handleVisibility);
     };
-  }, [showAllSystem]);
+  }, [fetchEmails]);
+
+  const mailboxSsePath = user ? getApiPath('/api/stream?topic=mailbox') : null;
+  const { connected: liveConnected, reconnecting: liveReconnecting } = useSSE(mailboxSsePath, (event) => {
+    try {
+      const payload = JSON.parse(event.data);
+
+      if (payload?.event === 'email_status_updated') {
+        const emailId = Number(payload.emailId);
+        if (!Number.isFinite(emailId)) return;
+
+        setEmails((currentEmails) => {
+          const emailIndex = currentEmails.findIndex((email) => Number(email.id) === emailId);
+          if (emailIndex < 0) return currentEmails;
+
+          const nextEmails = [...currentEmails];
+          const email = nextEmails[emailIndex];
+          nextEmails[emailIndex] = {
+            ...email,
+            status: payload.status || email.status,
+            sentDate: payload.sentDate || email.sentDate
+          };
+          return nextEmails;
+        });
+        setLastUpdated(new Date());
+        return;
+      }
+
+      if (payload?.event === 'email_created') {
+        fetchEmails({ background: true });
+      }
+    } catch (err) {
+      console.error('[Mailbox] Failed to parse mailbox stream event:', err);
+    }
+  }, { enabled: !!user });
+
+  useEffect(() => {
+    setSelectedEmail((current) => {
+      if (!current) return current;
+      return emails.find((email) => email.id === current.id) || null;
+    });
+  }, [emails]);
 
   const formatDate = (dateStr) => {
     if (!dateStr) return 'N/A';
@@ -73,8 +171,14 @@ const Mailbox = () => {
            date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
   };
 
+  const formatLastUpdated = (date) => (
+    date
+      ? date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })
+      : 'pending'
+  );
+
   const getStatusStyle = (status) => {
-    switch (status) {
+    switch (normalizeStatus(status)) {
       case 'SENT':
         return { backgroundColor: 'rgba(96,178,70,0.12)', color: '#60b246', icon: <CheckCircle size={12} /> };
       case 'FAILED':
@@ -103,9 +207,13 @@ const Mailbox = () => {
     ].some((value) => String(value || '').toLowerCase().includes(query));
   });
 
-  const sentCount = emails.filter(email => email.status === 'SENT').length;
-  const failedCount = emails.filter(email => email.status === 'FAILED').length;
+  const sentCount = emails.filter(email => normalizeStatus(email.status) === 'SENT').length;
+  const attentionCount = emails.filter(email => ['FAILED', 'DISABLED'].includes(normalizeStatus(email.status))).length;
   const selectedStatusStyle = selectedEmail ? getStatusStyle(selectedEmail.status) : null;
+  const mailboxOwner = user?.email || user?.username || 'your account';
+  const messageCountLabel = `${emails.length} ${emails.length === 1 ? 'message' : 'messages'}`;
+  const liveStatusLabel = getLiveStatusLabel(liveConnected, liveReconnecting);
+  const LastStatusIcon = liveConnected ? Radio : WifiOff;
 
   return (
     <section className="mailbox-page">
@@ -117,14 +225,14 @@ const Mailbox = () => {
           <div className="mailbox-title-block">
             <div className="mailbox-badges">
               <span className="mailbox-badge primary">
-                <Sparkles size={12} /> Premium inbox
+                <LastStatusIcon size={12} /> {liveStatusLabel}
               </span>
               <span className="mailbox-badge">
-                <ShieldCheck size={12} /> Secure preview
+                <ShieldCheck size={12} /> Email archive
               </span>
             </div>
-            <h1>Mail Inbox</h1>
-            <p>{emails.length} messages synced for {user?.email || user?.username || 'your account'}</p>
+            <h1>Mailbox</h1>
+            <p>{messageCountLabel} for {mailboxOwner} - Updated {formatLastUpdated(lastUpdated)}</p>
           </div>
         </header>
 
@@ -136,7 +244,7 @@ const Mailbox = () => {
               checked={showAllSystem}
               onChange={(e) => setShowAllSystem(e.target.checked)}
             />
-            <label htmlFor="show-all-system">Show all system mailbox logs (Super Admin)</label>
+            <label htmlFor="show-all-system">Show all system email records (Super Admin)</label>
           </div>
         )}
 
@@ -153,8 +261,8 @@ const Mailbox = () => {
                   <strong>{sentCount}</strong>
                 </div>
                 <div className="mailbox-stat danger">
-                  <span>Failed</span>
-                  <strong>{failedCount}</strong>
+                  <span>Attention</span>
+                  <strong>{attentionCount}</strong>
                 </div>
               </div>
 
@@ -170,9 +278,10 @@ const Mailbox = () => {
                 </label>
                 <button
                   type="button"
-                  onClick={fetchEmails}
+                  onClick={() => fetchEmails()}
                   className="mailbox-refresh"
                   aria-label="Refresh mailbox"
+                  disabled={loading}
                 >
                   <RefreshCw size={16} className={loading ? 'spin' : ''} />
                 </button>
@@ -181,20 +290,34 @@ const Mailbox = () => {
 
             <div className="mailbox-message-list">
               {loading ? (
-                <div className="mailbox-list-state">
+                <div className="mailbox-list-state" role="status" aria-live="polite">
                   <Loader size={24} className="spin" />
+                  <p>Loading mailbox...</p>
                 </div>
               ) : error ? (
-                <div className="mailbox-list-state error">{error}</div>
+                <div className="mailbox-list-state error" role="alert">
+                  <AlertCircle size={28} />
+                  <h3>Unable to load mailbox</h3>
+                  <p>{error}</p>
+                  <button type="button" className="mailbox-state-button" onClick={() => fetchEmails()}>
+                    Try again
+                  </button>
+                </div>
               ) : filteredEmails.length === 0 ? (
                 <div className="mailbox-list-state muted">
                   <Inbox size={40} />
-                  <p>{emails.length === 0 ? 'Mailbox is empty' : 'No matching emails'}</p>
+                  <h3>{emails.length === 0 ? 'No email records yet' : 'No matching emails'}</h3>
+                  <p>
+                    {emails.length === 0
+                      ? 'Transactional email records will appear here as soon as they are created.'
+                      : 'Try another subject, recipient, or delivery status.'}
+                  </p>
                 </div>
               ) : (
                 filteredEmails.map((email) => {
                   const isSelected = selectedEmail?.id === email.id;
                   const statusStyle = getStatusStyle(email.status);
+                  const statusLabel = getStatusLabel(email.status);
                   return (
                     <button
                       key={email.id}
@@ -209,11 +332,11 @@ const Mailbox = () => {
                           {formatDate(email.sentDate)}
                         </time>
                       </div>
-                      <strong>{email.subject}</strong>
+                      <strong>{email.subject || 'Untitled message'}</strong>
                       <div className="mailbox-message-footer">
-                        <span>{stripHtml(email.body)}</span>
+                        <span>{stripHtml(email.body) || 'No preview text available.'}</span>
                         <em style={{ backgroundColor: statusStyle.backgroundColor, color: statusStyle.color }}>
-                          {statusStyle.icon} {email.status}
+                          {statusStyle.icon} {statusLabel}
                         </em>
                       </div>
                     </button>
@@ -223,7 +346,7 @@ const Mailbox = () => {
             </div>
           </aside>
 
-          <section className="mailbox-preview-panel" aria-label="Email preview">
+          <section className="mailbox-preview-panel" aria-label="Email content">
             {selectedEmail ? (
               <article className="mailbox-email-card">
                 <div className="mailbox-email-header">
@@ -233,12 +356,12 @@ const Mailbox = () => {
                         backgroundColor: selectedStatusStyle.backgroundColor,
                         color: selectedStatusStyle.color
                       }}>
-                        {selectedStatusStyle.icon} {selectedEmail.status}
+                        {selectedStatusStyle.icon} {getStatusLabel(selectedEmail.status)}
                       </span>
                     )}
                     <time>{formatDate(selectedEmail.sentDate)}</time>
                   </div>
-                  <h2>{selectedEmail.subject}</h2>
+                  <h2>{selectedEmail.subject || 'Untitled message'}</h2>
                   <dl>
                     <div>
                       <dt>From:</dt>
@@ -249,7 +372,7 @@ const Mailbox = () => {
                       <dd>{selectedEmail.recipientEmail || `User #${selectedEmail.userId}`}</dd>
                     </div>
                     <div>
-                      <dt>Date:</dt>
+                      <dt>Recorded:</dt>
                       <dd>{formatDate(selectedEmail.sentDate)}</dd>
                     </div>
                   </dl>
@@ -257,9 +380,9 @@ const Mailbox = () => {
 
                 <div className="mailbox-frame-wrap">
                   <iframe
-                    title={`Email preview: ${selectedEmail.subject}`}
+                    title={`Email content: ${selectedEmail.subject || 'Untitled message'}`}
                     sandbox=""
-                    srcDoc={selectedEmail.body || ''}
+                    srcDoc={getEmailSrcDoc(selectedEmail.body)}
                   />
                 </div>
               </article>
@@ -268,8 +391,8 @@ const Mailbox = () => {
                 <div>
                   <Mail size={38} />
                 </div>
-                <h2>No Email Selected</h2>
-                <p>Choose a message to preview it here.</p>
+                <h2>Select an email</h2>
+                <p>Delivery details and message content will appear here.</p>
               </div>
             )}
           </section>

@@ -115,11 +115,15 @@ public class GlobalSSEServlet extends HttpServlet {
                 return;
             }
         } else if ("user_orders".equalsIgnoreCase(topicParam)) {
-            if (user != null) {
-                topicsToSubscribe.add("topic:user_orders:" + user.getUserID());
-            } else {
-                response.sendError(HttpServletResponse.SC_UNAUTHORIZED, "Unauthorized");
+            if (!addAuthenticatedTopic("topic:user_orders", user, response, topicsToSubscribe)) {
                 return;
+            }
+        } else if ("mailbox".equalsIgnoreCase(topicParam)) {
+            if (!addAuthenticatedTopic("topic:mailbox", user, response, topicsToSubscribe)) {
+                return;
+            }
+            if ("super_admin".equals(user.getRole())) {
+                topicsToSubscribe.add("topic:mailbox:all");
             }
         } else if ("menu".equalsIgnoreCase(topicParam)) {
             String restIdParam = request.getParameter("restaurantId");
@@ -201,6 +205,16 @@ public class GlobalSSEServlet extends HttpServlet {
             public void onStartAsync(AsyncEvent event) throws IOException {
             }
         });
+    }
+
+    private boolean addAuthenticatedTopic(String topicPrefix, User user, HttpServletResponse response, List<String> topicsToSubscribe)
+            throws IOException {
+        if (user == null) {
+            response.sendError(HttpServletResponse.SC_UNAUTHORIZED, "Unauthorized");
+            return false;
+        }
+        topicsToSubscribe.add(topicPrefix + ":" + user.getUserID());
+        return true;
     }
 
     private int getRestaurantIdForAdmin(int adminUserId) {

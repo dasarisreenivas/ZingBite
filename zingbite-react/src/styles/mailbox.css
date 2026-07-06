@@ -240,6 +240,11 @@
   outline: none;
 }
 
+.mailbox-refresh:disabled {
+  cursor: progress;
+  opacity: 0.7;
+}
+
 .mailbox-message-list {
   min-height: 0;
   overflow-y: auto;
@@ -274,10 +279,38 @@
   font-weight: 800;
 }
 
+.mailbox-list-state h3 {
+  margin: 0;
+  color: var(--text-primary);
+  font-size: 0.95rem;
+  font-weight: 900;
+}
+
 .mailbox-list-state p {
+  max-width: 300px;
+  margin: 0;
   color: inherit;
   font-size: 0.86rem;
   font-weight: 800;
+}
+
+.mailbox-state-button {
+  min-height: 36px;
+  padding: 0 14px;
+  border: 1px solid rgba(247, 55, 79, 0.24);
+  border-radius: 8px;
+  background: var(--bg-card);
+  color: var(--brand-red);
+  font-size: 0.78rem;
+  font-weight: 900;
+  cursor: pointer;
+}
+
+.mailbox-state-button:hover,
+.mailbox-state-button:focus-visible {
+  border-color: rgba(247, 55, 79, 0.42);
+  background: var(--brand-tint);
+  outline: none;
 }
 
 .mailbox-message {

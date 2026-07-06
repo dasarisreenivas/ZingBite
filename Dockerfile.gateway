@@ -1,0 +1,23 @@
+# syntax=docker/dockerfile:1
+
+FROM node:20-bookworm-slim AS frontend
+WORKDIR /workspace/zingbite-react
+COPY zingbite-react/package*.json ./
+RUN npm ci
+COPY zingbite-react ./
+RUN npm run build
+
+FROM maven:3.9.9-eclipse-temurin-17 AS gateway-build
+WORKDIR /workspace
+COPY zingbite-microservices/pom.xml zingbite-microservices/pom.xml
+COPY zingbite-microservices/gateway-service zingbite-microservices/gateway-service
+COPY --from=frontend /workspace/zingbite-react/dist zingbite-react/dist
+WORKDIR /workspace/zingbite-microservices
+RUN mvn -B -f gateway-service/pom.xml package -DskipTests
+
+FROM eclipse-temurin:17-jre
+WORKDIR /app
+COPY --from=gateway-build /workspace/zingbite-microservices/gateway-service/target/gateway-service-0.0.1-SNAPSHOT.jar /app/app.jar
+# Runtime port is configured by PORT or ZINGBITE_GATEWAY_PORT; 8090 is the local default.
+EXPOSE 8090
+ENTRYPOINT ["java", "-jar", "/app/app.jar"]

@@ -4,3 +4,8 @@ server:
 spring:
   application:
     name: agent-service
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health

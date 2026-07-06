@@ -1,5 +1,5 @@
 server:
-  port: 8090
+  port: ${PORT:${ZINGBITE_GATEWAY_PORT:8090}}
 
 spring:
   application:
@@ -29,7 +29,7 @@ spring:
       routes:
         # Auth Service
         - id: auth-service
-          uri: http://localhost:8081
+          uri: ${ZINGBITE_AUTH_SERVICE_URL:http://localhost:8081}
           predicates:
             - Path=/zingbite/api/register, /zingbite/api/login, /zingbite/api/logout, /zingbite/api/profile
           filters:
@@ -37,7 +37,7 @@ spring:
 
         # Orders Service
         - id: orders-service
-          uri: http://localhost:8082
+          uri: ${ZINGBITE_ORDERS_SERVICE_URL:http://localhost:8082}
           predicates:
             - Path=/zingbite/api/cart, /zingbite/api/orders
           filters:
@@ -45,7 +45,7 @@ spring:
 
         # Restaurant Service
         - id: restaurant-service
-          uri: http://localhost:8083
+          uri: ${ZINGBITE_RESTAURANT_SERVICE_URL:http://localhost:8083}
           predicates:
             - Path=/zingbite/api/home, /zingbite/api/menu, /zingbite/api/restaurant-admin, /zingbite/api/sdui/**
           filters:
@@ -53,7 +53,7 @@ spring:
 
         # AI Service
         - id: ai-service
-          uri: http://localhost:8087
+          uri: ${ZINGBITE_AI_SERVICE_URL:http://localhost:8087}
           predicates:
             - Path=/zingbite/api/ai/**
           filters:
@@ -61,7 +61,7 @@ spring:
 
         # Delivery Service
         - id: delivery-service
-          uri: http://localhost:8084
+          uri: ${ZINGBITE_DELIVERY_SERVICE_URL:http://localhost:8084}
           predicates:
             - Path=/zingbite/api/delivery, /zingbite/api/delivery/location
           filters:
@@ -69,7 +69,7 @@ spring:
 
         # Careers Service
         - id: careers-service
-          uri: http://localhost:8085
+          uri: ${ZINGBITE_CAREERS_SERVICE_URL:http://localhost:8085}
           predicates:
             - Path=/zingbite/api/careers, /zingbite/api/contact, /zingbite/api/emails
           filters:
@@ -77,7 +77,7 @@ spring:
 
         # Wishlist Service
         - id: wishlist-service
-          uri: http://localhost:8088
+          uri: ${ZINGBITE_WISHLIST_SERVICE_URL:http://localhost:8088}
           predicates:
             - Path=/zingbite/api/wishlist
           filters:
@@ -85,7 +85,7 @@ spring:
 
         # Reviews Service
         - id: reviews-service
-          uri: http://localhost:8089
+          uri: ${ZINGBITE_REVIEWS_SERVICE_URL:http://localhost:8089}
           predicates:
             - Path=/zingbite/api/reviews
           filters:
@@ -93,7 +93,7 @@ spring:
 
         # Recommendations Service
         - id: recommendations-service
-          uri: http://localhost:8091
+          uri: ${ZINGBITE_RECOMMENDATIONS_SERVICE_URL:http://localhost:8091}
           predicates:
             - Path=/zingbite/api/recommendations
           filters:
@@ -101,7 +101,7 @@ spring:
 
         # Notifications Service
         - id: notifications-service
-          uri: http://localhost:8092
+          uri: ${ZINGBITE_NOTIFICATIONS_SERVICE_URL:http://localhost:8092}
           predicates:
             - Path=/zingbite/api/notifications
           filters:
@@ -109,7 +109,7 @@ spring:
 
         # Payment Service
         - id: payment-service
-          uri: http://localhost:8093
+          uri: ${ZINGBITE_PAYMENT_SERVICE_URL:http://localhost:8093}
           predicates:
             - Path=/zingbite/api/payment/verify, /zingbite/api/payment/webhook
           filters:
@@ -117,7 +117,7 @@ spring:
 
         # Admin Service
         - id: admin-service
-          uri: http://localhost:8094
+          uri: ${ZINGBITE_ADMIN_SERVICE_URL:http://localhost:8094}
           predicates:
             - Path=/zingbite/api/super-admin
           filters:
@@ -125,7 +125,7 @@ spring:
 
         # Analytics Service
         - id: analytics-service
-          uri: http://localhost:8095
+          uri: ${ZINGBITE_ANALYTICS_SERVICE_URL:http://localhost:8095}
           predicates:
             - Path=/zingbite/api/analytics
           filters:
@@ -133,7 +133,7 @@ spring:
 
         # Surge Pricing Service
         - id: surge-pricing-service
-          uri: http://localhost:8096
+          uri: ${ZINGBITE_SURGE_PRICING_SERVICE_URL:http://localhost:8096}
           predicates:
             - Path=/zingbite/api/surge
           filters:
@@ -141,7 +141,7 @@ spring:
 
         # Routing Service
         - id: routing-service
-          uri: http://localhost:8097
+          uri: ${ZINGBITE_ROUTING_SERVICE_URL:http://localhost:8097}
           predicates:
             - Path=/zingbite/api/delivery/vrp, /zingbite/api/delivery/route
           filters:
@@ -149,7 +149,7 @@ spring:
 
         # Group Order Service (HTTP)
         - id: group-order-service-http
-          uri: http://localhost:8098
+          uri: ${ZINGBITE_GROUP_ORDER_SERVICE_URL:http://localhost:8098}
           predicates:
             - Path=/zingbite/api/group-order/**
           filters:
@@ -157,7 +157,7 @@ spring:
 
         # Group Order Service (WebSockets)
         - id: group-order-service-ws
-          uri: ws://localhost:8098
+          uri: ${ZINGBITE_GROUP_ORDER_WS_URL:ws://localhost:8098}
           predicates:
             - Path=/zingbite/api/ws/group-order/**
           filters:
@@ -165,7 +165,7 @@ spring:
 
         # Chat & SSE Service (HTTP & SSE)
         - id: chat-service-http
-          uri: http://localhost:8086
+          uri: ${ZINGBITE_CHAT_SERVICE_URL:http://localhost:8086}
           predicates:
             - Path=/zingbite/api/chat, /zingbite/api/stream, /zingbite/api/order/stream
           filters:
@@ -173,7 +173,7 @@ spring:
 
         # Chat & SSE Service (WebSockets)
         - id: chat-service-ws
-          uri: ws://localhost:8086
+          uri: ${ZINGBITE_CHAT_WS_URL:ws://localhost:8086}
           predicates:
             - Path=/zingbite/api/ws/chat/**, /zingbite/ws/**
           filters:
@@ -187,3 +187,8 @@ ratelimit:
   ai:
     limit: ${ZINGBITE_AI_RATE_LIMIT:15}
     duration-minutes: ${ZINGBITE_AI_RATE_LIMIT_DURATION_MINUTES:1}
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health

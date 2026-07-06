@@ -30,8 +30,6 @@ import useSSE from '../hooks/useSSE';
 import useLeaflet from '../hooks/useLeaflet';
 
 const DELIVERY_LIST_PAGE_SIZE = 4;
-const DEFAULT_RESTAURANT_COORDS = [12.9716, 77.5946];
-const DEFAULT_CUSTOMER_COORDS = [12.9821, 77.6085];
 
 const normalizeDeliveryStatus = (status) => String(status || '').trim().toUpperCase().replace(/[\s-]/g, '_');
 
@@ -59,23 +57,99 @@ const isValidLatLng = (lat, lng) => (
   && lng <= 180
 );
 
-const getOrderLatLng = (order, latKey, lngKey, fallback) => {
-  const lat = toFiniteNumber(order?.[latKey]);
-  const lng = toFiniteNumber(order?.[lngKey]);
-  return isValidLatLng(lat, lng) ? [lat, lng] : fallback;
+const getLatLngPair = (source) => {
+  if (!source) return null;
+
+  if (Array.isArray(source) && source.length >= 2) {
+    const lat = toFiniteNumber(source[0]);
+    const lng = toFiniteNumber(source[1]);
+    return isValidLatLng(lat, lng) ? [lat, lng] : null;
+  }
+
+  if (typeof source === 'string') {
+    const parts = source.split(',').map(part => toFiniteNumber(part));
+    return parts.length >= 2 && isValidLatLng(parts[0], parts[1]) ? [parts[0], parts[1]] : null;
+  }
+
+  if (typeof source !== 'object') return null;
+
+  const lat = toFiniteNumber(source.lat ?? source.latitude);
+  const lng = toFiniteNumber(source.lng ?? source.lon ?? source.longitude);
+  return isValidLatLng(lat, lng) ? [lat, lng] : null;
+};
+
+const getOrderLatLng = (order, latKeys, lngKeys) => {
+  if (!order) return null;
+
+  const latKeyList = Array.isArray(latKeys) ? latKeys : [latKeys];
+  const lngKeyList = Array.isArray(lngKeys) ? lngKeys : [lngKeys];
+
+  for (const latKey of latKeyList) {
+    for (const lngKey of lngKeyList) {
+      const lat = toFiniteNumber(order[latKey]);
+      const lng = toFiniteNumber(order[lngKey]);
+      if (isValidLatLng(lat, lng)) return [lat, lng];
+    }
+  }
+
+  return null;
 };
 
 const getRouteLatLngs = (path) => (
   Array.isArray(path)
-    ? path
-        .map((node) => {
-          const lat = toFiniteNumber(node?.latitude);
-          const lng = toFiniteNumber(node?.longitude);
-          return isValidLatLng(lat, lng) ? [lat, lng] : null;
-        })
-        .filter(Boolean)
+    ? path.map(node => getLatLngPair(node)).filter(Boolean)
     : []
 );
+
+const getRestaurantCoords = (order) => getOrderLatLng(
+  order,
+  ['restaurantLat', 'restaurantLatitude', 'kitchenLat', 'kitchenLatitude', 'storeLat', 'storeLatitude'],
+  ['restaurantLon', 'restaurantLng', 'restaurantLongitude', 'kitchenLon', 'kitchenLng', 'kitchenLongitude', 'storeLon', 'storeLng', 'storeLongitude']
+);
+
+const getCustomerCoords = (order) => getOrderLatLng(
+  order,
+  ['customerLat', 'customerLatitude', 'deliveryLat', 'deliveryLatitude', 'dropoffLat', 'dropoffLatitude', 'userLat', 'userLatitude'],
+  ['customerLon', 'customerLng', 'customerLongitude', 'deliveryLon', 'deliveryLng', 'deliveryLongitude', 'dropoffLon', 'dropoffLng', 'dropoffLongitude', 'userLon', 'userLng', 'userLongitude']
+);
+
+const getRiderCoords = (order) => getOrderLatLng(
+  order,
+  ['riderLat', 'riderLatitude', 'driverLat', 'driverLatitude', 'deliveryPartnerLat', 'deliveryPartnerLatitude'],
+  ['riderLon', 'riderLng', 'riderLongitude', 'driverLon', 'driverLng', 'driverLongitude', 'deliveryPartnerLon', 'deliveryPartnerLng', 'deliveryPartnerLongitude']
+);
+
+const getOrderRouteAnchors = (order) => {
+  const pathFM = getRouteLatLngs(order?.pathFM);
+  const pathLM1 = getRouteLatLngs(order?.pathLM1);
+  const firstMileEnd = pathFM.length > 0 ? pathFM[pathFM.length - 1] : null;
+  const lastMileStart = pathLM1.length > 0 ? pathLM1[0] : null;
+  const lastMileEnd = pathLM1.length > 0 ? pathLM1[pathLM1.length - 1] : null;
+  const restaurant = getRestaurantCoords(order) || firstMileEnd || lastMileStart;
+  const customer = getCustomerCoords(order) || lastMileEnd;
+  const rider = getLatLngPair(order?.gpsCoordinates) || getRiderCoords(order) || (pathFM.length > 0 ? pathFM[0] : null) || restaurant || customer;
+
+  return {
+    pathFM,
+    pathLM1,
+    restaurant,
+    customer,
+    rider
+  };
+};
+
+const hasDistinctLatLngs = (start, end) => (
+  Boolean(start && end && (start[0] !== end[0] || start[1] !== end[1]))
+);
+
+const getStraightLinePath = (start, end) => (
+  hasDistinctLatLngs(start, end) ? [start, end] : []
+);
+
+const getLastMileProgressPath = (order) => {
+  const { pathLM1, restaurant, customer } = getOrderRouteAnchors(order);
+  return pathLM1.length > 1 ? pathLM1 : getStraightLinePath(restaurant, customer);
+};
 
 const interpolatePolyline = (points, progressPercent) => {
   if (!points || points.length === 0) return null;
@@ -111,6 +185,67 @@ const interpolatePolyline = (points, progressPercent) => {
   return points[points.length - 1];
 };
 
+const calculateProgressAlongPath = (points, lat, lng, fallbackProgress = 0) => {
+  if (!points || points.length < 2 || !isValidLatLng(lat, lng)) {
+    return Math.max(0, Math.min(100, fallbackProgress));
+  }
+
+  const segments = [];
+  let totalLength = 0;
+
+  for (let i = 0; i < points.length - 1; i++) {
+    const from = points[i];
+    const to = points[i + 1];
+    const dLat = to[0] - from[0];
+    const dLng = to[1] - from[1];
+    const length = Math.sqrt(dLat * dLat + dLng * dLng);
+
+    if (length > 0) {
+      segments.push({ from, dLat, dLng, length, accumulated: totalLength });
+      totalLength += length;
+    }
+  }
+
+  if (totalLength === 0) {
+    return Math.max(0, Math.min(100, fallbackProgress));
+  }
+
+  let nearest = {
+    distanceSq: Infinity,
+    distanceAlongPath: 0
+  };
+
+  for (const segment of segments) {
+    const relativeLat = lat - segment.from[0];
+    const relativeLng = lng - segment.from[1];
+    const segmentLengthSq = segment.length * segment.length;
+    const t = Math.max(0, Math.min(1, ((relativeLat * segment.dLat) + (relativeLng * segment.dLng)) / segmentLengthSq));
+    const projectedLat = segment.from[0] + segment.dLat * t;
+    const projectedLng = segment.from[1] + segment.dLng * t;
+    const offRouteLat = lat - projectedLat;
+    const offRouteLng = lng - projectedLng;
+    const distanceSq = offRouteLat * offRouteLat + offRouteLng * offRouteLng;
+
+    if (distanceSq < nearest.distanceSq) {
+      nearest = {
+        distanceSq,
+        distanceAlongPath: segment.accumulated + segment.length * t
+      };
+    }
+  }
+
+  return Math.max(0, Math.min(100, (nearest.distanceAlongPath / totalLength) * 100));
+};
+
+const calculateOrderProgressFromCoords = (order, lat, lng, fallbackProgress = 0) => (
+  calculateProgressAlongPath(getLastMileProgressPath(order), lat, lng, fallbackProgress)
+);
+
+const getProjectedOrderCoords = (order, progressPercent) => {
+  const position = interpolatePolyline(getLastMileProgressPath(order), progressPercent);
+  return position && isValidLatLng(position[0], position[1]) ? position : null;
+};
+
 const FallbackDeliveryMap = ({ order, currentLat, currentLng, isRealGPS }) => (
   <div className="fallback-route-map" role="img" aria-label="Delivery route preview">
     <div className="fallback-map-grid" />
@@ -130,7 +265,11 @@ const FallbackDeliveryMap = ({ order, currentLat, currentLng, isRealGPS }) => (
     </div>
     <div className="fallback-map-note">
       <strong>Route preview active</strong>
-      <span>{currentLat.toFixed(5)}, {currentLng.toFixed(5)}</span>
+      <span>
+        {isValidLatLng(currentLat, currentLng)
+          ? `${currentLat.toFixed(5)}, ${currentLng.toFixed(5)}`
+          : 'Coordinates unavailable'}
+      </span>
     </div>
   </div>
 );
@@ -166,7 +305,7 @@ const ActiveDeliveryMap = React.memo(({ order }) => {
     const map = L.map(mapRef.current, {
       zoomControl: true,
       scrollWheelZoom: true
-    }).setView([12.977, 77.601], 14);
+    }).setView([0, 0], 2);
     mapInstanceRef.current = map;
 
     L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
@@ -199,58 +338,42 @@ const ActiveDeliveryMap = React.memo(({ order }) => {
     hasFitBoundsRef.current = false;
   }, [order?.orderId]);
 
-  // Resolve current coordinates
-  const restaurantCoords = useMemo(
-    () => getOrderLatLng(order, 'restaurantLat', 'restaurantLon', DEFAULT_RESTAURANT_COORDS),
-    [order?.restaurantLat, order?.restaurantLon]
-  );
-  const customerCoords = useMemo(
-    () => getOrderLatLng(order, 'customerLat', 'customerLon', DEFAULT_CUSTOMER_COORDS),
-    [order?.customerLat, order?.customerLon]
-  );
-  const riderBaseCoords = useMemo(
-    () => getOrderLatLng(order, 'riderLat', 'riderLon', restaurantCoords),
-    [order?.riderLat, order?.riderLon, restaurantCoords]
-  );
+  // Resolve current coordinates from order data first, then from route geometry.
+  const routeAnchors = useMemo(() => getOrderRouteAnchors(order), [order]);
+  const {
+    pathFM: routePathFM,
+    pathLM1: routePathLM1,
+    restaurant: restaurantCoords,
+    customer: customerCoords,
+    rider: riderBaseCoords
+  } = routeAnchors;
 
-  let currentLat = riderBaseCoords[0];
-  let currentLng = riderBaseCoords[1];
+  let currentCoords = riderBaseCoords;
   let isRealGPS = false;
 
-  if (order && order.gpsCoordinates) {
-    const parts = order.gpsCoordinates.split(',');
-    if (parts.length === 2) {
-      const plat = parseFloat(parts[0]);
-      const plng = parseFloat(parts[1]);
-      if (!isNaN(plat) && !isNaN(plng)) {
-        currentLat = plat;
-        currentLng = plng;
-        isRealGPS = true;
-      }
-    }
+  const gpsCoords = getLatLngPair(order?.gpsCoordinates);
+  if (gpsCoords) {
+    currentCoords = gpsCoords;
+    isRealGPS = true;
   }
 
   if (!isRealGPS && order) {
     const progress = order.gpsProgress || 0;
-    let pathPoints = [];
-    if (order.status === 'OUT_FOR_DELIVERY' || order.status === 'Out for Delivery') {
-      if (order.pathLM1 && order.pathLM1.length > 0) {
-        pathPoints = getRouteLatLngs(order.pathLM1);
-      }
-    } else {
-      if (order.pathFM && order.pathFM.length > 0) {
-        pathPoints = getRouteLatLngs(order.pathFM);
-      }
-    }
+    const status = normalizeDeliveryStatus(order.status);
+    const pathPoints = ['PICKED_UP', 'OUT_FOR_DELIVERY', 'DELIVERED'].includes(status)
+      ? (routePathLM1.length > 1 ? routePathLM1 : getStraightLinePath(restaurantCoords, customerCoords))
+      : (routePathFM.length > 1 ? routePathFM : getStraightLinePath(riderBaseCoords, restaurantCoords));
 
-    if (pathPoints.length > 0) {
+    if (pathPoints.length > 1) {
       const pos = interpolatePolyline(pathPoints, progress);
       if (pos) {
-        currentLat = pos[0];
-        currentLng = pos[1];
+        currentCoords = pos;
       }
     }
   }
+
+  const currentLat = currentCoords?.[0] ?? null;
+  const currentLng = currentCoords?.[1] ?? null;
 
   // Handle Markers & Path rendering dynamically
   useEffect(() => {
@@ -280,28 +403,31 @@ const ActiveDeliveryMap = React.memo(({ order }) => {
       iconAnchor: [17, 17]
     });
 
-    // 2. Keep pins on the actual backend coordinates; route geometry may be road-snapped.
-    const restCoords = restaurantCoords;
-    const custCoords = customerCoords;
+    const syncMarker = (markerRef, coords, icon, popupHtml) => {
+      if (!coords) {
+        if (markerRef.current) {
+          markerRef.current.remove();
+          markerRef.current = null;
+        }
+        return;
+      }
 
-    // 3. Create or Update Markers
-    if (!restaurantMarkerRef.current) {
-      restaurantMarkerRef.current = L.marker(restCoords, { icon: restaurantIcon }).addTo(map).bindPopup('<b>ZingBite Kitchen</b>');
-    } else {
-      restaurantMarkerRef.current.setLatLng(restCoords);
-    }
+      if (!markerRef.current) {
+        markerRef.current = L.marker(coords, { icon }).addTo(map).bindPopup(popupHtml);
+      } else {
+        markerRef.current.setLatLng(coords);
+      }
+    };
 
-    if (!customerMarkerRef.current) {
-      customerMarkerRef.current = L.marker(custCoords, { icon: customerIcon }).addTo(map).bindPopup('<b>Customer Address</b>');
-    } else {
-      customerMarkerRef.current.setLatLng(custCoords);
-    }
-
-    if (!riderMarkerRef.current) {
-      riderMarkerRef.current = L.marker([currentLat, currentLng], { icon: riderIcon }).addTo(map).bindPopup('<b>Rider (You)</b>');
-    } else {
-      riderMarkerRef.current.setLatLng([currentLat, currentLng]);
-    }
+    // 2. Keep pins on real order coordinates or route-derived endpoints only.
+    syncMarker(restaurantMarkerRef, restaurantCoords, restaurantIcon, '<b>ZingBite Kitchen</b>');
+    syncMarker(customerMarkerRef, customerCoords, customerIcon, '<b>Customer Address</b>');
+    syncMarker(
+      riderMarkerRef,
+      isValidLatLng(currentLat, currentLng) ? [currentLat, currentLng] : null,
+      riderIcon,
+      '<b>Rider (You)</b>'
+    );
 
     // 4. Remove previous polylines
     if (routePolylineRef.current) {
@@ -318,8 +444,8 @@ const ActiveDeliveryMap = React.memo(({ order }) => {
     }
 
     // 5. Draw only the active road-geometry leg. Do not synthesize straight fallback lines.
-    const latlngsFM = isFirstMileRouteVisible(order?.status) ? getRouteLatLngs(order?.pathFM) : [];
-    const latlngsLM = isLastMileRouteVisible(order?.status) ? getRouteLatLngs(order?.pathLM1) : [];
+    const latlngsFM = isFirstMileRouteVisible(order?.status) ? routePathFM : [];
+    const latlngsLM = isLastMileRouteVisible(order?.status) ? routePathLM1 : [];
     if (hasDrawableRoutePath(latlngsFM)) {
       polylineFMRef.current = L.polyline(latlngsFM, { color: '#06b6d4', weight: 4, opacity: 0.8 }).addTo(map);
     }
@@ -329,18 +455,24 @@ const ActiveDeliveryMap = React.memo(({ order }) => {
 
     // 6. Fit map bounds once per order. After that, keep rider zoom/pan untouched.
     if (!hasFitBoundsRef.current) {
-      const bounds = L.latLngBounds([
-        [currentLat, currentLng],
-        restCoords,
-        custCoords,
+      const boundPoints = [
+        isValidLatLng(currentLat, currentLng) ? [currentLat, currentLng] : null,
+        restaurantCoords,
+        customerCoords,
         ...latlngsFM,
         ...latlngsLM
-      ]);
-      map.fitBounds(bounds, { padding: [40, 40] });
-      hasFitBoundsRef.current = true;
+      ].filter(Boolean);
+
+      if (boundPoints.length > 1) {
+        map.fitBounds(L.latLngBounds(boundPoints), { padding: [40, 40] });
+        hasFitBoundsRef.current = true;
+      } else if (boundPoints.length === 1) {
+        map.setView(boundPoints[0], 15);
+        hasFitBoundsRef.current = true;
+      }
     }
 
-  }, [leafletLoaded, order?.pathFM, order?.pathLM1, currentLat, currentLng, restaurantCoords, customerCoords, order?.orderId, order?.gpsCoordinates, order?.status, order?.gpsProgress, L]);
+  }, [leafletLoaded, routePathFM, routePathLM1, currentLat, currentLng, restaurantCoords, customerCoords, order?.orderId, order?.gpsCoordinates, order?.status, order?.gpsProgress, L]);
 
   const mapWrapperStyle = useMemo(() => ({
     height: 'clamp(320px, 48vh, 520px)', minHeight: '320px', position: 'relative', marginTop: '12px', borderRadius: '8px', overflow: 'hidden', border: '1px solid var(--border-medium)'
@@ -439,43 +571,37 @@ const DeliveryDashboard = () => {
   const [searchTerm, setSearchTerm] = useState('');
   const [expandedOrders, setExpandedOrders] = useState({});
 
-  const restaurantLat = 12.9716;
-  const restaurantLng = 77.5946;
-  const customerLat = 12.9821;
-  const customerLng = 77.6085;
-  const latDiff = customerLat - restaurantLat;
-  const lngDiff = customerLng - restaurantLng;
-  const denom = latDiff * latDiff + lngDiff * lngDiff;
-  // denom used for GPS progress calculation
-
-  const calculateProgressFromCoords = (lat, lng) => {
-    if (denom === 0) return 0;
-    const dLat = lat - restaurantLat;
-    const dLng = lng - restaurantLng;
-    const fraction = (dLat * latDiff + dLng * lngDiff) / denom;
-    return Math.max(0, Math.min(100, fraction * 100));
-  };
-
   const handleUpdateGPS = async (orderId, progress, latitude = null, longitude = null) => {
     try {
+      const safeProgress = Math.max(0, Math.min(100, Number(progress) || 0));
+      const updateLat = toFiniteNumber(latitude);
+      const updateLng = toFiniteNumber(longitude);
+      const hasCoordinates = isValidLatLng(updateLat, updateLng);
       const payload = {
         action: 'updateGPS',
         orderId,
-        progress
+        progress: safeProgress
       };
-      if (latitude !== null && longitude !== null) {
-        payload.latitude = latitude;
-        payload.longitude = longitude;
+      if (hasCoordinates) {
+        payload.latitude = updateLat;
+        payload.longitude = updateLng;
       }
       const res = await axios.post('/api/delivery', payload);
+      const responseData = res.data || {};
       setData(prev => ({
         ...prev,
         active: (prev.active || []).map(a => a.orderId === orderId ? { 
           ...a, 
-          gpsProgress: progress,
-          gpsCoordinates: (latitude !== null) ? `${latitude.toFixed(5)},${longitude.toFixed(5)}` : a.gpsCoordinates,
-          pathFM: res.data.pathFM || a.pathFM,
-          pathLM1: res.data.pathLM1 || a.pathLM1
+          gpsProgress: safeProgress,
+          gpsCoordinates: hasCoordinates ? `${updateLat.toFixed(5)},${updateLng.toFixed(5)}` : a.gpsCoordinates,
+          restaurantLat: toFiniteNumber(responseData.restaurantLat) ?? a.restaurantLat,
+          restaurantLon: toFiniteNumber(responseData.restaurantLon) ?? a.restaurantLon,
+          customerLat: toFiniteNumber(responseData.customerLat) ?? a.customerLat,
+          customerLon: toFiniteNumber(responseData.customerLon) ?? a.customerLon,
+          riderLat: toFiniteNumber(responseData.riderLat) ?? a.riderLat,
+          riderLon: toFiniteNumber(responseData.riderLon) ?? a.riderLon,
+          pathFM: responseData.pathFM || a.pathFM,
+          pathLM1: responseData.pathLM1 || a.pathLM1
         } : a)
       }));
     } catch (err) {
@@ -483,7 +609,21 @@ const DeliveryDashboard = () => {
     }
   };
 
-  const toggleAutoSimulate = (orderId, currentProgress = 0) => {
+  const handleProgressChange = (order, progress) => {
+    if (!order?.orderId) return;
+    const projectedCoords = getProjectedOrderCoords(order, progress);
+    handleUpdateGPS(
+      order.orderId,
+      progress,
+      projectedCoords?.[0] ?? null,
+      projectedCoords?.[1] ?? null
+    );
+  };
+
+  const toggleAutoSimulate = (order, currentProgress = 0) => {
+    const orderId = order?.orderId;
+    if (!orderId) return;
+
     if (simulators[orderId]) {
       clearInterval(simulators[orderId]);
       setSimulators(prev => {
@@ -495,7 +635,13 @@ const DeliveryDashboard = () => {
       let prog = currentProgress >= 100 ? 0 : currentProgress;
       const intervalId = setInterval(async () => {
         prog = Math.min(100, prog + 5);
-        await handleUpdateGPS(orderId, prog);
+        const projectedCoords = getProjectedOrderCoords(order, prog);
+        await handleUpdateGPS(
+          orderId,
+          prog,
+          projectedCoords?.[0] ?? null,
+          projectedCoords?.[1] ?? null
+        );
         if (prog >= 100) {
           clearInterval(intervalId);
           setSimulators(prev => {
@@ -513,7 +659,10 @@ const DeliveryDashboard = () => {
     }
   };
 
-  const toggleWatchLocation = (orderId) => {
+  const toggleWatchLocation = (order) => {
+    const orderId = order?.orderId;
+    if (!orderId) return;
+
     if (watchers[orderId]) {
       navigator.geolocation.clearWatch(watchers[orderId]);
       setWatchers(prev => {
@@ -534,13 +683,13 @@ const DeliveryDashboard = () => {
       }
 
       if (simulators[orderId]) {
-        toggleAutoSimulate(orderId);
+        toggleAutoSimulate(order);
       }
       
       const watchId = navigator.geolocation.watchPosition(
         (position) => {
           const { latitude, longitude } = position.coords;
-          const progress = calculateProgressFromCoords(latitude, longitude);
+          const progress = calculateOrderProgressFromCoords(order, latitude, longitude, order.gpsProgress || 0);
           handleUpdateGPS(orderId, progress, latitude, longitude);
         },
         (error) => {
@@ -2464,7 +2613,7 @@ const DeliveryDashboard = () => {
                           max="100"
                           step="1"
                           value={routeProgress}
-                          onChange={(e) => handleUpdateGPS(activeMapOrder.orderId, parseFloat(e.target.value))}
+                          onChange={(e) => handleProgressChange(activeMapOrder, parseFloat(e.target.value))}
                           className="premium-route-progress"
                           disabled={!!simulators[activeMapOrder.orderId] || !!watchers[activeMapOrder.orderId]}
                         />
@@ -2472,7 +2621,7 @@ const DeliveryDashboard = () => {
                         <div className="premium-control-actions">
                           <button
                             type="button"
-                            onClick={() => toggleAutoSimulate(activeMapOrder.orderId, routeProgress)}
+                            onClick={() => toggleAutoSimulate(activeMapOrder, routeProgress)}
                             className={`premium-control-btn ${simulators[activeMapOrder.orderId] ? 'warning' : 'primary'}`}
                             disabled={!!watchers[activeMapOrder.orderId]}
                           >
@@ -2482,7 +2631,7 @@ const DeliveryDashboard = () => {
 
                           <button
                             type="button"
-                            onClick={() => toggleWatchLocation(activeMapOrder.orderId)}
+                            onClick={() => toggleWatchLocation(activeMapOrder)}
                             className={`premium-control-btn ${watchers[activeMapOrder.orderId] ? 'danger' : 'success'}`}
                           >
                             <Navigation size={14} className={watchers[activeMapOrder.orderId] ? 'animate-pulse' : ''} />

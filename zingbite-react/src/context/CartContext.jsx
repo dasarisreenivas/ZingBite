@@ -1,4 +1,4 @@
-import React, { createContext, useState, useEffect, useContext, useMemo, useCallback } from 'react';
+import { createContext, useState, useEffect, useContext, useMemo, useCallback } from 'react';
 import axios from 'axios';
 import { trackEvent } from '../utils/analytics';
 import { AuthContext } from './AuthContext';
@@ -6,16 +6,58 @@ import { AuthContext } from './AuthContext';
 export const CartContext = createContext();
 
 const INITIAL_CART = { items: [], total: 0, subtotal: 0, itemCount: 0, shipping: 0, tax: 0, surgeMultiplier: 1.0, surgeFee: 0.0, surgeReason: 'Normal' };
+const COUPON_STORAGE_KEY = 'zingbite_cart_coupon';
+
+const getStoredCouponForCode = (code) => {
+  const uppercaseCode = String(code || '').toUpperCase().trim();
+  if (uppercaseCode === 'ZING50') {
+    return { code: 'ZING50', type: 'percent', value: 50, cap: 150, description: '50% OFF up to \u20b9150' };
+  }
+  if (uppercaseCode === 'FREEDEL') {
+    return { code: 'FREEDEL', type: 'free_delivery', value: 0, description: 'Free Delivery Applied' };
+  }
+  if (uppercaseCode === 'WELCOME20') {
+    return { code: 'WELCOME20', type: 'flat', value: 20, description: 'Flat \u20b920 OFF' };
+  }
+  return null;
+};
+
+const readStoredCoupon = () => {
+  if (typeof window === 'undefined') return null;
+
+  try {
+    const storedValue = window.localStorage?.getItem(COUPON_STORAGE_KEY);
+    if (!storedValue) return null;
+    const parsed = JSON.parse(storedValue);
+    return getStoredCouponForCode(parsed?.code || parsed);
+  } catch {
+    return null;
+  }
+};
+
+const persistCoupon = (coupon) => {
+  if (typeof window === 'undefined') return;
+
+  try {
+    if (coupon?.code) {
+      window.localStorage?.setItem(COUPON_STORAGE_KEY, JSON.stringify({ code: coupon.code }));
+    } else {
+      window.localStorage?.removeItem(COUPON_STORAGE_KEY);
+    }
+  } catch {
+    // Storage can be unavailable in private browsing or strict test environments.
+  }
+};
 
 export const CartProvider = ({ children }) => {
   const { user } = useContext(AuthContext);
   const [cart, setCart] = useState(INITIAL_CART);
-  const [surge, setSurge] = useState({ multiplier: 1.0, reason: 'Normal', fee: 0.0 });
+  const [, setSurge] = useState({ multiplier: 1.0, reason: 'Normal', fee: 0.0 });
   const [loading, setLoading] = useState(true);
   const [conflictPopup, setConflictPopup] = useState(null);
   const [cartError, setCartError] = useState(null);
 
-  const [coupon, setCoupon] = useState(null);
+  const [coupon, setCoupon] = useState(() => readStoredCoupon());
 
   const fetchCart = useCallback(async () => {
     try {
@@ -55,13 +97,18 @@ export const CartProvider = ({ children }) => {
     updateSurgeAndCart();
   }, [user?.latitude, user?.longitude, fetchSurge, fetchCart]);
 
-  // Reset coupon if cart becomes empty
   useEffect(() => {
+    persistCoupon(coupon);
+  }, [coupon]);
+
+  // Reset coupon if cart becomes empty after the cart has loaded.
+  useEffect(() => {
+    if (loading) return;
     const items = cart?.items ? (Array.isArray(cart.items) ? cart.items : Object.values(cart.items)) : [];
     if (items.length === 0) {
       setCoupon(null);
     }
-  }, [cart]);
+  }, [cart, loading]);
 
   const applyCoupon = useCallback((code) => {
     const uppercaseCode = code.toUpperCase().trim();
@@ -175,8 +222,6 @@ export const CartProvider = ({ children }) => {
     const items = Array.isArray(cart.items) ? cart.items : Object.values(cart.items || {});
     const optimisticItems = items.map(i => {
       if ((i.menuId || i.itemId || i.id) === itemId) {
-        const oldQty = i.quantity || 1;
-        const diff = quantity - oldQty;
         return { ...i, quantity, subtotal: (i.price || 0) * quantity };
       }
       return i;

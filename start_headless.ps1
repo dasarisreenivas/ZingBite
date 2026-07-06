@@ -1,60 +1,91 @@
-$repoRoot = "d:\ZingBite"
+param(
+    [ValidateRange(15, 600)]
+    [int]$ReadinessTimeoutSeconds = 120
+)
+
+$repoRoot = Split-Path -Parent $MyInvocation.MyCommand.Path
+. (Join-Path $repoRoot "startup_common.ps1")
+
 $envFile = Join-Path $repoRoot ".env"
-if (Test-Path $envFile) {
-    foreach ($line in Get-Content $envFile) {
-        $trimmed = $line.Trim()
-        if (-not $trimmed -or $trimmed.StartsWith("#")) {
-            continue
-        }
-        $separator = $trimmed.IndexOf("=")
-        if ($separator -le 0) {
-            continue
-        }
-        $name = $trimmed.Substring(0, $separator).Trim()
-        $value = $trimmed.Substring($separator + 1).Trim()
-        [Environment]::SetEnvironmentVariable($name, $value, "Process")
-    }
-}
-$services = @("auth-service", "orders-service", "restaurant-service", "delivery-service", "careers-service", "chat-service", "ai-service", "agent-service", "wishlist-service", "reviews-service", "recommendations-service", "notifications-service", "payment-service", "admin-service", "analytics-service", "surge-pricing-service", "routing-service", "group-order-service", "gateway-service")
+$microservicesRoot = Join-Path $repoRoot "zingbite-microservices"
 $mlServiceRoot = Join-Path $repoRoot "zingbite-ml-service"
+$agentServiceRoot = Join-Path $repoRoot "zingbite-agent-service"
+$startupLogRoot = Join-Path $repoRoot ("logs\headless-startup-" + (Get-Date -Format "yyyyMMdd-HHmmss"))
 
-function Get-ZingBitePython {
-    if ($env:ZINGBITE_PYTHON -and (Test-Path $env:ZINGBITE_PYTHON)) {
-        return @{ FilePath = $env:ZINGBITE_PYTHON; Args = @("app.py") }
-    }
-    $python = (Get-Command python.exe -ErrorAction SilentlyContinue).Source
-    if ($python) {
-        return @{ FilePath = $python; Args = @("app.py") }
-    }
-    $py = (Get-Command py.exe -ErrorAction SilentlyContinue).Source
-    if ($py) {
-        return @{ FilePath = $py; Args = @("-3", "app.py") }
-    }
-    return $null
+Import-ZingBiteEnv -EnvFile $envFile
+New-Item -ItemType Directory -Force -Path $startupLogRoot | Out-Null
+if (-not (Ensure-ZingBiteRedisReady)) {
+    exit 1
 }
 
-if (Test-Path $mlServiceRoot) {
-    $python = Get-ZingBitePython
-    if ($python) {
-        if (-not $env:ZINGBITE_ML_SERVICE_URL) {
-            $env:ZINGBITE_ML_SERVICE_URL = "http://localhost:5010"
-        }
-        Write-Host "Starting zingbite-ml-service..."
-        Start-Process -FilePath $python.FilePath -ArgumentList $python.Args -WorkingDirectory $mlServiceRoot -WindowStyle Hidden
-        Start-Sleep -Seconds 2
-    } else {
-        Write-Warning "Python was not found. Skipping zingbite-ml-service. Set ZINGBITE_PYTHON to enable it."
+$serviceCatalog = @(New-ZingBiteServiceCatalog)
+$gatewayService = New-ZingBiteGatewayDefinition
+$routeServices = @($serviceCatalog | Where-Object { $_.RequiredForGateway })
+$optionalServices = @($serviceCatalog | Where-Object { -not $_.RequiredForGateway })
+$allJarServices = @($serviceCatalog) + @($gatewayService)
+
+$missingJars = @(Get-ZingBiteMissingJars -Services $allJarServices -MicroservicesRoot $microservicesRoot)
+if ($missingJars.Count -gt 0) {
+    Write-ZingBiteMissingJarReport -MissingJars $missingJars
+    exit 1
+}
+
+try {
+    Stop-ZingBiteServices -MicroservicesRoot $microservicesRoot -MlServiceRoot $mlServiceRoot -AgentServiceRoot $agentServiceRoot
+} catch {
+    Write-Host $_.Exception.Message -ForegroundColor Red
+    exit 1
+}
+Start-ZingBiteMlService -MlServiceRoot $mlServiceRoot -LogRoot $startupLogRoot | Out-Null
+
+$launches = @{}
+Write-Host "Starting route-backed downstream services before the gateway..."
+foreach ($service in $routeServices) {
+    $launches[$service.Name] = Start-ZingBiteJarService -Service $service -MicroservicesRoot $microservicesRoot -LogRoot $startupLogRoot -Headless
+    Start-Sleep -Milliseconds 500
+}
+
+Write-Host "Waiting up to $ReadinessTimeoutSeconds seconds for gateway route targets..."
+$routeReadiness = Wait-ZingBiteServicesReady -Services $routeServices -Launches $launches -TimeoutSeconds $ReadinessTimeoutSeconds
+if ($routeReadiness.Failures.Count -gt 0) {
+    Write-ZingBiteReadinessFailureReport -Failures $routeReadiness.Failures
+    exit 1
+}
+
+if ($optionalServices.Count -gt 0) {
+    Write-Host "Starting optional services..."
+    foreach ($service in $optionalServices) {
+        $launches[$service.Name] = Start-ZingBiteJarService -Service $service -MicroservicesRoot $microservicesRoot -LogRoot $startupLogRoot -Headless
+        Start-Sleep -Milliseconds 500
     }
 }
 
-foreach ($service in $services) {
-    $jarPath = "d:\ZingBite\zingbite-microservices\$service\target\$service-0.0.1-SNAPSHOT.jar"
-    Write-Host "Starting $service..."
-    Start-Process -FilePath "java.exe" -ArgumentList "-jar `"$jarPath`"" -WorkingDirectory "d:\ZingBite\zingbite-microservices" -NoNewWindow
-    Start-Sleep -Seconds 2
+Write-Host "Starting gateway-service after downstream readiness passes..."
+$gatewayLaunches = @{}
+$gatewayLaunches[$gatewayService.Name] = Start-ZingBiteJarService -Service $gatewayService -MicroservicesRoot $microservicesRoot -LogRoot $startupLogRoot -Headless
+
+$gatewayReadiness = Wait-ZingBiteServicesReady -Services @($gatewayService) -Launches $gatewayLaunches -TimeoutSeconds $ReadinessTimeoutSeconds
+if ($gatewayReadiness.Failures.Count -gt 0) {
+    Write-ZingBiteReadinessFailureReport -Failures $gatewayReadiness.Failures -Heading "Gateway was launched after downstream readiness, but its health endpoint did not become ready."
+    exit 1
 }
-Write-Host "Headless services launched!"
-# Keep the process alive so that the sandbox task does not exit and terminate child processes
+
+if ($optionalServices.Count -gt 0) {
+    $optionalReadiness = Wait-ZingBiteServicesReady -Services $optionalServices -Launches $launches -TimeoutSeconds 45
+    if ($optionalReadiness.Failures.Count -gt 0) {
+        Write-ZingBiteReadinessFailureReport -Failures $optionalReadiness.Failures -Heading "Optional service warnings. The gateway is ready, but these services need attention." -Color Yellow
+    }
+}
+
+try {
+    $gatewayEndpoint = Resolve-ZingBiteServiceEndpoint -Service $gatewayService
+    Write-Host "Headless services are ready at $($gatewayEndpoint.BaseUrl)/zingbite"
+} catch {
+    Write-Host "Headless services are ready."
+}
+Write-Host "Headless startup logs: $startupLogRoot"
+
+# Keep the process alive so that the sandbox task does not exit and terminate child processes.
 while ($true) {
     Start-Sleep -Seconds 60
 }

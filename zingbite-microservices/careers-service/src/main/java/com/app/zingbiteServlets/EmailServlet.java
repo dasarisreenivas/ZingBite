@@ -10,7 +10,6 @@ import jakarta.servlet.annotation.WebServlet;
 import jakarta.servlet.http.HttpServlet;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
-import jakarta.servlet.http.HttpSession;
 import org.hibernate.Session;
 import org.hibernate.query.Query;
 import com.app.zingbitemodels.EmailNotification;
@@ -18,6 +17,7 @@ import com.app.zingbitemodels.User;
 import com.app.zingbiteutils.DBUtils;
 import com.app.zingbiteutils.AuthorizationUtils;
 import com.google.gson.Gson;
+import com.google.gson.JsonObject;
 
 @WebServlet("/api/emails")
 public class EmailServlet extends HttpServlet {
@@ -32,11 +32,11 @@ public class EmailServlet extends HttpServlet {
         
         resp.setContentType("application/json");
         resp.setCharacterEncoding("UTF-8");
+        resp.setHeader("Cache-Control", "no-store");
 
         User user = AuthorizationUtils.requireAuthenticated(req);
         if (user == null) {
-            resp.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
-            resp.getWriter().write("{\"error\":\"Please log in to view emails.\"}");
+            writeError(resp, HttpServletResponse.SC_UNAUTHORIZED, "Please log in to view your mailbox.");
             return;
         }
 
@@ -62,9 +62,15 @@ public class EmailServlet extends HttpServlet {
 
             resp.getWriter().write(gson.toJson(emails));
         } catch (Exception e) {
-            LOGGER.error("Unexpected servlet error", e);
-            resp.setStatus(HttpServletResponse.SC_INTERNAL_SERVER_ERROR);
-            resp.getWriter().write("{\"error\":\"Failed to retrieve emails: " + e.getMessage() + "\"}");
+            LOGGER.error("Failed to retrieve mailbox emails", e);
+            writeError(resp, HttpServletResponse.SC_INTERNAL_SERVER_ERROR, "Mailbox is temporarily unavailable.");
         }
+    }
+
+    private void writeError(HttpServletResponse resp, int status, String message) throws IOException {
+        JsonObject error = new JsonObject();
+        error.addProperty("error", message);
+        resp.setStatus(status);
+        resp.getWriter().write(error.toString());
     }
 }
