@@ -1,21 +1,118 @@
-import React, { useState, useEffect, useContext } from 'react';
+import { useState, useEffect, useContext, useMemo } from 'react';
 import axios from 'axios';
 import { AuthContext } from '../context/AuthContext';
 import { useNavigate } from 'react-router-dom';
 import { useModal } from '../context/ModalContext';
-import { 
-  Briefcase, MapPin, Send, FileText, CheckCircle, 
-  Clock, IndianRupee, Loader, Calendar, Mail, Phone, User, AlertCircle, Inbox, Lock, KeyRound, MessageSquare, ChevronRight 
+import {
+  Briefcase,
+  MapPin,
+  Send,
+  FileText,
+  CheckCircle,
+  Clock,
+  IndianRupee,
+  Loader,
+  Calendar,
+  Mail,
+  Phone,
+  User,
+  AlertCircle,
+  Inbox,
+  Lock,
+  KeyRound,
+  MessageSquare,
+  ChevronRight,
+  Search,
+  SlidersHorizontal,
+  Users,
+  ShieldCheck,
+  Sparkles,
+  ArrowRight,
+  ClipboardCheck,
+  Truck
 } from 'lucide-react';
 import ChatWidget from '../components/ChatWidget';
 
 const CAREER_LIST_PAGE_SIZE = 5;
+const PUBLIC_ASSET_BASE = import.meta.env.BASE_URL || '/';
+const CAREERS_HERO_IMAGE = `${PUBLIC_ASSET_BASE}images/promo-delivery-rider.png`;
+
+const HIRING_VALUES = [
+  {
+    icon: ShieldCheck,
+    title: 'Reliable food journeys',
+    description: 'Build systems that protect customer trust, restaurant reliability, and rider safety.'
+  },
+  {
+    icon: IndianRupee,
+    title: 'Impact tied to unit economics',
+    description: 'Work on problems that improve delivery time, partner earnings, and support volume.'
+  },
+  {
+    icon: Truck,
+    title: 'Operations with momentum',
+    description: 'Join teams that ship for lunch rush realities, not quiet demo traffic.'
+  }
+];
+
+const HIRING_STEPS = [
+  {
+    icon: Search,
+    title: 'Discover',
+    description: 'Find the team and city that match how you want to contribute.'
+  },
+  {
+    icon: Send,
+    title: 'Apply',
+    description: 'Send a verified application with your latest resume link.'
+  },
+  {
+    icon: MessageSquare,
+    title: 'Connect',
+    description: 'Use recruiter chat and inbox updates to stay aligned.'
+  },
+  {
+    icon: CheckCircle,
+    title: 'Start',
+    description: 'Move from offer to onboarding with clear next steps.'
+  }
+];
+
+const STATUS_STEPS = ['Applied', 'Interview', 'Offer', 'Decision'];
 
 // Simple client-side cache for Stale-While-Revalidate
 let careersJobsCache = {
   jobs: null,
   timestamp: 0
 };
+
+const getPostedDate = (job) => job?.postedDate || job?.posted_date || 'Recently posted';
+
+const normalizeText = (value) => String(value || '').toLowerCase();
+
+const getStatusClass = (status = '') => {
+  const normalized = normalizeText(status);
+  if (normalized.includes('offer')) return 'offered';
+  if (normalized.includes('interview')) return 'interview';
+  if (normalized.includes('reject')) return 'rejected';
+  return 'applied';
+};
+
+const getStatusStepIndex = (status = '') => {
+  const normalized = normalizeText(status);
+  if (normalized.includes('reject')) return 3;
+  if (normalized.includes('offer')) return 2;
+  if (normalized.includes('interview')) return 1;
+  return 0;
+};
+
+const getJobSearchText = (job) => [
+  job?.title,
+  job?.department,
+  job?.location,
+  job?.description,
+  getPostedDate(job)
+].join(' ').toLowerCase();
 
 const CareerPortal = () => {
   const { user } = useContext(AuthContext);
@@ -33,7 +130,9 @@ const CareerPortal = () => {
   const [visibleJobCount, setVisibleJobCount] = useState(CAREER_LIST_PAGE_SIZE);
   const [visibleApplicationCount, setVisibleApplicationCount] = useState(CAREER_LIST_PAGE_SIZE);
   const [visibleInboxNoteCount, setVisibleInboxNoteCount] = useState(CAREER_LIST_PAGE_SIZE);
-  
+  const [searchTerm, setSearchTerm] = useState('');
+  const [departmentFilter, setDepartmentFilter] = useState('All');
+
   // Application form modal
   const [applyingJob, setApplyingJob] = useState(null);
   const [applyForm, setApplyForm] = useState({ name: '', email: '', phone: '', resumeUrl: '' });
@@ -102,7 +201,7 @@ const CareerPortal = () => {
 
   useEffect(() => {
     fetchJobs(false);
-    
+
     if (user) {
       fetchApplications(false);
       fetchInboxNotes(false);
@@ -126,12 +225,47 @@ const CareerPortal = () => {
     setVisibleInboxNoteCount(CAREER_LIST_PAGE_SIZE);
   }, [activeTab]);
 
-  const visibleJobs = jobs.slice(0, visibleJobCount);
+  useEffect(() => {
+    setVisibleJobCount(CAREER_LIST_PAGE_SIZE);
+  }, [searchTerm, departmentFilter]);
+
+  const departments = useMemo(() => {
+    const uniqueDepartments = Array.from(new Set(jobs.map((job) => job.department).filter(Boolean)));
+    return ['All', ...uniqueDepartments];
+  }, [jobs]);
+
+  const filteredJobs = useMemo(() => {
+    const search = searchTerm.trim().toLowerCase();
+
+    return jobs.filter((job) => {
+      const matchesDepartment = departmentFilter === 'All' || job.department === departmentFilter;
+      const matchesSearch = !search || getJobSearchText(job).includes(search);
+      return matchesDepartment && matchesSearch;
+    });
+  }, [jobs, searchTerm, departmentFilter]);
+
+  const visibleJobs = filteredJobs.slice(0, visibleJobCount);
   const visibleApplications = applications.slice(0, visibleApplicationCount);
   const visibleInboxNotes = inboxNotes.slice(0, visibleInboxNoteCount);
-  const hasMoreJobs = visibleJobCount < jobs.length;
+  const hasMoreJobs = visibleJobCount < filteredJobs.length;
   const hasMoreApplications = visibleApplicationCount < applications.length;
   const hasMoreInboxNotes = visibleInboxNoteCount < inboxNotes.length;
+
+  const careerStats = useMemo(() => [
+    { label: 'Open roles', value: jobs.length, icon: Briefcase },
+    { label: 'Hiring teams', value: Math.max(departments.length - 1, 0), icon: Users },
+    { label: 'My applications', value: user ? applications.length : 'Sign in', icon: FileText },
+    { label: 'Inbox updates', value: user ? inboxNotes.length : 'Private', icon: Mail }
+  ], [jobs.length, departments.length, user, applications.length, inboxNotes.length]);
+
+  const handleOpenApplication = (job) => {
+    if (!user) {
+      navigate('/login?redirect=/careers');
+      return;
+    }
+
+    setApplyingJob(job);
+  };
 
   const handleApplyClick = (e) => {
     e.preventDefault();
@@ -143,7 +277,7 @@ const CareerPortal = () => {
       showAlert('Please fill out all required fields.', 'warning');
       return;
     }
-    
+
     // Simulate generating a random OTP code and trigger verification modal
     const code = String(Math.floor(1000 + Math.random() * 9000));
     setGeneratedOtp(code);
@@ -172,19 +306,29 @@ const CareerPortal = () => {
       showAlert('Verification successful! Application submitted successfully.', 'success');
       setShowOtpModal(false);
       setApplyingJob(null);
-      setApplyForm(prev => ({ ...prev, resumeUrl: '' }));
+      setApplyForm((prev) => ({ ...prev, resumeUrl: '' }));
       await fetchApplications();
       await fetchInboxNotes(); // Update email logs
-    } catch (err) {
+    } catch {
       showAlert('Failed to submit application. Please try again.', 'error');
     } finally {
       setSubmitting(false);
     }
   };
 
+  const handleTabChange = (tab) => {
+    setActiveTab(tab);
+    if (tab === 'applications') {
+      fetchApplications();
+    }
+    if (tab === 'inbox') {
+      fetchInboxNotes();
+    }
+  };
+
   if (loading) {
     return (
-      <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', height: '400px' }}>
+      <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: '420px' }}>
         <Loader size={36} style={{ animation: 'spin 1s linear infinite', color: 'var(--brand-red)' }} />
       </div>
     );
@@ -193,626 +337,1516 @@ const CareerPortal = () => {
   return (
     <>
       <style>{`
-        .careers-container {
-          max-width: 1200px;
-          margin: 32px auto;
-          padding: 0 20px;
+        .careers-page {
+          width: min(1180px, calc(100% - 32px));
+          margin: 28px auto 56px;
         }
-        .hero-banner {
-          background: linear-gradient(135deg, var(--brand-red) 0%, #ff6b7d 100%);
-          color: white;
-          border-radius: var(--radius-lg);
-          padding: 48px 32px;
-          text-align: center;
-          margin-bottom: 32px;
-          box-shadow: var(--shadow-md);
-        }
-        .tab-bar {
-          display: flex;
-          border-bottom: 2px solid var(--border-light);
-          margin-bottom: 24px;
-          gap: 24px;
-          overflow-x: auto;
-          scrollbar-width: none;
-          -ms-overflow-style: none;
-        }
-        .tab-bar::-webkit-scrollbar {
-          display: none;
-        }
-        .tab-btn {
-          background: none;
-          border: none;
-          padding: 12px 4px;
-          font-weight: 700;
-          font-size: 1rem;
-          color: var(--text-secondary);
-          cursor: pointer;
+
+        .careers-hero {
           position: relative;
-          transition: color 0.2s;
-          white-space: nowrap;
+          min-height: 360px;
+          overflow: hidden;
+          border-radius: 8px;
+          color: #fff;
+          background:
+            linear-gradient(98deg, rgba(16,16,18,0.96) 0%, rgba(40,20,24,0.88) 52%, rgba(247,55,79,0.72) 100%),
+            url('https://images.unsplash.com/photo-1552664730-d307ca884978?q=80&w=1800&auto=format&fit=crop');
+          background-size: cover;
+          background-position: center;
+          box-shadow: 0 22px 58px rgba(28, 28, 28, 0.16);
+          isolation: isolate;
         }
-        .tab-btn.active {
-          color: var(--brand-red);
-        }
-        .tab-btn.active::after {
+
+        .careers-hero::before {
           content: '';
           position: absolute;
-          bottom: -2px;
-          left: 0;
-          right: 0;
-          height: 2px;
-          background: var(--brand-red);
+          inset: 0;
+          background:
+            linear-gradient(90deg, rgba(255,255,255,0.08) 0 1px, transparent 1px 80px),
+            linear-gradient(180deg, rgba(255,255,255,0.06) 0 1px, transparent 1px 80px);
+          opacity: 0.3;
+          pointer-events: none;
         }
-        .job-grid {
+
+        .careers-hero-content {
+          position: relative;
+          z-index: 2;
           display: grid;
-          grid-template-columns: 1fr;
-          gap: 20px;
+          grid-template-columns: minmax(0, 1fr) 300px;
+          align-items: end;
+          gap: 28px;
+          min-height: inherit;
+          padding: 44px;
         }
-        .job-card {
-          background: #fff;
-          border: 1px solid var(--border-medium);
-          border-radius: var(--radius-md);
-          padding: 24px;
-          box-shadow: var(--shadow-sm);
-          display: flex;
-          justify-content: space-between;
-          align-items: center;
-          flex-wrap: wrap;
-          gap: 20px;
-          transition: transform 0.2s, box-shadow 0.2s;
-        }
-        .job-card:hover {
-          transform: translateY(-2px);
-          box-shadow: var(--shadow-md);
-        }
-        .job-info {
-          flex: 2;
-          min-width: 280px;
-        }
-        .job-actions {
-          flex: 1;
-          min-width: 150px;
-          display: flex;
-          justify-content: flex-end;
-        }
-        .btn-primary {
-          background: var(--brand-red);
-          color: white;
-          padding: 12px 24px;
-          border: none;
-          border-radius: var(--radius-sm);
-          font-weight: 700;
-          cursor: pointer;
-          display: flex;
+
+        .careers-eyebrow,
+        .careers-panel-eyebrow {
+          display: inline-flex;
           align-items: center;
           gap: 8px;
-          transition: background 0.2s;
-        }
-        .btn-primary:hover {
-          background: var(--brand-red-hover);
-        }
-        .badge {
-          padding: 4px 8px;
-          border-radius: 4px;
-          font-size: 0.72rem;
-          font-weight: 700;
+          min-height: 32px;
+          width: fit-content;
+          padding: 6px 10px;
+          border-radius: 999px;
+          font-size: 0.78rem;
+          font-weight: 800;
           text-transform: uppercase;
+          letter-spacing: 0.08em;
         }
-        .badge.dept { background: rgba(247,55,79,0.08); color: var(--brand-red); }
-        .badge.applied { background: rgba(54,162,235,0.08); color: #36a2eb; }
-        .badge.interview { background: rgba(255,159,64,0.08); color: #ff9f40; }
-        .badge.offered { background: rgba(75,192,192,0.08); color: #4bc0c0; }
-        .badge.rejected { background: rgba(226,55,68,0.08); color: var(--danger); }
-        
-        .modal-overlay {
-          position: fixed;
-          top: 0;
-          left: 0;
-          right: 0;
-          bottom: 0;
-          background: rgba(0,0,0,0.5);
+
+        .careers-eyebrow {
+          color: #fff;
+          background: rgba(255,255,255,0.14);
+          border: 1px solid rgba(255,255,255,0.22);
+        }
+
+        .careers-hero h1 {
+          max-width: 720px;
+          margin: 18px 0 14px;
+          font-size: clamp(2.35rem, 6vw, 4.95rem);
+          line-height: 0.94;
+          letter-spacing: 0;
+        }
+
+        .careers-hero-copy p {
+          max-width: 620px;
+          color: rgba(255,255,255,0.84);
+          font-size: clamp(1rem, 2vw, 1.14rem);
+          line-height: 1.7;
+        }
+
+        .careers-hero-actions {
+          display: flex;
+          flex-wrap: wrap;
+          gap: 12px;
+          margin-top: 26px;
+        }
+
+        .career-primary-action,
+        .career-secondary-action,
+        .career-apply-btn,
+        .career-outline-btn,
+        .career-ghost-btn,
+        .career-chat-btn,
+        .career-load-more {
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          gap: 8px;
+          min-height: 44px;
+          border-radius: 8px;
+          border: 1px solid transparent;
+          padding: 0 18px;
+          font-size: 0.9rem;
+          font-weight: 800;
+          cursor: pointer;
+          white-space: nowrap;
+        }
+
+        .career-primary-action,
+        .career-apply-btn {
+          color: #fff;
+          background: var(--brand-red);
+          box-shadow: 0 14px 30px rgba(247,55,79,0.26);
+        }
+
+        .career-primary-action:hover,
+        .career-apply-btn:hover {
+          background: var(--brand-red-hover);
+          transform: translateY(-2px);
+        }
+
+        .career-secondary-action {
+          color: #fff;
+          background: rgba(255,255,255,0.12);
+          border-color: rgba(255,255,255,0.28);
+        }
+
+        .career-secondary-action:hover {
+          background: rgba(255,255,255,0.18);
+          transform: translateY(-2px);
+        }
+
+        .careers-hero-visual {
+          position: relative;
+          display: grid;
+          justify-items: center;
+          align-self: stretch;
+          min-height: 260px;
+        }
+
+        .careers-rider-image {
+          position: absolute;
+          right: -22px;
+          bottom: -18px;
+          width: min(290px, 33vw);
+          max-height: 330px;
+          object-fit: contain;
+          filter: drop-shadow(0 20px 32px rgba(0,0,0,0.34));
+        }
+
+        .careers-pulse-panel {
+          position: absolute;
+          right: 170px;
+          bottom: 28px;
+          width: 188px;
+          border-radius: 8px;
+          padding: 14px;
+          background: rgba(255,255,255,0.92);
+          color: #171717;
+          border: 1px solid rgba(255,255,255,0.44);
+          box-shadow: 0 18px 42px rgba(0,0,0,0.18);
+          backdrop-filter: blur(16px);
+        }
+
+        .careers-pulse-panel strong {
+          display: block;
+          font-size: 1.45rem;
+          line-height: 1;
+          color: var(--brand-red);
+          font-family: 'Outfit', sans-serif;
+        }
+
+        .careers-pulse-panel span {
+          display: block;
+          margin-top: 4px;
+          color: #4b5563;
+          font-size: 0.78rem;
+          font-weight: 700;
+        }
+
+        .careers-stats-grid {
+          display: grid;
+          grid-template-columns: repeat(4, minmax(0, 1fr));
+          gap: 14px;
+          margin: 18px 0 22px;
+        }
+
+        .career-stat-card,
+        .career-value-card,
+        .career-filter-panel,
+        .career-process-panel,
+        .career-role-card,
+        .career-application-card,
+        .career-email-card,
+        .career-empty-panel,
+        .career-section-panel {
+          border-radius: 8px;
+          border: 1px solid var(--card-border);
+          background: var(--surface-card);
+          box-shadow: var(--card-shadow);
+        }
+
+        .career-stat-card {
+          display: flex;
+          align-items: center;
+          gap: 12px;
+          min-height: 92px;
+          padding: 16px;
+        }
+
+        .career-stat-icon,
+        .career-value-icon,
+        .career-process-icon {
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          width: 42px;
+          height: 42px;
+          border-radius: 8px;
+          color: var(--brand-red);
+          background: rgba(247,55,79,0.09);
+          flex: 0 0 auto;
+        }
+
+        .career-stat-card:nth-child(2) .career-stat-icon,
+        .career-value-card:nth-child(2) .career-value-icon {
+          color: #0f766e;
+          background: rgba(15,118,110,0.1);
+        }
+
+        .career-stat-card:nth-child(3) .career-stat-icon,
+        .career-value-card:nth-child(3) .career-value-icon {
+          color: #b45309;
+          background: rgba(180,83,9,0.1);
+        }
+
+        .career-stat-card:nth-child(4) .career-stat-icon {
+          color: #2563eb;
+          background: rgba(37,99,235,0.1);
+        }
+
+        .career-stat-value {
+          display: block;
+          color: var(--text-primary);
+          font-family: 'Outfit', sans-serif;
+          font-size: 1.55rem;
+          font-weight: 800;
+          line-height: 1;
+        }
+
+        .career-stat-label {
+          display: block;
+          margin-top: 5px;
+          color: var(--text-secondary);
+          font-size: 0.8rem;
+          font-weight: 700;
+        }
+
+        .careers-tabs {
+          display: grid;
+          grid-template-columns: repeat(3, minmax(0, 1fr));
+          gap: 8px;
+          padding: 8px;
+          margin: 0 0 22px;
+          border-radius: 8px;
+          background: var(--surface-tab-bar);
+          border: 1px solid var(--card-border);
+          box-shadow: var(--shadow-md);
+          position: sticky;
+          top: 72px;
+          z-index: 40;
+          backdrop-filter: blur(16px) saturate(160%);
+        }
+
+        .career-tab {
           display: flex;
           align-items: center;
           justify-content: center;
-          z-index: 1000;
-          backdrop-filter: blur(4px);
+          gap: 8px;
+          min-height: 44px;
+          border: 1px solid transparent;
+          border-radius: 8px;
+          background: transparent;
+          color: var(--text-secondary);
+          font-weight: 800;
+          cursor: pointer;
         }
-        .modal-content {
-          background: white;
-          padding: 32px;
-          border-radius: var(--radius-lg);
-          max-width: 500px;
-          width: 100%;
-          box-shadow: var(--shadow-lg);
-        }
-        .form-group {
-          margin-bottom: 16px;
-        }
-        .form-group label {
-          display: block;
-          margin-bottom: 6px;
-          font-weight: 600;
-          font-size: 0.9rem;
-        }
-        .form-group input {
-          width: 100%;
-          padding: 10px 12px;
-          border: 1px solid var(--border-medium);
-          border-radius: var(--radius-sm);
-          font-size: 0.95rem;
-          outline: none;
-        }
-        .form-group input:focus {
-          border-color: var(--brand-red);
-        }
-        .inbox-list {
-          display: flex;
-          flex-direction: column;
-          gap: 16px;
-        }
-        .email-card {
-          background: white;
-          border: 1px solid var(--border-medium);
-          border-radius: var(--radius-md);
-          padding: 20px;
+
+        .career-tab.active {
+          color: var(--brand-red);
+          background: var(--bg-card);
+          border-color: rgba(247,55,79,0.16);
           box-shadow: var(--shadow-sm);
         }
-        .premium-btn-shimmer {
-          background: linear-gradient(135deg, var(--brand-red), #ff6b8b, var(--brand-red));
-          background-size: 200% 100%;
-          animation: shimmerSweep 2s ease-in-out infinite;
+
+        .career-tab-count {
+          min-width: 24px;
+          padding: 2px 7px;
+          border-radius: 999px;
+          background: rgba(247,55,79,0.08);
+          color: var(--brand-red);
+          font-size: 0.72rem;
         }
-        @keyframes shimmerSweep {
-          0% { background-position: 200% 0; }
-          100% { background-position: -200% 0; }
+
+        .careers-value-grid {
+          display: grid;
+          grid-template-columns: repeat(3, minmax(0, 1fr));
+          gap: 14px;
+          margin-bottom: 22px;
         }
-        .job-card {
-          position: relative;
+
+        .career-value-card {
+          display: grid;
+          grid-template-columns: 42px 1fr;
+          gap: 12px;
+          padding: 18px;
+        }
+
+        .career-value-card h3,
+        .career-process-item h3,
+        .career-role-card h3,
+        .career-application-card h3 {
+          margin: 0;
+          color: var(--text-primary);
+          font-size: 1rem;
+          line-height: 1.25;
+        }
+
+        .career-value-card p,
+        .career-process-item p,
+        .career-role-card p,
+        .career-application-card p,
+        .career-empty-panel p {
+          color: var(--text-secondary);
+          font-size: 0.9rem;
+          line-height: 1.6;
+        }
+
+        .careers-content-layout {
+          display: grid;
+          grid-template-columns: 300px minmax(0, 1fr);
+          gap: 18px;
+          align-items: start;
+        }
+
+        .careers-sidebar {
+          display: grid;
+          gap: 14px;
+          position: sticky;
+          top: 138px;
+        }
+
+        .career-filter-panel,
+        .career-process-panel,
+        .career-section-panel {
+          padding: 18px;
+        }
+
+        .careers-panel-eyebrow {
+          color: var(--brand-red);
+          background: rgba(247,55,79,0.08);
+        }
+
+        .career-filter-title {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 12px;
+          margin-bottom: 14px;
+        }
+
+        .career-filter-title h2,
+        .career-section-header h2 {
+          margin: 0;
+          color: var(--text-primary);
+          font-size: 1.25rem;
+        }
+
+        .career-search-box {
+          display: flex;
+          align-items: center;
+          gap: 10px;
+          min-height: 46px;
+          padding: 0 12px;
+          border-radius: 8px;
+          border: 1px solid var(--border-medium);
+          background: var(--bg-card);
+        }
+
+        .career-search-box:focus-within {
+          border-color: var(--brand-red);
+          box-shadow: 0 0 0 4px rgba(247,55,79,0.09);
+        }
+
+        .career-search-box svg {
+          color: var(--text-muted);
+          flex: 0 0 auto;
+        }
+
+        .career-search-box input {
+          width: 100%;
+          border: 0;
+          outline: 0;
+          background: transparent;
+          color: var(--text-primary);
+          font-size: 0.92rem;
+        }
+
+        .career-department-pills {
+          display: flex;
+          flex-wrap: wrap;
+          gap: 8px;
+          margin-top: 14px;
+        }
+
+        .career-dept-pill {
+          min-height: 34px;
+          border-radius: 999px;
+          padding: 0 12px;
+          border: 1px solid var(--border-medium);
+          background: var(--bg-card);
+          color: var(--text-secondary);
+          font-size: 0.8rem;
+          font-weight: 800;
+          cursor: pointer;
+        }
+
+        .career-dept-pill.active {
+          color: var(--brand-red);
+          background: rgba(247,55,79,0.08);
+          border-color: rgba(247,55,79,0.25);
+        }
+
+        .career-process-list {
+          display: grid;
+          gap: 14px;
+          margin-top: 16px;
+        }
+
+        .career-process-item {
+          display: grid;
+          grid-template-columns: 42px 1fr;
+          gap: 12px;
+        }
+
+        .career-process-item:not(:last-child) {
+          padding-bottom: 14px;
+          border-bottom: 1px solid var(--border-light);
+        }
+
+        .career-section-header {
+          display: flex;
+          justify-content: space-between;
+          align-items: flex-start;
+          gap: 16px;
+          margin-bottom: 16px;
+        }
+
+        .career-section-header p {
+          margin-top: 4px;
+          color: var(--text-secondary);
+          font-size: 0.9rem;
+        }
+
+        .career-results-meta {
+          color: var(--text-muted);
+          font-size: 0.82rem;
+          font-weight: 800;
+          white-space: nowrap;
+        }
+
+        .career-role-list,
+        .career-application-list,
+        .career-inbox-list {
+          display: grid;
+          gap: 14px;
+        }
+
+        .career-role-card {
+          display: grid;
+          grid-template-columns: minmax(0, 1fr) auto;
+          gap: 20px;
+          padding: 20px;
           overflow: hidden;
-          transition: all 0.3s var(--ease-premium);
+          transition:
+            transform 0.28s var(--ease-premium),
+            box-shadow 0.28s var(--ease-premium),
+            border-color 0.28s var(--ease-premium);
         }
-        .job-card::before {
-          content: '';
-          position: absolute;
-          top: 0;
-          left: 0;
-          right: 0;
-          height: 4px;
-          background: linear-gradient(90deg, var(--brand-red), #ff6b8b);
-          opacity: 0;
-          transition: opacity 0.3s ease;
+
+        .career-role-card:hover,
+        .career-application-card:hover,
+        .career-email-card:hover,
+        .career-value-card:hover,
+        .career-stat-card:hover {
+          transform: translateY(-3px);
+          border-color: rgba(247,55,79,0.18);
+          box-shadow: 0 20px 44px rgba(28,28,28,0.1);
         }
-        .job-card:hover::before {
-          opacity: 1;
+
+        .career-role-topline,
+        .career-meta-row {
+          display: flex;
+          align-items: center;
+          flex-wrap: wrap;
+          gap: 8px;
         }
-        .job-card:hover {
-          transform: translateY(-4px);
-          box-shadow: 0 16px 32px rgba(28,28,28,0.08);
+
+        .career-role-topline {
+          margin-bottom: 10px;
         }
-        .email-card {
-          transition: all 0.3s var(--ease-premium);
-          position: relative;
-          overflow: hidden;
+
+        .career-meta-row {
+          margin: 12px 0 0;
+          color: var(--text-muted);
+          font-size: 0.82rem;
+          font-weight: 700;
         }
-        .email-card:hover {
-          transform: translateX(4px);
-          border-color: rgba(247,55,79,0.15);
-          box-shadow: var(--shadow-md);
+
+        .career-meta-item {
+          display: inline-flex;
+          align-items: center;
+          gap: 5px;
         }
-        .hero-banner {
-          position: relative;
-          overflow: hidden;
+
+        .career-badge {
+          display: inline-flex;
+          align-items: center;
+          gap: 5px;
+          min-height: 26px;
+          width: fit-content;
+          padding: 0 9px;
+          border-radius: 999px;
+          font-size: 0.72rem;
+          font-weight: 900;
+          text-transform: uppercase;
+          letter-spacing: 0.04em;
         }
-        .hero-banner::after {
-          content: '';
-          position: absolute;
-          top: -50%;
-          left: -50%;
-          width: 200%;
-          height: 200%;
-          background: radial-gradient(circle, rgba(255,255,255,0.06) 0%, transparent 60%);
-          animation: heroShimmer 8s ease-in-out infinite;
+
+        .career-badge.dept {
+          color: var(--brand-red);
+          background: rgba(247,55,79,0.08);
         }
-        @keyframes heroShimmer {
-          0%, 100% { transform: translate(-10%, -10%); }
-          50% { transform: translate(10%, 10%); }
+
+        .career-badge.applied {
+          color: #2563eb;
+          background: rgba(37,99,235,0.09);
         }
-        .btn-primary {
-          position: relative;
-          overflow: hidden;
+
+        .career-badge.interview {
+          color: #b45309;
+          background: rgba(180,83,9,0.1);
         }
-        .btn-primary:hover {
+
+        .career-badge.offered {
+          color: #0f766e;
+          background: rgba(15,118,110,0.1);
+        }
+
+        .career-badge.rejected {
+          color: var(--danger);
+          background: rgba(226,55,68,0.1);
+        }
+
+        .career-role-actions {
+          display: flex;
+          align-items: center;
+          justify-content: flex-end;
+        }
+
+        .career-outline-btn {
+          color: var(--brand-red);
+          background: transparent;
+          border-color: rgba(247,55,79,0.3);
+        }
+
+        .career-outline-btn:hover,
+        .career-chat-btn:hover {
+          color: #fff;
+          background: var(--brand-red);
+          border-color: var(--brand-red);
           transform: translateY(-2px);
-          box-shadow: 0 8px 20px rgba(247,55,79,0.3);
         }
-        .modal-content {
+
+        .career-ghost-btn {
+          color: var(--text-primary);
+          background: var(--bg-surface);
+          border-color: var(--border-medium);
+        }
+
+        .career-ghost-btn:hover {
+          background: var(--bg-surface-hover);
+          transform: translateY(-2px);
+        }
+
+        .career-load-more {
+          margin: 4px auto 0;
+          color: var(--brand-red);
+          background: var(--surface-card);
+          border-color: var(--card-border);
+          box-shadow: var(--shadow-sm);
+        }
+
+        .career-load-more:hover {
+          color: #fff;
+          background: var(--brand-red);
+          border-color: var(--brand-red);
+          transform: translateY(-2px);
+          box-shadow: 0 16px 36px rgba(247,55,79,0.22);
+        }
+
+        .career-load-more .load-more-icon {
+          transform: rotate(90deg);
+        }
+
+        .career-empty-panel {
+          display: grid;
+          place-items: center;
+          min-height: 250px;
+          padding: 34px 24px;
+          text-align: center;
+          border-style: dashed;
+        }
+
+        .career-empty-icon {
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          width: 58px;
+          height: 58px;
+          margin: 0 auto 14px;
+          border-radius: 50%;
+          color: var(--brand-red);
+          background: rgba(247,55,79,0.08);
+        }
+
+        .career-empty-panel h3 {
+          margin: 0 0 8px;
+          color: var(--text-primary);
+        }
+
+        .career-application-card {
+          padding: 20px;
+          transition:
+            transform 0.28s var(--ease-premium),
+            box-shadow 0.28s var(--ease-premium),
+            border-color 0.28s var(--ease-premium);
+        }
+
+        .career-application-header {
+          display: flex;
+          justify-content: space-between;
+          align-items: flex-start;
+          gap: 16px;
+          margin-bottom: 14px;
+        }
+
+        .career-application-actions {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 12px;
+          flex-wrap: wrap;
+          margin-top: 16px;
+        }
+
+        .career-resume-link {
+          display: inline-flex;
+          align-items: center;
+          gap: 6px;
+          color: var(--brand-red);
+          font-size: 0.84rem;
+          font-weight: 800;
+        }
+
+        .career-chat-btn {
+          min-height: 38px;
+          padding: 0 13px;
+          color: var(--brand-red);
+          background: transparent;
+          border-color: rgba(247,55,79,0.28);
+          font-size: 0.8rem;
+        }
+
+        .career-status-track {
+          display: grid;
+          grid-template-columns: repeat(4, minmax(0, 1fr));
+          gap: 8px;
+          margin-top: 16px;
+        }
+
+        .career-status-step {
+          position: relative;
+          min-height: 42px;
+          padding: 9px 8px;
+          border-radius: 8px;
+          background: var(--bg-surface);
+          color: var(--text-muted);
+          font-size: 0.72rem;
+          font-weight: 800;
+          text-align: center;
+        }
+
+        .career-status-step.active {
+          color: #fff;
+          background: var(--brand-red);
+        }
+
+        .career-email-card {
+          padding: 20px;
+          transition:
+            transform 0.28s var(--ease-premium),
+            box-shadow 0.28s var(--ease-premium),
+            border-color 0.28s var(--ease-premium);
+        }
+
+        .career-email-head {
+          display: flex;
+          justify-content: space-between;
+          gap: 16px;
+          padding-bottom: 14px;
+          margin-bottom: 14px;
+          border-bottom: 1px solid var(--border-light);
+        }
+
+        .career-email-from,
+        .career-email-date {
+          color: var(--text-muted);
+          font-size: 0.78rem;
+          font-weight: 700;
+        }
+
+        .career-email-head h3 {
+          margin: 4px 0 0;
+          font-size: 1rem;
+        }
+
+        .career-email-body {
+          color: var(--text-secondary);
+          font-size: 0.92rem;
+          line-height: 1.65;
+          white-space: pre-line;
+        }
+
+        .career-modal-overlay {
+          position: fixed;
+          inset: 0;
+          z-index: 1000;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          padding: 18px;
+          background: rgba(0,0,0,0.56);
+          backdrop-filter: blur(6px);
+        }
+
+        .career-modal-content {
+          width: min(100%, 520px);
+          max-height: min(88vh, 720px);
+          overflow: auto;
+          border-radius: 8px;
+          padding: 26px;
+          background: var(--surface-overlay);
+          border: 1px solid var(--card-border);
+          box-shadow: var(--shadow-lg);
           animation: modalSlideUp 0.3s ease-out;
         }
+
+        .career-modal-content.compact {
+          max-width: 420px;
+          text-align: center;
+        }
+
+        .career-modal-header {
+          display: flex;
+          justify-content: space-between;
+          align-items: flex-start;
+          gap: 16px;
+          margin-bottom: 20px;
+        }
+
+        .career-modal-header h2 {
+          margin: 0;
+          font-size: 1.35rem;
+        }
+
+        .career-modal-header p {
+          margin-top: 5px;
+          color: var(--brand-red);
+          font-size: 0.92rem;
+          font-weight: 800;
+        }
+
+        .career-modal-close {
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          min-width: 36px;
+          height: 36px;
+          border-radius: 8px;
+          border: 1px solid var(--border-medium);
+          background: var(--bg-card);
+          color: var(--text-secondary);
+          cursor: pointer;
+        }
+
+        .career-form-grid {
+          display: grid;
+          gap: 15px;
+        }
+
+        .career-form-group {
+          display: grid;
+          gap: 7px;
+        }
+
+        .career-form-group label {
+          color: var(--text-primary);
+          font-size: 0.86rem;
+          font-weight: 800;
+        }
+
+        .career-form-input {
+          width: 100%;
+          min-height: 44px;
+          border: 1px solid var(--border-medium);
+          border-radius: 8px;
+          background: var(--bg-card);
+          color: var(--text-primary);
+          padding: 10px 12px;
+          font-size: 0.94rem;
+          outline: none;
+        }
+
+        .career-form-input:focus {
+          border-color: var(--brand-red);
+          box-shadow: 0 0 0 4px rgba(247,55,79,0.09);
+        }
+
+        .career-modal-actions {
+          display: flex;
+          justify-content: flex-end;
+          gap: 12px;
+          margin-top: 22px;
+        }
+
+        .career-otp-icon {
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          width: 58px;
+          height: 58px;
+          margin: 0 auto 14px;
+          border-radius: 50%;
+          color: var(--brand-red);
+          background: rgba(247,55,79,0.09);
+        }
+
+        .career-otp-copy {
+          color: var(--text-secondary);
+          font-size: 0.88rem;
+          line-height: 1.6;
+        }
+
+        .career-otp-input {
+          width: 190px;
+          margin: 20px auto 0;
+          text-align: center;
+          font-size: 1.35rem;
+          font-weight: 900;
+          letter-spacing: 8px;
+        }
+
+        .career-otp-error {
+          margin-top: 8px;
+          color: var(--danger);
+          font-size: 0.82rem;
+          font-weight: 800;
+        }
+
+        .career-demo-code {
+          margin-top: 14px;
+          padding: 10px;
+          border-radius: 8px;
+          color: var(--text-muted);
+          background: var(--bg-surface);
+          font-size: 0.8rem;
+          font-weight: 800;
+        }
+
+        [data-theme="dark"] .careers-pulse-panel {
+          background: rgba(16,16,20,0.92);
+          color: #f1f1f1;
+          border-color: rgba(255,255,255,0.12);
+        }
+
+        [data-theme="dark"] .careers-pulse-panel span {
+          color: var(--text-secondary);
+        }
+
+        [data-theme="dark"] .career-search-box,
+        [data-theme="dark"] .career-dept-pill,
+        [data-theme="dark"] .career-ghost-btn,
+        [data-theme="dark"] .career-modal-close,
+        [data-theme="dark"] .career-form-input {
+          background: var(--bg-card);
+        }
+
         @keyframes modalSlideUp {
           from { transform: translateY(20px); opacity: 0; }
           to { transform: translateY(0); opacity: 1; }
         }
-        @media (max-width: 600px) {
-          .hero-banner {
-            padding: 32px 16px;
+
+        @media (max-width: 980px) {
+          .careers-hero-content,
+          .careers-content-layout {
+            grid-template-columns: 1fr;
           }
-          .hero-banner h1 {
-            font-size: 1.8rem !important;
+
+          .careers-hero-content {
+            padding: 34px 28px 220px;
           }
-          .hero-banner p {
-            font-size: 0.95rem !important;
+
+          .careers-hero-visual {
+            position: absolute;
+            inset: auto 0 0 auto;
+            width: 320px;
+            min-height: 220px;
           }
-          .job-card {
+
+          .careers-rider-image {
+            width: 230px;
+            right: 18px;
+            bottom: -12px;
+          }
+
+          .careers-pulse-panel {
+            right: 190px;
+            bottom: 24px;
+          }
+
+          .careers-sidebar {
+            position: static;
+          }
+
+          .careers-stats-grid,
+          .careers-value-grid {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+          }
+        }
+
+        @media (max-width: 720px) {
+          .careers-page {
+            width: min(100% - 20px, 1180px);
+            margin-top: 18px;
+          }
+
+          .careers-hero {
+            min-height: 420px;
+          }
+
+          .careers-hero-content {
+            padding: 26px 18px 190px;
+          }
+
+          .careers-hero h1 {
+            font-size: clamp(2.05rem, 12vw, 3.1rem);
+          }
+
+          .careers-hero-actions,
+          .career-modal-actions,
+          .career-application-actions {
             flex-direction: column;
             align-items: stretch;
-            gap: 16px;
-            padding: 16px;
           }
-          .job-actions {
-            justify-content: stretch;
-            min-width: 100%;
-          }
-          .job-actions button {
+
+          .career-primary-action,
+          .career-secondary-action,
+          .career-apply-btn,
+          .career-outline-btn,
+          .career-ghost-btn,
+          .career-chat-btn,
+          .career-load-more {
             width: 100%;
-            justify-content: center;
           }
-          .modal-content {
-            padding: 20px;
-            margin: 12px;
+
+          .careers-pulse-panel {
+            left: 18px;
+            right: auto;
+            bottom: 18px;
+          }
+
+          .careers-rider-image {
+            right: -18px;
+            width: 205px;
+          }
+
+          .careers-stats-grid,
+          .careers-value-grid,
+          .careers-tabs,
+          .career-role-card {
+            grid-template-columns: 1fr;
+          }
+
+          .careers-tabs {
+            position: static;
+          }
+
+          .career-tab {
+            justify-content: flex-start;
+            padding: 0 12px;
+          }
+
+          .career-section-header,
+          .career-application-header,
+          .career-email-head {
+            flex-direction: column;
+          }
+
+          .career-results-meta {
+            white-space: normal;
+          }
+
+          .career-role-actions {
+            justify-content: stretch;
+          }
+
+          .career-status-track {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
           }
         }
       `}</style>
 
-      <div className="careers-container fade-in page-enter">
-        {/* Banner */}
-        <div className="hero-banner">
-          <h1 style={{ fontSize: '2.4rem', fontWeight: 800 }}>Grow Your Career with ZingBite</h1>
-          <p style={{ fontSize: '1.1rem', marginTop: '8px', opacity: 0.9 }}>
-            Join our mission to deliver delight. Explore dynamic roles in technology, operations, and culinary arts.
-          </p>
-        </div>
+      <div className="careers-page fade-in page-enter">
+        <section className="careers-hero" aria-labelledby="careers-page-title">
+          <div className="careers-hero-content">
+            <div className="careers-hero-copy">
+              <span className="careers-eyebrow">
+                <Sparkles size={15} /> Careers at ZingBite
+              </span>
+              <h1 id="careers-page-title">Build the delivery network people count on.</h1>
+              <p>
+                Join the teams shaping ZingBite across engineering, operations, culinary quality, and rider experience.
+                Your work should make every order faster, clearer, and more dependable.
+              </p>
+              <div className="careers-hero-actions">
+                <button type="button" className="career-primary-action" onClick={() => handleTabChange('jobs')}>
+                  Explore roles <ArrowRight size={16} />
+                </button>
+                <button type="button" className="career-secondary-action" onClick={() => handleTabChange('applications')}>
+                  Track applications <ClipboardCheck size={16} />
+                </button>
+              </div>
+            </div>
 
-        {/* Tab Bar */}
-        <div className="tab-bar">
-          <button 
-            className={`tab-btn ${activeTab === 'jobs' ? 'active' : ''}`} 
-            onClick={() => setActiveTab('jobs')}
-          >
-            Open Positions ({jobs.length})
-          </button>
-          <button 
-            className={`tab-btn ${activeTab === 'applications' ? 'active' : ''}`} 
-            onClick={() => {
-              setActiveTab('applications');
-              fetchApplications();
-            }}
-          >
-            My Applications {user && applications.length > 0 && `(${applications.length})`}
-          </button>
-          <button 
-            className={`tab-btn ${activeTab === 'inbox' ? 'active' : ''}`} 
-            onClick={() => {
-              setActiveTab('inbox');
-              fetchInboxNotes();
-            }}
-          >
-            Email Inbox {user && inboxNotes.length > 0 && `(${inboxNotes.length})`}
-          </button>
-        </div>
+            <div className="careers-hero-visual" aria-hidden="true">
+              <div className="careers-pulse-panel">
+                <strong>{jobs.length}</strong>
+                <span>open roles across active hiring teams</span>
+              </div>
+              <img className="careers-rider-image" src={CAREERS_HERO_IMAGE} alt="" loading="lazy" />
+            </div>
+          </div>
+        </section>
 
-        {/* Positions View */}
+        <section className="careers-stats-grid" aria-label="Career portal summary">
+          {careerStats.map(({ label, value, icon: Icon }) => (
+            <div className="career-stat-card" key={label}>
+              <span className="career-stat-icon"><Icon size={20} /></span>
+              <span>
+                <span className="career-stat-value">{value}</span>
+                <span className="career-stat-label">{label}</span>
+              </span>
+            </div>
+          ))}
+        </section>
+
+        <section className="careers-value-grid" aria-label="Why join ZingBite">
+          {HIRING_VALUES.map(({ icon: Icon, title, description }) => (
+            <article className="career-value-card" key={title}>
+              <span className="career-value-icon"><Icon size={20} /></span>
+              <div>
+                <h3>{title}</h3>
+                <p>{description}</p>
+              </div>
+            </article>
+          ))}
+        </section>
+
+        <nav className="careers-tabs" aria-label="Career portal sections">
+          <button
+            type="button"
+            className={`career-tab ${activeTab === 'jobs' ? 'active' : ''}`}
+            aria-pressed={activeTab === 'jobs'}
+            onClick={() => handleTabChange('jobs')}
+          >
+            <Briefcase size={17} /> Open Positions <span className="career-tab-count">{jobs.length}</span>
+          </button>
+          <button
+            type="button"
+            className={`career-tab ${activeTab === 'applications' ? 'active' : ''}`}
+            aria-pressed={activeTab === 'applications'}
+            onClick={() => handleTabChange('applications')}
+          >
+            <FileText size={17} /> My Applications {user && applications.length > 0 && <span className="career-tab-count">{applications.length}</span>}
+          </button>
+          <button
+            type="button"
+            className={`career-tab ${activeTab === 'inbox' ? 'active' : ''}`}
+            aria-pressed={activeTab === 'inbox'}
+            onClick={() => handleTabChange('inbox')}
+          >
+            <Inbox size={17} /> Career Inbox {user && inboxNotes.length > 0 && <span className="career-tab-count">{inboxNotes.length}</span>}
+          </button>
+        </nav>
+
         {activeTab === 'jobs' && (
-          <div className="job-grid stagger-children">
-            {visibleJobs.map((job) => (
-              <div key={job.id} className="job-card">
-                <div className="job-info">
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '8px' }}>
-                    <span className="badge dept">{job.department}</span>
-                    <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)', display: 'flex', alignItems: 'center', gap: '4px' }}>
-                      <Calendar size={12} /> Posted {job.posted_date}
-                    </span>
-                  </div>
-                  <h3 style={{ fontSize: '1.3rem', fontWeight: 800, marginBottom: '8px' }}>{job.title}</h3>
-                  <p style={{ display: 'flex', alignItems: 'center', gap: '4px', fontSize: '0.9rem', color: 'var(--text-secondary)', marginBottom: '12px' }}>
-                    <MapPin size={14} /> {job.location}
-                  </p>
-                  <p style={{ fontSize: '0.9rem', color: 'var(--text-secondary)', lineHeight: '1.5' }}>
-                    {job.description}
-                  </p>
+          <div className="careers-content-layout">
+            <aside className="careers-sidebar" aria-label="Career filters and hiring process">
+              <section className="career-filter-panel">
+                <div className="career-filter-title">
+                  <h2>Find a role</h2>
+                  <SlidersHorizontal size={18} color="var(--brand-red)" />
                 </div>
-                <div className="job-actions">
-                  <button className="btn-primary" onClick={() => {
-                    if (!user) {
-                      navigate('/login?redirect=/careers');
-                    } else {
-                      setApplyingJob(job);
-                    }
-                  }}>
-                    Apply Now <Send size={14} />
+                <label className="career-search-box" htmlFor="career-search">
+                  <Search size={17} />
+                  <input
+                    id="career-search"
+                    type="search"
+                    placeholder="Search title, team, city"
+                    value={searchTerm}
+                    onChange={(e) => setSearchTerm(e.target.value)}
+                  />
+                </label>
+                <div className="career-department-pills" aria-label="Department filters">
+                  {departments.map((department) => (
+                    <button
+                      key={department}
+                      type="button"
+                      className={`career-dept-pill ${departmentFilter === department ? 'active' : ''}`}
+                      onClick={() => setDepartmentFilter(department)}
+                    >
+                      {department}
+                    </button>
+                  ))}
+                </div>
+              </section>
+
+              <section className="career-process-panel">
+                <span className="careers-panel-eyebrow">
+                  <Clock size={14} /> Hiring flow
+                </span>
+                <div className="career-process-list">
+                  {HIRING_STEPS.map(({ icon: Icon, title, description }) => (
+                    <article className="career-process-item" key={title}>
+                      <span className="career-process-icon"><Icon size={18} /></span>
+                      <div>
+                        <h3>{title}</h3>
+                        <p>{description}</p>
+                      </div>
+                    </article>
+                  ))}
+                </div>
+              </section>
+            </aside>
+
+            <section className="career-section-panel" aria-labelledby="career-open-roles-title">
+              <div className="career-section-header">
+                <div>
+                  <span className="careers-panel-eyebrow">
+                    <Briefcase size={14} /> Open roles
+                  </span>
+                  <h2 id="career-open-roles-title">Current opportunities</h2>
+                  <p>Roles are sorted by the newest postings first.</p>
+                </div>
+                <span className="career-results-meta">
+                  Showing {visibleJobs.length} of {filteredJobs.length}
+                </span>
+              </div>
+
+              {filteredJobs.length === 0 ? (
+                <div className="career-empty-panel">
+                  <div>
+                    <span className="career-empty-icon"><Search size={26} /></span>
+                    <h3>No roles match that search</h3>
+                    <p>Try a different team, city, or keyword.</p>
+                  </div>
+                </div>
+              ) : (
+                <div className="career-role-list stagger-children">
+                  {visibleJobs.map((job) => (
+                    <article key={job.id} className="career-role-card">
+                      <div>
+                        <div className="career-role-topline">
+                          <span className="career-badge dept">{job.department || 'Team'}</span>
+                          <span className="career-meta-item">
+                            <Calendar size={13} /> Posted {getPostedDate(job)}
+                          </span>
+                        </div>
+                        <h3>{job.title}</h3>
+                        <p>{job.description}</p>
+                        <div className="career-meta-row">
+                          <span className="career-meta-item"><MapPin size={14} /> {job.location || 'Location flexible'}</span>
+                          <span className="career-meta-item"><Clock size={14} /> Full-time</span>
+                        </div>
+                      </div>
+                      <div className="career-role-actions">
+                        <button type="button" className="career-apply-btn" onClick={() => handleOpenApplication(job)}>
+                          Apply now <Send size={15} />
+                        </button>
+                      </div>
+                    </article>
+                  ))}
+
+                  {hasMoreJobs && (
+                    <button
+                      type="button"
+                      className="career-load-more"
+                      onClick={() => setVisibleJobCount((count) => count + CAREER_LIST_PAGE_SIZE)}
+                    >
+                      Load more positions ({filteredJobs.length - visibleJobCount} left)
+                      <ChevronRight className="load-more-icon" size={16} />
+                    </button>
+                  )}
+                </div>
+              )}
+            </section>
+          </div>
+        )}
+
+        {activeTab === 'applications' && (
+          <section className="career-section-panel" aria-labelledby="career-applications-title">
+            <div className="career-section-header">
+              <div>
+                <span className="careers-panel-eyebrow">
+                  <ClipboardCheck size={14} /> Application tracker
+                </span>
+                <h2 id="career-applications-title">My applications</h2>
+                <p>Track status updates and connect with recruiting from one place.</p>
+              </div>
+              {user && <span className="career-results-meta">{applications.length} total</span>}
+            </div>
+
+            {!user ? (
+              <div className="career-empty-panel">
+                <div>
+                  <span className="career-empty-icon"><AlertCircle size={28} /></span>
+                  <h3>Sign in to track your applications</h3>
+                  <p>Log in with your ZingBite account to view your saved application history.</p>
+                  <button type="button" className="career-apply-btn" onClick={() => navigate('/login?redirect=/careers')}>
+                    Login to account
                   </button>
                 </div>
               </div>
-            ))}
-            {hasMoreJobs && (
-              <div className="load-more-wrap" style={{ margin: '4px auto 0' }}>
-                <button
-                  type="button"
-                  className="load-more-btn"
-                  onClick={() => setVisibleJobCount(count => count + CAREER_LIST_PAGE_SIZE)}
-                >
-                  Load more positions ({jobs.length - visibleJobCount} left) <ChevronRight className="load-more-icon" size={16} />
-                </button>
-              </div>
-            )}
-          </div>
-        )}
-
-        {/* Applications View */}
-        {activeTab === 'applications' && (
-          <div>
-            {!user ? (
-              <div style={{ textAlign: 'center', padding: '48px', border: '1px dashed var(--border-medium)', borderRadius: '12px' }}>
-                <AlertCircle size={36} style={{ color: 'var(--brand-red)', margin: '0 auto 12px' }} />
-                <h3>Sign in to track your applications</h3>
-                <p style={{ color: 'var(--text-secondary)', marginTop: '8px', marginBottom: '16px' }}>
-                  Log in with your ZingBite account to view and check statuses.
-                </p>
-                <button className="btn-primary" style={{ margin: '0 auto' }} onClick={() => navigate('/login?redirect=/careers')}>
-                  Login to Account
-                </button>
-              </div>
             ) : appsLoading ? (
-              <div style={{ display: 'flex', justifyContent: 'center', padding: '48px' }}>
-                <Loader size={24} style={{ animation: 'spin 1s linear infinite', color: 'var(--brand-red)' }} />
+              <div className="career-empty-panel">
+                <Loader size={26} style={{ animation: 'spin 1s linear infinite', color: 'var(--brand-red)' }} />
               </div>
             ) : applications.length === 0 ? (
-              <div style={{ textAlign: 'center', padding: '48px', border: '1px dashed var(--border-medium)', borderRadius: '12px' }}>
-                <p style={{ color: 'var(--text-secondary)' }}>You haven't applied to any roles yet. View open positions to apply!</p>
+              <div className="career-empty-panel">
+                <div>
+                  <span className="career-empty-icon"><Briefcase size={28} /></span>
+                  <h3>No applications yet</h3>
+                  <p>Explore open positions and submit your first application.</p>
+                  <button type="button" className="career-outline-btn" onClick={() => handleTabChange('jobs')}>
+                    View open positions
+                  </button>
+                </div>
               </div>
             ) : (
-              <div className="job-grid">
-                {visibleApplications.map((app) => (
-                  <div key={app.id} className="job-card">
-                    <div className="job-info">
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '8px' }}>
-                        <span className="badge dept">{app.department}</span>
-                        <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>Applied on {app.appliedDate}</span>
-                      </div>
-                      <h3 style={{ fontSize: '1.2rem', fontWeight: 800, marginBottom: '6px' }}>{app.jobTitle}</h3>
-                      <p style={{ display: 'flex', alignItems: 'center', gap: '4px', fontSize: '0.85rem', color: 'var(--text-secondary)' }}>
-                        <MapPin size={12} /> {app.location || 'HQ'}
-                      </p>
-                      <a 
-                        href={app.resumeUrl} 
-                        target="_blank" 
-                        rel="noreferrer" 
-                        style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', fontSize: '0.8rem', marginTop: '12px', fontWeight: 600 }}
-                      >
-                        <FileText size={12} /> View Submitted Resume
-                      </a>
-                    </div>
-                    <div>
-                      <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: '6px' }}>
-                        <span style={{ fontSize: '0.78rem', color: 'var(--text-muted)', fontWeight: 600 }}>Application Status</span>
-                        <span className={`badge ${
-                          app.status.toLowerCase().includes('applied') ? 'applied' : 
-                          app.status.toLowerCase().includes('interview') ? 'interview' : 
-                          app.status.toLowerCase().includes('offer') ? 'offered' : 'rejected'
-                        }`} style={{ padding: '6px 12px', fontSize: '0.8rem' }}>
+              <div className="career-application-list">
+                {visibleApplications.map((app) => {
+                  const activeStep = getStatusStepIndex(app.status);
+
+                  return (
+                    <article key={app.id} className="career-application-card">
+                      <div className="career-application-header">
+                        <div>
+                          <div className="career-role-topline">
+                            <span className="career-badge dept">{app.department || 'Team'}</span>
+                            <span className="career-meta-item">Applied on {app.appliedDate}</span>
+                          </div>
+                          <h3>{app.jobTitle}</h3>
+                          <p className="career-meta-row">
+                            <span className="career-meta-item"><MapPin size={14} /> {app.location || 'HQ'}</span>
+                          </p>
+                        </div>
+                        <span className={`career-badge ${getStatusClass(app.status)}`}>
                           {app.status}
                         </span>
-                        <button 
-                          onClick={() => setActiveChatAppId(app.id)}
-                          style={{
-                            background: 'transparent',
-                            color: 'var(--brand-red)',
-                            border: '1px solid var(--brand-red)',
-                            padding: '6px 12px',
-                            borderRadius: '4px',
-                            fontSize: '0.75rem',
-                            fontWeight: 700,
-                            cursor: 'pointer',
-                            display: 'flex',
-                            alignItems: 'center',
-                            gap: '4px',
-                            marginTop: '8px'
-                          }}
-                        >
-                          <MessageSquare size={12} /> Chat with Recruiter
+                      </div>
+
+                      <div className="career-status-track" aria-label={`Application status for ${app.jobTitle}`}>
+                        {STATUS_STEPS.map((step, index) => (
+                          <span key={step} className={`career-status-step ${index <= activeStep ? 'active' : ''}`}>
+                            {step}
+                          </span>
+                        ))}
+                      </div>
+
+                      <div className="career-application-actions">
+                        <a href={app.resumeUrl} target="_blank" rel="noreferrer" className="career-resume-link">
+                          <FileText size={14} /> View submitted resume
+                        </a>
+                        <button type="button" className="career-chat-btn" onClick={() => setActiveChatAppId(app.id)}>
+                          <MessageSquare size={14} /> Chat with recruiter
                         </button>
                       </div>
-                    </div>
-                  </div>
-                ))}
+                    </article>
+                  );
+                })}
+
                 {hasMoreApplications && (
-                  <div className="load-more-wrap" style={{ margin: '4px auto 0' }}>
-                    <button
-                      type="button"
-                      className="load-more-btn"
-                      onClick={() => setVisibleApplicationCount(count => count + CAREER_LIST_PAGE_SIZE)}
-                    >
-                      Load more applications ({applications.length - visibleApplicationCount} left) <ChevronRight className="load-more-icon" size={16} />
-                    </button>
-                  </div>
+                  <button
+                    type="button"
+                    className="career-load-more"
+                    onClick={() => setVisibleApplicationCount((count) => count + CAREER_LIST_PAGE_SIZE)}
+                  >
+                    Load more applications ({applications.length - visibleApplicationCount} left)
+                    <ChevronRight className="load-more-icon" size={16} />
+                  </button>
                 )}
               </div>
             )}
-          </div>
+          </section>
         )}
 
-        {/* Email Inbox View */}
         {activeTab === 'inbox' && (
-          <div>
+          <section className="career-section-panel" aria-labelledby="career-inbox-title">
+            <div className="career-section-header">
+              <div>
+                <span className="careers-panel-eyebrow">
+                  <Mail size={14} /> Career inbox
+                </span>
+                <h2 id="career-inbox-title">Recruiting messages</h2>
+                <p>Status emails and recruiter notes appear here after updates.</p>
+              </div>
+              {user && <span className="career-results-meta">{inboxNotes.length} messages</span>}
+            </div>
+
             {!user ? (
-              <div style={{ textAlign: 'center', padding: '48px', border: '1px dashed var(--border-medium)', borderRadius: '12px' }}>
-                <Inbox size={36} style={{ color: 'var(--text-secondary)', margin: '0 auto 12px' }} />
-                <h3>Sign in to view your inbox</h3>
-                <p style={{ color: 'var(--text-secondary)', marginTop: '8px' }}>Log in to view emails generated for your account.</p>
+              <div className="career-empty-panel">
+                <div>
+                  <span className="career-empty-icon"><Inbox size={28} /></span>
+                  <h3>Sign in to view your inbox</h3>
+                  <p>Log in to view email updates generated for your account.</p>
+                </div>
               </div>
             ) : notesLoading ? (
-              <div style={{ display: 'flex', justifyContent: 'center', padding: '48px' }}>
-                <Loader size={24} style={{ animation: 'spin 1s linear infinite', color: 'var(--brand-red)' }} />
+              <div className="career-empty-panel">
+                <Loader size={26} style={{ animation: 'spin 1s linear infinite', color: 'var(--brand-red)' }} />
               </div>
             ) : inboxNotes.length === 0 ? (
-              <div style={{ textAlign: 'center', padding: '48px', border: '1px dashed var(--border-medium)', borderRadius: '12px', background: '#fff' }}>
-                <p style={{ color: 'var(--text-secondary)' }}>Your inbox is empty. We will email you here when your application status changes!</p>
+              <div className="career-empty-panel">
+                <div>
+                  <span className="career-empty-icon"><Mail size={28} /></span>
+                  <h3>Your inbox is empty</h3>
+                  <p>Application updates will appear here when the recruiting team sends them.</p>
+                </div>
               </div>
             ) : (
-              <div className="inbox-list">
+              <div className="career-inbox-list">
                 {visibleInboxNotes.map((note) => (
-                  <div key={note.id} className="email-card">
-                    <div style={{ display: 'flex', justifyContent: 'space-between', borderBottom: '1px solid var(--border-light)', paddingBottom: '12px', marginBottom: '12px' }}>
+                  <article key={note.id} className="career-email-card">
+                    <div className="career-email-head">
                       <div>
-                        <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)', fontWeight: 600 }}>FROM: ZingBite Operations &lt;careers@zingbite.com&gt;</span>
-                        <h4 style={{ fontSize: '1rem', fontWeight: 800, marginTop: '4px', color: 'var(--text-primary)' }}>{note.subject}</h4>
+                        <span className="career-email-from">ZingBite Operations &lt;careers@zingbite.com&gt;</span>
+                        <h3>{note.subject}</h3>
                       </div>
-                      <span style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>{note.sentDate}</span>
+                      <span className="career-email-date">{note.sentDate}</span>
                     </div>
-                    <p style={{ fontSize: '0.9rem', color: 'var(--text-secondary)', whiteSpace: 'pre-line', lineHeight: '1.6' }}>
-                      {note.body}
-                    </p>
-                  </div>
+                    <p className="career-email-body">{note.body}</p>
+                  </article>
                 ))}
+
                 {hasMoreInboxNotes && (
-                  <div className="load-more-wrap" style={{ margin: '4px auto 0' }}>
-                    <button
-                      type="button"
-                      className="load-more-btn"
-                      onClick={() => setVisibleInboxNoteCount(count => count + CAREER_LIST_PAGE_SIZE)}
-                    >
-                      Load more inbox notes ({inboxNotes.length - visibleInboxNoteCount} left) <ChevronRight className="load-more-icon" size={16} />
-                    </button>
-                  </div>
+                  <button
+                    type="button"
+                    className="career-load-more"
+                    onClick={() => setVisibleInboxNoteCount((count) => count + CAREER_LIST_PAGE_SIZE)}
+                  >
+                    Load more inbox notes ({inboxNotes.length - visibleInboxNoteCount} left)
+                    <ChevronRight className="load-more-icon" size={16} />
+                  </button>
                 )}
               </div>
             )}
-          </div>
+          </section>
         )}
       </div>
 
-      {/* Apply Modal */}
       {applyingJob && !showOtpModal && (
-        <div className="modal-overlay" onClick={() => setApplyingJob(null)}>
-          <div className="modal-content" onClick={(e) => e.stopPropagation()}>
-            <h2 style={{ fontSize: '1.4rem', fontWeight: 800, marginBottom: '8px' }}>Apply for Position</h2>
-            <p style={{ color: 'var(--brand-red)', fontWeight: 700, fontSize: '0.95rem', marginBottom: '20px' }}>
-              {applyingJob.title} — {applyingJob.department}
-            </p>
-            
+        <div className="career-modal-overlay" onClick={() => setApplyingJob(null)} role="presentation">
+          <section
+            className="career-modal-content"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="apply-modal-title"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="career-modal-header">
+              <div>
+                <h2 id="apply-modal-title">Apply for position</h2>
+                <p>{applyingJob.title} - {applyingJob.department}</p>
+              </div>
+              <button type="button" className="career-modal-close" onClick={() => setApplyingJob(null)} aria-label="Close application form">
+                x
+              </button>
+            </div>
+
             <form onSubmit={handleApplyClick}>
-              <div className="form-group">
-                <label>Full Name *</label>
-                <input 
-                  type="text" 
-                  required
-                  placeholder="Enter full name" 
-                  value={applyForm.name}
-                  onChange={(e) => setApplyForm(prev => ({ ...prev, name: e.target.value }))}
-                />
+              <div className="career-form-grid">
+                <div className="career-form-group">
+                  <label htmlFor="career-apply-name"><User size={14} /> Full name *</label>
+                  <input
+                    id="career-apply-name"
+                    className="career-form-input"
+                    type="text"
+                    required
+                    placeholder="Enter full name"
+                    value={applyForm.name}
+                    onChange={(e) => setApplyForm((prev) => ({ ...prev, name: e.target.value }))}
+                  />
+                </div>
+                <div className="career-form-group">
+                  <label htmlFor="career-apply-email"><Mail size={14} /> Email address *</label>
+                  <input
+                    id="career-apply-email"
+                    className="career-form-input"
+                    type="email"
+                    required
+                    placeholder="name@domain.com"
+                    value={applyForm.email}
+                    onChange={(e) => setApplyForm((prev) => ({ ...prev, email: e.target.value }))}
+                  />
+                </div>
+                <div className="career-form-group">
+                  <label htmlFor="career-apply-phone"><Phone size={14} /> Phone number *</label>
+                  <input
+                    id="career-apply-phone"
+                    className="career-form-input"
+                    type="tel"
+                    required
+                    placeholder="e.g. 9876543210"
+                    value={applyForm.phone}
+                    onChange={(e) => setApplyForm((prev) => ({ ...prev, phone: e.target.value }))}
+                  />
+                </div>
+                <div className="career-form-group">
+                  <label htmlFor="career-apply-resume"><FileText size={14} /> Resume PDF link</label>
+                  <input
+                    id="career-apply-resume"
+                    className="career-form-input"
+                    type="url"
+                    placeholder="https://example.com/my-resume.pdf"
+                    value={applyForm.resumeUrl}
+                    onChange={(e) => setApplyForm((prev) => ({ ...prev, resumeUrl: e.target.value }))}
+                  />
+                </div>
               </div>
-              <div className="form-group">
-                <label>Email Address *</label>
-                <input 
-                  type="email" 
-                  required
-                  placeholder="name@domain.com" 
-                  value={applyForm.email}
-                  onChange={(e) => setApplyForm(prev => ({ ...prev, email: e.target.value }))}
-                />
-              </div>
-              <div className="form-group">
-                <label>Phone Number *</label>
-                <input 
-                  type="tel" 
-                  required
-                  placeholder="e.g. 9876543210" 
-                  value={applyForm.phone}
-                  onChange={(e) => setApplyForm(prev => ({ ...prev, phone: e.target.value }))}
-                />
-              </div>
-              <div className="form-group">
-                <label>Resume PDF Link (Optional)</label>
-                <input 
-                  type="url" 
-                  placeholder="https://example.com/my-resume.pdf" 
-                  value={applyForm.resumeUrl}
-                  onChange={(e) => setApplyForm(prev => ({ ...prev, resumeUrl: e.target.value }))}
-                />
-              </div>
-              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '12px', marginTop: '24px' }}>
-                <button 
-                  type="button" 
-                  className="btn-primary" 
-                  onClick={() => setApplyingJob(null)}
-                  style={{ background: '#f0f0f0', color: 'var(--text-primary)', border: '1px solid var(--border-medium)' }}
-                >
+
+              <div className="career-modal-actions">
+                <button type="button" className="career-ghost-btn" onClick={() => setApplyingJob(null)}>
                   Cancel
                 </button>
-                <button 
-                  type="submit" 
-                  className="btn-primary"
-                >
-                  Verify Credentials <KeyRound size={14} />
+                <button type="submit" className="career-apply-btn">
+                  Verify credentials <KeyRound size={15} />
                 </button>
               </div>
             </form>
-          </div>
+          </section>
         </div>
       )}
 
-      {/* OTP Verification Modal */}
       {showOtpModal && (
-        <div className="modal-overlay">
-          <div className="modal-content" style={{ maxWidth: '400px', textAlign: 'center', padding: '32px' }}>
-            <Lock size={36} style={{ color: 'var(--brand-red)', margin: '0 auto 12px' }} />
-            <h2 style={{ fontSize: '1.25rem', fontWeight: 800 }}>Verify Email & Mobile</h2>
-            <p style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', marginTop: '8px', lineHeight: '1.5' }}>
+        <div className="career-modal-overlay" role="presentation">
+          <section className="career-modal-content compact" role="dialog" aria-modal="true" aria-labelledby="otp-modal-title">
+            <span className="career-otp-icon"><Lock size={28} /></span>
+            <h2 id="otp-modal-title">Verify email and mobile</h2>
+            <p className="career-otp-copy">
               We have simulated sending a verification OTP to <strong>{applyForm.email}</strong> and <strong>{applyForm.phone}</strong>.
             </p>
 
-            <form onSubmit={handleVerifyAndSubmit} style={{ marginTop: '20px' }}>
-              <div className="form-group" style={{ marginWidth: '100px', display: 'inline-block' }}>
-                <input 
-                  type="text" 
-                  required
-                  maxLength="4"
-                  placeholder="Enter 4-digit code" 
-                  value={otpValue}
-                  onChange={(e) => setOtpValue(e.target.value)}
-                  style={{ textAlign: 'center', fontSize: '1.4rem', letterSpacing: '8px', fontWeight: 800, width: '180px', padding: '8px' }}
-                />
-              </div>
-              
-              {otpError && (
-                <div style={{ color: 'var(--danger)', fontSize: '0.8rem', marginTop: '4px', fontWeight: 600 }}>
-                  {otpError}
-                </div>
-              )}
+            <form onSubmit={handleVerifyAndSubmit}>
+              <input
+                className="career-form-input career-otp-input"
+                type="text"
+                inputMode="numeric"
+                required
+                maxLength="4"
+                placeholder="0000"
+                value={otpValue}
+                onChange={(e) => setOtpValue(e.target.value)}
+                aria-label="Enter 4-digit OTP code"
+              />
 
-              <div style={{ background: 'var(--bg-surface)', padding: '8px', borderRadius: '4px', fontSize: '0.8rem', color: 'var(--text-muted)', marginTop: '12px' }}>
-                DEMO SIMULATOR OTP CODE: <strong>{generatedOtp}</strong>
+              {otpError && <div className="career-otp-error">{otpError}</div>}
+
+              <div className="career-demo-code">
+                DEMO OTP CODE: <strong>{generatedOtp}</strong>
               </div>
 
-              <div style={{ display: 'flex', justifyContent: 'center', gap: '12px', marginTop: '24px' }}>
-                <button 
-                  type="button" 
-                  className="btn-primary" 
-                  onClick={() => setShowOtpModal(false)}
-                  style={{ background: '#f0f0f0', color: 'var(--text-primary)', border: '1px solid var(--border-medium)', padding: '10px 18px' }}
-                >
+              <div className="career-modal-actions">
+                <button type="button" className="career-ghost-btn" onClick={() => setShowOtpModal(false)}>
                   Back
                 </button>
-                <button 
-                  type="submit" 
-                  disabled={submitting}
-                  className="btn-primary"
-                  style={{ padding: '10px 18px' }}
-                >
-                  {submitting ? <Loader size={16} style={{ animation: 'spin 1s linear infinite' }} /> : 'Verify & Submit'}
+                <button type="submit" disabled={submitting} className="career-apply-btn">
+                  {submitting ? <Loader size={16} style={{ animation: 'spin 1s linear infinite' }} /> : 'Verify & submit'}
                 </button>
               </div>
             </form>
-          </div>
+          </section>
         </div>
       )}
 

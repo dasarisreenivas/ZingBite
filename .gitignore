@@ -64,6 +64,7 @@ client_secret*.json
 # AI configuration folders
 .gemini/
 .agents/
+.claude/
 AGENTS.md
 
 # Compiled Java Classes & Logs

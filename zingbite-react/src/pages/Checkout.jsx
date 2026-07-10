@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { useCart } from '../context/CartContext';
 import { AuthContext } from '../context/AuthContext';
 import { useNavigate } from 'react-router-dom';
@@ -6,6 +6,11 @@ import { useModal } from '../context/ModalContext';
 import axios from 'axios';
 import { MapPin, CreditCard, Smartphone, Banknote, Truck, Percent, Shield, Lock } from 'lucide-react';
 import { trackEvent } from '../utils/analytics';
+import { getCoordinatePair } from '../utils/restaurantMeta';
+
+const NEUTRAL_MAP_CENTER = [20.5937, 78.9629];
+const NEUTRAL_MAP_ZOOM = 5;
+const SELECTED_MAP_ZOOM = 14;
 
 const Checkout = () => {
   const { cart, clearCart, fetchSurge, fetchCart } = useCart();
@@ -26,6 +31,19 @@ const Checkout = () => {
   const mapInstanceRef = useRef(null);
   const markerRef = useRef(null);
   const [geocoding, setGeocoding] = useState(false);
+  const savedUserCoordinates = useMemo(() => getCoordinatePair(user), [user]);
+  const manualCoordinates = useMemo(
+    () => getCoordinatePair({ latitude: manualLat, longitude: manualLng }),
+    [manualLat, manualLng]
+  );
+  const activeDeliveryCoordinates = addressChoice === 'manual'
+    ? (manualCoordinates || savedUserCoordinates)
+    : savedUserCoordinates;
+  const manualCoordinatesRef = useRef(manualCoordinates);
+
+  useEffect(() => {
+    manualCoordinatesRef.current = manualCoordinates;
+  }, [manualCoordinates]);
 
   useEffect(() => {
     if (window.L) { setLeafletLoaded(true); return; }
@@ -50,7 +68,7 @@ const Checkout = () => {
     }
   }, []);
 
-  const reverseGeocode = async (lat, lng) => {
+  const reverseGeocode = useCallback(async (lat, lng) => {
     setGeocoding(true);
     try {
       const response = await fetch(`https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}&zoom=18`);
@@ -70,10 +88,44 @@ const Checkout = () => {
     } catch (err) {
       console.error("Reverse geocoding error:", err);
       setManualAddress(`Latitude: ${lat.toFixed(5)}, Longitude: ${lng.toFixed(5)}`);
+      setManualLat(lat);
+      setManualLng(lng);
+      setManualCity('');
     } finally {
       setGeocoding(false);
     }
-  };
+  }, []);
+
+  const getMarkerIcon = useCallback((L) => L.divIcon({
+    html: '<span style="display:block;width:18px;height:18px;background:#f7374f;border:3px solid #fff;border-radius:50%;box-shadow:0 2px 10px rgba(0,0,0,0.28);"></span>',
+    className: 'custom-checkout-marker',
+    iconSize: [24, 24],
+    iconAnchor: [12, 12]
+  }), []);
+
+  const placeManualMarker = useCallback((lat, lng) => {
+    const L = window.L;
+    const map = mapInstanceRef.current;
+    if (!L || !map) return null;
+
+    if (markerRef.current) {
+      markerRef.current.setLatLng([lat, lng]);
+      return markerRef.current;
+    }
+
+    const marker = L.marker([lat, lng], {
+      icon: getMarkerIcon(L),
+      draggable: true
+    }).addTo(map);
+
+    marker.on('dragend', () => {
+      const latLng = marker.getLatLng();
+      reverseGeocode(latLng.lat, latLng.lng);
+    });
+
+    markerRef.current = marker;
+    return marker;
+  }, [getMarkerIcon, reverseGeocode]);
 
   useEffect(() => {
     if (!leafletLoaded || !mapRef.current || addressChoice !== 'manual') {
@@ -87,9 +139,12 @@ const Checkout = () => {
     if (mapInstanceRef.current) return;
     const L = window.L;
     if (!L) return;
-    const defaultLat = 12.9716;
-    const defaultLng = 77.5946;
-    const map = L.map(mapRef.current).setView([defaultLat, defaultLng], 14);
+    const initialCoordinates = manualCoordinatesRef.current || savedUserCoordinates;
+    const initialCenter = initialCoordinates
+      ? [initialCoordinates.lat, initialCoordinates.lng]
+      : NEUTRAL_MAP_CENTER;
+    const initialZoom = initialCoordinates ? SELECTED_MAP_ZOOM : NEUTRAL_MAP_ZOOM;
+    const map = L.map(mapRef.current).setView(initialCenter, initialZoom);
     mapInstanceRef.current = map;
     L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '&copy; OpenStreetMap contributors' }).addTo(map);
     setTimeout(() => {
@@ -97,43 +152,37 @@ const Checkout = () => {
         mapInstanceRef.current.invalidateSize();
       }
     }, 200);
-    const customIcon = L.divIcon({
-      html: `<div style="font-size: 24px; text-align: center; line-height: 24px;">📍</div>`,
-      className: 'custom-checkout-marker', iconSize: [24, 24], iconAnchor: [12, 12]
+    if (initialCoordinates) {
+      placeManualMarker(initialCoordinates.lat, initialCoordinates.lng);
+    }
+    map.on('click', (e) => {
+      placeManualMarker(e.latlng.lat, e.latlng.lng);
+      reverseGeocode(e.latlng.lat, e.latlng.lng);
     });
-    const marker = L.marker([defaultLat, defaultLng], { icon: customIcon, draggable: true }).addTo(map);
-    markerRef.current = marker;
-    marker.on('dragend', () => { const latLng = marker.getLatLng(); reverseGeocode(latLng.lat, latLng.lng); });
-    map.on('click', (e) => { marker.setLatLng(e.latlng); reverseGeocode(e.latlng.lat, e.latlng.lng); });
-    reverseGeocode(defaultLat, defaultLng);
     return () => {
       if (mapInstanceRef.current) { mapInstanceRef.current.remove(); mapInstanceRef.current = null; markerRef.current = null; }
     };
-  }, [leafletLoaded, addressChoice]);
+  }, [leafletLoaded, addressChoice, savedUserCoordinates, placeManualMarker, reverseGeocode]);
 
   useEffect(() => {
     const updateSurgeForCheckout = async () => {
-      if (addressChoice === 'profile') {
-        if (user && user.latitude && user.longitude) {
-          await fetchSurge(user.latitude, user.longitude);
-          await fetchCart();
-        }
-      } else if (addressChoice === 'manual') {
-        if (manualLat !== null && manualLng !== null) {
-          await fetchSurge(manualLat, manualLng);
-          await fetchCart();
-        }
+      if (activeDeliveryCoordinates) {
+        await fetchSurge(activeDeliveryCoordinates.lat, activeDeliveryCoordinates.lng);
       }
+      await fetchCart();
     };
     updateSurgeForCheckout();
-  }, [addressChoice, user?.latitude, user?.longitude, manualLat, manualLng, fetchSurge, fetchCart]);
+  }, [addressChoice, activeDeliveryCoordinates, fetchSurge, fetchCart]);
 
   const detectLocation = () => {
     if (!navigator.geolocation) { showAlert("Geolocation is not supported by your browser.", "error"); return; }
     navigator.geolocation.getCurrentPosition(
       (pos) => {
         const { latitude, longitude } = pos.coords;
-        if (mapInstanceRef.current) { mapInstanceRef.current.setView([latitude, longitude], 16); if (markerRef.current) markerRef.current.setLatLng([latitude, longitude]); }
+        if (mapInstanceRef.current) {
+          mapInstanceRef.current.setView([latitude, longitude], 16);
+          placeManualMarker(latitude, longitude);
+        }
         reverseGeocode(latitude, longitude);
       },
       (err) => { showAlert("Error retrieving location: " + err.message, "error"); }
@@ -158,6 +207,39 @@ const Checkout = () => {
 
   const handlePay = async () => {
     if (paying || verifying) return;
+    const orderCoordinates = addressChoice === 'manual'
+      ? (manualCoordinates || savedUserCoordinates)
+      : savedUserCoordinates;
+    const manualProfileCoordinates = addressChoice === 'manual' ? manualCoordinates : null;
+    const applyManualAddressUpdate = async (finalAddress) => {
+      if (addressChoice !== 'manual' || !finalAddress) return;
+
+      const payload = {
+        action: 'update',
+        username: user?.userName || user?.username || 'User',
+        mobile: String(user?.phoneNumber || user?.mobile || ''),
+        address: finalAddress,
+        city: manualCity || ''
+      };
+
+      if (manualProfileCoordinates) {
+        payload.latitude = manualProfileCoordinates.lat;
+        payload.longitude = manualProfileCoordinates.lng;
+      }
+
+      const upRes = await axios.post('/api/profile', payload);
+      if (upRes.data.success && typeof updateUser === 'function') updateUser(upRes.data.user);
+    };
+    const createOrderPayload = (paymentMethodValue, formattedItems, restaurantId) => ({
+      action: 'createOrder',
+      paymentMethod: paymentMethodValue,
+      items: formattedItems,
+      restaurantId,
+      ...(orderCoordinates && {
+        latitude: orderCoordinates.lat,
+        longitude: orderCoordinates.lng
+      })
+    });
 
     if (paymentMethod === 'cod') {
       setPaying(true);
@@ -165,15 +247,10 @@ const Checkout = () => {
         const itemsList = cart.items ? (Array.isArray(cart.items) ? cart.items : Object.values(cart.items)) : [];
         const formattedItems = itemsList.map(item => ({ id: item.itemId, qty: item.quantity, price: item.price }));
         const finalAddress = addressChoice === 'profile' ? (user?.address || '') : manualAddress;
-        if (addressChoice === 'manual' && finalAddress) {
-          const upRes = await axios.post('/api/profile', { action: 'update', username: user.userName || user.username || 'User', mobile: String(user.phoneNumber || user.mobile || ''), address: finalAddress, latitude: finalAddress === manualAddress ? manualLat : null, longitude: finalAddress === manualAddress ? manualLng : null, city: finalAddress === manualAddress ? manualCity : '' });
-          if (upRes.data.success && typeof updateUser === 'function') updateUser(upRes.data.user);
-        }
+        await applyManualAddressUpdate(finalAddress);
         const firstItem = itemsList[0];
         const restaurantId = firstItem ? firstItem.restaurantId : null;
-        const latitude = addressChoice === 'profile' ? (user?.latitude || null) : manualLat;
-        const longitude = addressChoice === 'profile' ? (user?.longitude || null) : manualLng;
-        const res = await axios.post('/api/orders', { action: 'createOrder', paymentMethod: 'COD', items: formattedItems, restaurantId, latitude, longitude });
+        const res = await axios.post('/api/orders', createOrderPayload('COD', formattedItems, restaurantId));
         if (!res.data.success) { showAlert(res.data.error || "Failed to place order.", "error"); setPaying(false); return; }
         trackEvent('ORDER_PLACED', { orderId: res.data.orderId, amount: res.data.amount, method: 'COD' });
         clearCart();
@@ -193,15 +270,10 @@ const Checkout = () => {
         const itemsList = cart.items ? (Array.isArray(cart.items) ? cart.items : Object.values(cart.items)) : [];
         const formattedItems = itemsList.map(item => ({ id: item.itemId, qty: item.quantity, price: item.price }));
         const finalAddress = addressChoice === 'profile' ? (user?.address || '') : manualAddress;
-        if (addressChoice === 'manual' && finalAddress) {
-          const upRes = await axios.post('/api/profile', { action: 'update', username: user.userName || user.username || 'User', mobile: String(user.phoneNumber || user.mobile || ''), address: finalAddress, latitude: finalAddress === manualAddress ? manualLat : null, longitude: finalAddress === manualAddress ? manualLng : null, city: finalAddress === manualAddress ? manualCity : '' });
-          if (upRes.data.success && typeof updateUser === 'function') updateUser(upRes.data.user);
-        }
+        await applyManualAddressUpdate(finalAddress);
         const firstItem = itemsList[0];
         const restaurantId = firstItem ? firstItem.restaurantId : null;
-        const latitude = addressChoice === 'profile' ? (user?.latitude || null) : manualLat;
-        const longitude = addressChoice === 'profile' ? (user?.longitude || null) : manualLng;
-        const res = await axios.post('/api/orders', { action: 'createOrder', paymentMethod: 'Razorpay', items: formattedItems, restaurantId, latitude, longitude });
+        const res = await axios.post('/api/orders', createOrderPayload('Razorpay', formattedItems, restaurantId));
         if (!res.data.success) { showAlert(res.data.error || "Failed to reserve order.", "error"); setPaying(false); return; }
         const orderId = res.data.orderId;
         const serverAmount = Number(res.data.amount);
@@ -255,15 +327,10 @@ const Checkout = () => {
       const itemsList = cart.items ? (Array.isArray(cart.items) ? cart.items : Object.values(cart.items)) : [];
       const formattedItems = itemsList.map(item => ({ id: item.itemId, qty: item.quantity, price: item.price }));
       const finalAddress = addressChoice === 'profile' ? (user?.address || '') : manualAddress;
-      if (addressChoice === 'manual' && finalAddress) {
-        const upRes = await axios.post('/api/profile', { action: 'update', username: user.userName || user.username || 'User', mobile: String(user.phoneNumber || user.mobile || ''), address: finalAddress, latitude: finalAddress === manualAddress ? manualLat : null, longitude: finalAddress === manualAddress ? manualLng : null, city: finalAddress === manualAddress ? manualCity : '' });
-        if (upRes.data.success && typeof updateUser === 'function') updateUser(upRes.data.user);
-      }
+      await applyManualAddressUpdate(finalAddress);
       const firstItem = itemsList[0];
       const restaurantId = firstItem ? firstItem.restaurantId : null;
-      const latitude = addressChoice === 'profile' ? (user?.latitude || null) : manualLat;
-      const longitude = addressChoice === 'profile' ? (user?.longitude || null) : manualLng;
-      const res = await axios.post('/api/orders', { action: 'createOrder', paymentMethod: 'Razorpay', items: formattedItems, restaurantId, latitude, longitude });
+      const res = await axios.post('/api/orders', createOrderPayload('Razorpay', formattedItems, restaurantId));
       if (!res.data.success) { showAlert(res.data.error || "Failed to reserve order.", "error"); setPaying(false); return; }
       const orderId = res.data.orderId;
       const razorpayOrderId = res.data.razorpayOrderId;
@@ -448,7 +515,7 @@ const Checkout = () => {
                   <MapPin size={13} /> {geocoding ? 'Detecting...' : 'Auto-Detect Location'}
                 </button>
                 <div ref={mapRef} style={{ height: '220px', borderRadius: '12px', border: '1px solid var(--border-medium)', zIndex: 1 }} />
-                <p style={{ fontSize: '0.75rem', color: 'var(--text-muted)', margin: 0 }}>Drag the marker or click on the map to set your delivery location.</p>
+                <p style={{ fontSize: '0.75rem', color: 'var(--text-muted)', margin: 0 }}>Click the map or use auto-detect to set your delivery location. You can drag the marker after selecting a point.</p>
               </>
             )}
           </div>
