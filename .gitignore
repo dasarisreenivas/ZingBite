@@ -65,6 +65,7 @@ client_secret*.json
 .gemini/
 .agents/
 .claude/
+.worktrees/
 AGENTS.md
 
 # Compiled Java Classes & Logs
@@ -98,7 +99,6 @@ zingbite/ResetDB.class
 
 # ML platform temporary/test output
 zingbite-ml-service/scratch/
-
 
 
 
