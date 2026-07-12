@@ -1,3 +1,14 @@
+"""
+ETA Model Trainer — Generates synthetic training data and fits a
+RandomForestRegressor pipeline for delivery time prediction.
+
+IMPORTANT: The synthetic data is generated using the same deterministic
+formula as the fallback in app.py.predict_eta_ml(), plus Gaussian noise.
+This means the ML model approximates a known formula rather than learning
+from real-world delivery data. The high R² score is expected and does not
+indicate real-world predictive power. Replace with production delivery
+logs for a meaningful model.
+"""
 import numpy as np
 import pandas as pd
 from sklearn.model_selection import train_test_split

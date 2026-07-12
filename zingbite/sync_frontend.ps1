@@ -1,5 +1,5 @@
 $distDir = "d:\ZingBite\zingbite-react\dist"
-$targetDir1 = "C:\Users\HP\eclipse-workspace\.metadata\.plugins\org.eclipse.wst.server.core\tmp0\wtpwebapps\zingbite"
+$targetDir1 = if ($env:ZINGBITE_WTP_DIR) { $env:ZINGBITE_WTP_DIR } else { "C:\Users\HP\eclipse-workspace\.metadata\.plugins\org.eclipse.wst.server.core\tmp0\wtpwebapps\zingbite" }
 $targetDir2 = "d:\ZingBite\zingbite\src\main\webapp"
 
 Write-Host "Syncing compiled React frontend assets..."

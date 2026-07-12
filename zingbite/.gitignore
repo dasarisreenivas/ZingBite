@@ -1,1 +1,36 @@
+# Build output
 /target/
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+.pytest_cache/
+*.egg-info/
+
+# ML artifacts (large binaries)
+routing-service/eta_model.joblib
+routing-service/routing_samples.csv
+
+# Logs
+logs/
+
+# Environment & secrets
+.env
+*.env.local
+
+# IDE
+.idea/
+*.iml
+.vscode/
+.project
+.classpath
+.settings/
+*.swp
+*.swo
+*~
+
+# OS
+Thumbs.db
+Desktop.ini
+.DS_Store

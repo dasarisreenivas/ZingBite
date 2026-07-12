@@ -1,3 +1,12 @@
+"""
+ZingBite Routing Service
+
+Route optimization for multi-drop food delivery using A*/Dijkstra pathfinding,
+3-opt local search, and ML-based ETA prediction.
+
+NOTE: Instance variables use camelCase (e.g. self.earliestTime, self.fromNodeId)
+to match the Java backend's JSON contract. This is intentional.
+"""
 import math
 import heapq
 import itertools
@@ -74,8 +83,10 @@ class Edge:
         self.isBlocked = is_blocked
 
     def get_cost(self):
+        # NOTE: Blocked edges are skipped during pathfinding (find_route).
+        # This penalty is a safety net for any direct get_cost() callers.
         if self.isBlocked:
-            return self.baseDistance * 1000.0
+            return float('inf')
         factor = 1.0
         if self.trafficLevel == "Moderate":
             factor = 1.5
@@ -98,6 +109,7 @@ class VRPRouteOptimizer:
                  road_traffic=None, road_blockages=None, use_a_star=True):
         self.nodes = []
         self.edges = []
+        self.adj = {}  # adjacency list: node_id -> list of Edge
         self.pathfinding_logs = []
         self.use_a_star = use_a_star
         
@@ -169,11 +181,13 @@ class VRPRouteOptimizer:
         if road_name in road_blockages:
             edge.isBlocked = road_blockages[road_name]
         self.edges.append(edge)
+        self.adj.setdefault(from_id, []).append(edge)
 
         rev = Edge(to_id, from_id, road_name, distance)
         rev.trafficLevel = edge.trafficLevel
         rev.isBlocked = edge.isBlocked
         self.edges.append(rev)
+        self.adj.setdefault(to_id, []).append(rev)
 
     def find_route(self, start_id, end_id):
         self.pathfinding_logs = []
@@ -212,39 +226,39 @@ class VRPRouteOptimizer:
                 f"Visiting Node {current_id} ({current_node.label}), gScore: {g_scores[current_id]:.2f} km"
             )
 
-            for edge in self.edges:
-                if edge.fromNodeId == current_id:
-                    neighbor_id = edge.toNodeId
-                    if edge.isBlocked:
-                        self.pathfinding_logs.append(
-                            f"  - Skip {edge.roadName} -> Node {neighbor_id} (Road Blocked by Construction!)"
-                        )
-                        continue
+            for edge in self.adj.get(current_id, []):
+                neighbor_id = edge.toNodeId
+                if edge.isBlocked:
+                    self.pathfinding_logs.append(
+                        f"  - Skip {edge.roadName} -> Node {neighbor_id} (Road Blocked by Construction!)"
+                    )
+                    continue
+                
+                tentative_g = g_scores[current_id] + edge.get_cost()
+                if tentative_g < g_scores[neighbor_id]:
+                    came_from[neighbor_id] = current_id
+                    g_scores[neighbor_id] = tentative_g
                     
-                    tentative_g = g_scores[current_id] + edge.get_cost()
-                    if tentative_g < g_scores[neighbor_id]:
-                        came_from[neighbor_id] = current_id
-                        g_scores[neighbor_id] = tentative_g
-                        
-                        h = get_heuristic(neighbor_id, end_id) if self.use_a_star else 0.0
-                        f = tentative_g + h
-                        heapq.heappush(open_set, (f, neighbor_id))
-                        open_set_nodes.add(neighbor_id)
-                        
-                        log_msg = f"  - Relaxed edge on {edge.roadName} to Node {neighbor_id}, new gScore: {tentative_g:.2f} km"
-                        if self.use_a_star:
-                            log_msg += f", h(n): {h:.2f} km"
-                        self.pathfinding_logs.append(log_msg)
+                    h = get_heuristic(neighbor_id, end_id) if self.use_a_star else 0.0
+                    f = tentative_g + h
+                    heapq.heappush(open_set, (f, neighbor_id))
+                    open_set_nodes.add(neighbor_id)
+                    
+                    log_msg = f"  - Relaxed edge on {edge.roadName} to Node {neighbor_id}, new gScore: {tentative_g:.2f} km"
+                    if self.use_a_star:
+                        log_msg += f", h(n): {h:.2f} km"
+                    self.pathfinding_logs.append(log_msg)
 
         self.pathfinding_logs.append(f"Pathfinding failed: No path exists between Node {start_id} and Node {end_id}")
         return []
 
     def reconstruct_path(self, came_from, current_id):
-        path = [self.nodes[current_id]]
+        path = [current_id]
         while current_id in came_from:
             current_id = came_from[current_id]
-            path.insert(0, self.nodes[current_id])
-        return path
+            path.append(current_id)
+        path.reverse()
+        return [self.nodes[node_id] for node_id in path]
 
     def get_route_cost(self, path):
         if not path or len(path) < 2:
@@ -254,8 +268,8 @@ class VRPRouteOptimizer:
             n1 = path[i]
             n2 = path[i + 1]
             match_edge = None
-            for edge in self.edges:
-                if edge.fromNodeId == n1.id and edge.toNodeId == n2.id:
+            for edge in self.adj.get(n1.id, []):
+                if edge.toNodeId == n2.id:
                     match_edge = edge
                     break
             if match_edge:
@@ -264,10 +278,13 @@ class VRPRouteOptimizer:
                 cost += haversine(n1.latitude, n1.longitude, n2.latitude, n2.longitude)
         return cost
 
-    def evaluate_route_cost(self, route):
+    def evaluate_route_cost(self, route, cost_cache=None):
         if not route or len(route) < 2:
             return 0.0
         
+        if cost_cache is None:
+            cost_cache = {}
+
         travel_cost = 0.0
         time_window_penalty = 0.0
         current_time = 0.0
@@ -277,8 +294,14 @@ class VRPRouteOptimizer:
             frm = route[idx]
             to = route[idx + 1]
 
-            sub_route = self.find_route(frm, to)
-            leg_cost = self.get_route_cost(sub_route)
+            cache_key = (frm, to)
+            if cache_key in cost_cache:
+                leg_cost = cost_cache[cache_key]
+            else:
+                sub_route = self.find_route(frm, to)
+                leg_cost = self.get_route_cost(sub_route)
+                cost_cache[cache_key] = leg_cost
+
             travel_cost += leg_cost
 
             travel_time_mins = (leg_cost / speed_kmh) * 60.0
@@ -332,7 +355,8 @@ class VRPRouteOptimizer:
             return self.permute_optimize(sequence)
         
         improved = True
-        best_cost = self.evaluate_route_cost(route)
+        cost_cache = {}
+        best_cost = self.evaluate_route_cost(route, cost_cache)
 
         while improved:
             improved = False
@@ -358,7 +382,7 @@ class VRPRouteOptimizer:
                         ]
 
                         for candidate in candidates:
-                            cost = self.evaluate_route_cost(candidate)
+                            cost = self.evaluate_route_cost(candidate, cost_cache)
                             if cost < best_cost - 1e-4:
                                 best_cost = cost
                                 route = candidate
@@ -416,8 +440,8 @@ def get_path_traffic_factor(path, optimizer):
     for i in range(len(path) - 1):
         n1 = path[i]
         n2 = path[i+1]
-        for edge in optimizer.edges:
-            if edge.fromNodeId == n1.id and edge.toNodeId == n2.id:
+        for edge in optimizer.adj.get(n1.id, []):
+            if edge.toNodeId == n2.id:
                 factor = 1.0
                 if edge.trafficLevel == "Moderate":
                     factor = 1.5
@@ -458,22 +482,51 @@ def predict_eta_ml(distance, traffic_factor, weather, prep_time, is_high_rise):
 
 @app.route("/api/predict-route", methods=["POST"])
 def predict_route():
-    data = request.get_json() or {}
-    
-    rider_lat = data.get("riderLat", 12.9580)
-    rider_lon = data.get("riderLon", 77.5890)
-    rest_lat = data.get("restLat", 12.9716)
-    rest_lon = data.get("restLon", 77.5946)
-    cust_a_lat = data.get("custALat", 12.9821)
-    cust_a_lon = data.get("custALon", 77.6085)
-    cust_b_lat = data.get("custBLat", 12.9645)
-    cust_b_lon = data.get("custBLon", 77.6142)
+    data = request.get_json(silent=True)
+    if data is None:
+        return jsonify({"error": "Request body must be valid JSON"}), 400
+
+    # --- Parse and validate coordinates ---
+    coord_fields = {
+        "riderLat": 12.9580, "riderLon": 77.5890,
+        "restLat": 12.9716, "restLon": 77.5946,
+        "custALat": 12.9821, "custALon": 77.6085,
+        "custBLat": 12.9645, "custBLon": 77.6142,
+    }
+    coords = {}
+    for field, default in coord_fields.items():
+        val = data.get(field, default)
+        if not isinstance(val, (int, float)):
+            return jsonify({"error": f"{field} must be a number"}), 400
+        coords[field] = float(val)
+
+    lat_fields = [f for f in coord_fields if "Lat" in f]
+    lon_fields = [f for f in coord_fields if "Lon" in f]
+    for f in lat_fields:
+        if not (-90 <= coords[f] <= 90):
+            return jsonify({"error": f"{f} must be between -90 and 90"}), 400
+    for f in lon_fields:
+        if not (-180 <= coords[f] <= 180):
+            return jsonify({"error": f"{f} must be between -180 and 180"}), 400
+
+    rider_lat = coords["riderLat"]
+    rider_lon = coords["riderLon"]
+    rest_lat = coords["restLat"]
+    rest_lon = coords["restLon"]
+    cust_a_lat = coords["custALat"]
+    cust_a_lon = coords["custALon"]
+    cust_b_lat = coords["custBLat"]
+    cust_b_lon = coords["custBLon"]
 
     prep_time_a = data.get("prepTimeA", 10)
     prep_time_b = data.get("prepTimeB", 15)
     weather = data.get("weather", "Sunny")
+    if weather not in ("Sunny", "Rainy", "Stormy"):
+        return jsonify({"error": "weather must be one of: Sunny, Rainy, Stormy"}), 400
     perishable_lifo = data.get("perishableLifo", False)
     use_a_star = data.get("useAStar", True)
+    is_high_rise_a = data.get("isHighRiseA", False)
+    is_high_rise_b = data.get("isHighRiseB", True)
     road_traffic = data.get("roadTraffic", {})
     road_blockages = data.get("roadBlockages", {})
 
@@ -489,6 +542,9 @@ def predict_route():
 
     drop_nodes = [2, 3]
     sequence = optimizer.sequence_batches(drop_nodes, perishable_lifo)
+
+    if len(sequence) < 2:
+        return jsonify({"error": "Sequencing failed: fewer than 2 drop nodes resolved"}), 500
 
     matrix_nodes = [0, 1, 2, 3]
     cost_matrix = optimizer.compute_cost_matrix(matrix_nodes)
@@ -596,7 +652,7 @@ def predict_route():
 
     dist_a = dist_fm + dist_lm1 + (dist_lm2 if first_drop_id == 3 else 0.0)
     avg_traffic_factor_a = ((traffic_fm + traffic_lm1 + traffic_lm2) / 3.0) if first_drop_id == 3 else ((traffic_fm + traffic_lm1) / 2.0)
-    predicted_total_a = predict_eta_ml(dist_a, avg_traffic_factor_a, weather, prep_time_a, is_high_rise=False)
+    predicted_total_a = predict_eta_ml(dist_a, avg_traffic_factor_a, weather, prep_time_a, is_high_rise=is_high_rise_a)
     
     base_a = (dist_a / 25.0) * 60.0
     weather_delay_a = 0 if weather.lower() == "sunny" else (5 if weather.lower() == "rainy" else 12)
@@ -604,7 +660,7 @@ def predict_route():
 
     dist_b = dist_fm + dist_lm1 + (dist_lm2 if first_drop_id == 2 else 0.0)
     avg_traffic_factor_b = ((traffic_fm + traffic_lm1 + traffic_lm2) / 3.0) if first_drop_id == 2 else ((traffic_fm + traffic_lm1) / 2.0)
-    predicted_total_b = predict_eta_ml(dist_b, avg_traffic_factor_b, weather, prep_time_b, is_high_rise=True)
+    predicted_total_b = predict_eta_ml(dist_b, avg_traffic_factor_b, weather, prep_time_b, is_high_rise=is_high_rise_b)
     
     base_b = (dist_b / 25.0) * 60.0
     weather_delay_b = 0 if weather.lower() == "sunny" else (5 if weather.lower() == "rainy" else 12)
@@ -661,7 +717,7 @@ def predict_route():
                 "trafficDelay": round(base_a * (avg_traffic_factor_a - 1.0), 1),
                 "weatherDelay": int(weather_delay_a),
                 "prepWait": int(round(prep_wait_a)),
-                "navOffset": 1.0
+                "navOffset": 4.5 if is_high_rise_a else 1.0
             },
             "Customer B": {
                 "total": int(round(predicted_total_b)),
@@ -669,7 +725,7 @@ def predict_route():
                 "trafficDelay": round(base_b * (avg_traffic_factor_b - 1.0), 1),
                 "weatherDelay": int(weather_delay_b),
                 "prepWait": int(round(prep_wait_b)),
-                "navOffset": 4.5
+                "navOffset": 4.5 if is_high_rise_b else 1.0
             }
         }
     }
@@ -677,4 +733,4 @@ def predict_route():
     return jsonify(response)
 
 if __name__ == "__main__":
-    app.run(host="0.0.0.0", port=5000)
+    app.run(host="127.0.0.1", port=5000, debug=False)

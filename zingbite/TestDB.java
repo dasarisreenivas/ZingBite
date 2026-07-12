@@ -11,9 +11,9 @@ public class TestDB {
 
         // Load .env
         try {
-            java.io.File envFile = new java.io.File("D:\\ZingBite\\.env");
+            java.io.File envFile = new java.io.File(System.getProperty("user.dir") + java.io.File.separator + "..\.env");
             if (!envFile.exists()) {
-                envFile = new java.io.File("C:\\Users\\HP\\ZingBite\\.env");
+                envFile = new java.io.File("D:\\ZingBite\\.env");
             }
             if (envFile.exists()) {
                 Properties props = new Properties();
