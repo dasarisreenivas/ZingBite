@@ -111,13 +111,13 @@ const renderDashboard = () => {
   return { logout, updateUser };
 };
 
-describe('DeliveryDashboard mobile-first run console', () => {
+describe('DeliveryDashboard route-first shift cockpit', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     axios.get.mockResolvedValue({ data: deliveryData });
     axios.post.mockResolvedValue({ data: { success: true, riderStatus: 'Active' } });
-    global.Audio = vi.fn(() => ({ play: vi.fn().mockResolvedValue(undefined) }));
-    Object.defineProperty(global.navigator, 'geolocation', {
+    globalThis.Audio = vi.fn(() => ({ play: vi.fn().mockResolvedValue(undefined) }));
+    Object.defineProperty(globalThis.navigator, 'geolocation', {
       configurable: true,
       value: {
         watchPosition: vi.fn(),
@@ -130,12 +130,14 @@ describe('DeliveryDashboard mobile-first run console', () => {
     cleanup();
   });
 
-  test('renders the mobile-first run console shell after delivery data loads', async () => {
+  test('renders the route-first shift cockpit after delivery data loads', async () => {
     renderDashboard();
 
-    expect(await screen.findByText('Run console')).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: /good to see you, asha/i })).toBeInTheDocument();
     expect(screen.getByText('Next best action')).toBeInTheDocument();
     expect(screen.getByText('Continue active delivery')).toBeInTheDocument();
+    expect(screen.getByLabelText('Shift summary')).toHaveTextContent('₹315.00');
+    expect(screen.getByRole('navigation', { name: 'Delivery portal sections' })).toBeInTheDocument();
     expect(screen.getAllByText('Tandoori Trail').length).toBeGreaterThan(0);
     expect(screen.getByText('Available runs')).toBeInTheDocument();
     expect(screen.getByText('Masala House')).toBeInTheDocument();
@@ -148,7 +150,7 @@ describe('DeliveryDashboard mobile-first run console', () => {
 
     await waitFor(() => expect(axios.post).toHaveBeenCalledWith('/api/delivery', { action: 'toggleAvailability' }));
     expect(updateUser).toHaveBeenCalledWith({ ...user, riderStatus: 'Active' });
-    expect(screen.getByText('Active for runs')).toBeInTheDocument();
+    expect(screen.getByText('Online & accepting runs')).toBeInTheDocument();
   });
 
   test('runs tab exposes active chat and offer acceptance actions', async () => {

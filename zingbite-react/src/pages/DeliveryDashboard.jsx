@@ -5,12 +5,14 @@ import { useNavigate } from 'react-router-dom';
 import { useModal } from '../context/ModalContext';
 import {
   Activity,
+  ArrowUpRight,
   ArrowDown,
   Bike,
+  CalendarDays,
   CheckCircle2,
   Clock,
+  CircleDollarSign,
   Navigation,
-  IndianRupee,
   Loader,
   AlertTriangle,
   MapPin,
@@ -21,17 +23,27 @@ import {
   PackageCheck,
   Radio,
   Route,
+  Search,
   ShieldCheck,
   Sparkles,
+  Store,
+  TrendingUp,
   WalletCards
 } from 'lucide-react';
 import ChatWidget from '../components/ChatWidget';
 import useSSE from '../hooks/useSSE';
 import useLeaflet from '../hooks/useLeaflet';
+import '../styles/delivery-dashboard.css';
 
 const DELIVERY_LIST_PAGE_SIZE = 4;
 
 const normalizeDeliveryStatus = (status) => String(status || '').trim().toUpperCase().replace(/[\s-]/g, '_');
+
+const formatDeliveryStatus = (status) => normalizeDeliveryStatus(status)
+  .split('_')
+  .filter(Boolean)
+  .map((word) => word.charAt(0) + word.slice(1).toLowerCase())
+  .join(' ');
 
 const isFirstMileRouteVisible = (status) => (
   !['PICKED_UP', 'OUT_FOR_DELIVERY', 'DELIVERED', 'CANCELLED', 'PENDING_PAYMENT'].includes(normalizeDeliveryStatus(status))
@@ -475,25 +487,19 @@ const ActiveDeliveryMap = React.memo(({ order }) => {
   }, [leafletLoaded, routePathFM, routePathLM1, currentLat, currentLng, restaurantCoords, customerCoords, order?.orderId, order?.gpsCoordinates, order?.status, order?.gpsProgress, L]);
 
   const mapWrapperStyle = useMemo(() => ({
-    height: 'clamp(320px, 48vh, 520px)', minHeight: '320px', position: 'relative', marginTop: '12px', borderRadius: '8px', overflow: 'hidden', border: '1px solid var(--border-medium)'
+    height: 'clamp(360px, 52vh, 560px)',
+    minHeight: '360px',
+    position: 'relative',
+    borderRadius: '22px',
+    overflow: 'hidden',
+    border: '1px solid var(--border-medium)'
   }), []);
   const showFallbackMap = Boolean(leafletError || (!leafletLoaded && loadWaitExpired));
 
   return (
     <div className="map-wrapper" style={mapWrapperStyle}>
-      <div className="map-overlay-text" style={{ 
-        position: 'absolute', 
-        top: '8px', 
-        left: '8px', 
-        background: 'rgba(255,255,255,0.9)', 
-        padding: '4px 8px', 
-        borderRadius: '4px', 
-        fontSize: '0.7rem', 
-        fontWeight: 700, 
-        color: '#8b5cf6',
-        zIndex: 10,
-        boxShadow: '0 2px 4px rgba(0,0,0,0.1)'
-      }}>
+      <div className="map-overlay-text">
+        <span className="map-overlay-pulse" />
         {isRealGPS ? 'LIVE GPS MAP' : 'PROJECTED ROUTE MAP'}
       </div>
       
@@ -518,9 +524,9 @@ const ActiveDeliveryMap = React.memo(({ order }) => {
       )}
 
       {!leafletLoaded && !showFallbackMap && (
-        <div style={{ position: 'absolute', top: 0, left: 0, width: '100%', height: '100%', display: 'flex', flexDirection: 'column', justifyContent: 'center', alignItems: 'center', background: '#f4f6f8', gap: '8px', zIndex: 5 }}>
-          <Loader size={20} className="spin" style={{ color: '#8b5cf6' }} />
-          <span style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-secondary)' }}>
+        <div className="delivery-map-loading">
+          <Loader size={22} className="spin" />
+          <span>
             Loading interactive map...
           </span>
         </div>
@@ -867,6 +873,7 @@ const DeliveryDashboard = () => {
   const hasMoreAvailableRuns = visibleAvailableCount < availableRuns.length;
   const hasMoreActiveRuns = visibleActiveCount < activeRuns.length;
   const riderDisplayName = user?.userName || user?.username || 'Delivery Rider';
+  const riderFirstName = riderDisplayName.trim().split(/\s+/)[0] || 'Rider';
   const nextActionTitle = activeMapOrder
     ? 'Continue active delivery'
     : availableRuns.length > 0
@@ -879,6 +886,8 @@ const DeliveryDashboard = () => {
       : riderStatus === 'Active'
         ? 'You are online. New customer orders will appear here.'
         : 'Go active when you are ready to receive delivery offers.';
+  const nextActionHref = activeMapOrder ? '#active-route' : availableRuns.length > 0 ? '#offer-board' : '#availability-control';
+  const nextActionLabel = activeMapOrder ? 'Open live route' : availableRuns.length > 0 ? 'Review offers' : 'Check availability';
 
   const renderRiderStepper = (o) => {
     const getStatusStep = (status) => {
@@ -3041,52 +3050,88 @@ const DeliveryDashboard = () => {
         }
       `}</style>
 
-      <div className="delivery-container rider-console-shell fade-in page-enter">
+      <div id="rider-ops" className="delivery-container rider-console-shell delivery-ops-shell fade-in page-enter">
         <header className="rider-shift-header">
-          <div className="rider-identity">
-            <span className="rider-kicker"><Bike size={15} /> ZingBite rider workspace</span>
-            <h1>Run console</h1>
-            <p>Hi {riderDisplayName}, keep the next delivery move clear, quick, and readable while you are on the road.</p>
-          </div>
-          <div className="rider-status-actions">
-            <div className="rider-status-pill">
-              <span className={`rider-live-dot ${riderStatus === 'Active' ? 'active' : ''}`} />
-              <div>
-                <span>Availability</span>
-                <strong>{riderStatus === 'Active' ? 'Active for runs' : 'Offline'}</strong>
-              </div>
+          <div className="rider-hero-brand">
+            <div className="rider-brand-mark" aria-hidden="true">
+              <Bike size={23} />
             </div>
-            <button
-              type="button"
-              onClick={handleToggleAvailability}
-              disabled={toggleLoading}
-              className={`rider-primary-action ${riderStatus === 'Active' ? 'online' : ''}`}
-            >
-              {toggleLoading ? <Loader size={16} className="spin" /> : <Bike size={16} />}
-              {riderStatus === 'Active' ? 'Go offline' : 'Go active'}
-            </button>
-            <button type="button" onClick={handleLogout} className="rider-icon-action" aria-label="Logout">
-              <LogOut size={17} />
-            </button>
+            <div>
+              <strong>ZingBite</strong>
+              <span>Delivery partner</span>
+            </div>
+          </div>
+
+          <div className="rider-hero-main">
+            <div className="rider-identity">
+              <span className="rider-kicker"><Sparkles size={15} /> Your shift cockpit</span>
+              <h1>Good to see you, <span>{riderFirstName}</span>.</h1>
+              <p>Everything you need for the next pickup, customer hand-off, and payout&mdash;kept in one calm view.</p>
+            </div>
+
+            <div className="rider-status-actions" id="availability-control">
+              <div className="rider-status-pill" aria-live="polite">
+                <span className={`rider-live-dot ${riderStatus === 'Active' ? 'active' : ''}`} />
+                <div>
+                  <span>Current status</span>
+                  <strong>{riderStatus === 'Active' ? 'Online & accepting runs' : 'You are offline'}</strong>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={handleToggleAvailability}
+                disabled={toggleLoading}
+                className={`rider-primary-action ${riderStatus === 'Active' ? 'online' : ''}`}
+              >
+                {toggleLoading ? <Loader size={17} className="spin" /> : <Bike size={17} />}
+                {riderStatus === 'Active' ? 'Go offline' : 'Go active'}
+              </button>
+              <button type="button" onClick={handleLogout} className="rider-icon-action" aria-label="Logout">
+                <LogOut size={18} />
+              </button>
+            </div>
+          </div>
+
+          <div className="rider-route-motif" aria-hidden="true">
+            <span />
+            <span />
+            <span />
           </div>
         </header>
 
         <section className="rider-shift-metrics" aria-label="Shift summary">
-          <article>
-            <span>Shift earnings</span>
-            <strong>&#8377;{formatCurrency(data?.totalEarnings)}</strong>
+          <article className="earnings">
+            <div className="rider-metric-icon"><CircleDollarSign size={21} /></div>
+            <div className="rider-metric-copy">
+              <span>Total earnings</span>
+              <strong>&#8377;{formatCurrency(data?.totalEarnings)}</strong>
+              <small>Lifetime rider payout</small>
+            </div>
+            <TrendingUp className="rider-metric-trend" size={18} />
           </article>
-          <article>
-            <span>Completed</span>
-            <strong>{data?.completedCount ?? 0}</strong>
+          <article className="completed">
+            <div className="rider-metric-icon"><PackageCheck size={21} /></div>
+            <div className="rider-metric-copy">
+              <span>Completed</span>
+              <strong>{data?.completedCount ?? 0}</strong>
+              <small>Successful hand-offs</small>
+            </div>
           </article>
-          <article>
-            <span>Active</span>
-            <strong>{activeRuns.length}</strong>
+          <article className="active-runs">
+            <div className="rider-metric-icon"><Navigation size={21} /></div>
+            <div className="rider-metric-copy">
+              <span>Active runs</span>
+              <strong>{activeRuns.length}</strong>
+              <small>&#8377;{formatCurrency(activeCollectTotal)} to collect</small>
+            </div>
           </article>
-          <article>
-            <span>Offers</span>
-            <strong>{availableRuns.length}</strong>
+          <article className="offers">
+            <div className="rider-metric-icon"><Radio size={21} /></div>
+            <div className="rider-metric-copy">
+              <span>Open offers</span>
+              <strong>{availableRuns.length}</strong>
+              <small>&#8377;{formatCurrency(openPayoutEstimate)} potential payout</small>
+            </div>
           </article>
         </section>
 
@@ -3094,31 +3139,49 @@ const DeliveryDashboard = () => {
           <button
             type="button"
             aria-label="Open runs tab"
+            aria-pressed={activeTab === 'tasks'}
             className={activeTab === 'tasks' ? 'active' : ''}
             onClick={() => setActiveTab('tasks')}
           >
-            <Route size={16} /> Runs
+            <span className="rider-tab-icon"><Route size={18} /></span>
+            <span className="rider-tab-copy">
+              <strong>Deliveries</strong>
+              <small>Routes, active runs &amp; offers</small>
+            </span>
+            <span className="rider-tab-count">{activeRuns.length + availableRuns.length}</span>
           </button>
           <button
             type="button"
             aria-label="Open earnings tab"
+            aria-pressed={activeTab === 'earnings'}
             className={activeTab === 'earnings' ? 'active' : ''}
             onClick={() => setActiveTab('earnings')}
           >
-            <WalletCards size={16} /> Earnings
+            <span className="rider-tab-icon"><WalletCards size={18} /></span>
+            <span className="rider-tab-copy">
+              <strong>Earnings</strong>
+              <small>Payouts &amp; trip history</small>
+            </span>
+            <span className="rider-tab-count">{completedRuns.length}</span>
           </button>
         </nav>
 
         {activeTab === 'tasks' && (
           <div className="rider-task-view">
             <section className="rider-next-action-panel" aria-labelledby="next-best-action-title">
-              <span className="rider-kicker"><Sparkles size={15} /> Next best action</span>
-              <h2 id="next-best-action-title">{nextActionTitle}</h2>
-              <p>{nextActionCopy}</p>
+              <div className="rider-next-icon" aria-hidden="true"><Sparkles size={23} /></div>
+              <div className="rider-next-copy">
+                <span className="rider-kicker">Next best action</span>
+                <h2 id="next-best-action-title">{nextActionTitle}</h2>
+                <p>{nextActionCopy}</p>
+              </div>
+              <a className="rider-next-link" href={nextActionHref}>
+                {nextActionLabel} <ArrowUpRight size={17} />
+              </a>
             </section>
 
             <div className="rider-task-grid">
-              <section className="rider-route-panel">
+              <section className="rider-route-panel" id="active-route">
                 <div className="rider-panel-head">
                   <div>
                     <span className="rider-kicker"><Route size={15} /> Route focus</span>
@@ -3127,7 +3190,8 @@ const DeliveryDashboard = () => {
                   </div>
                   {activeMapOrder && (
                     <span className={`rider-status-badge ${getBadgeClass(activeMapOrder.status)}`}>
-                      {activeMapOrder.status}
+                      <span className="rider-badge-dot" />
+                      {formatDeliveryStatus(activeMapOrder.status)}
                     </span>
                   )}
                 </div>
@@ -3136,18 +3200,22 @@ const DeliveryDashboard = () => {
                   <>
                     <div className="rider-route-facts">
                       <div>
+                        <span className="rider-fact-icon"><ClipboardCheck size={16} /></span>
                         <span>Trip</span>
-                        <strong>{activeMapOrder.formattedId || activeMapOrder.orderId}</strong>
+                        <strong>{activeMapOrder.formattedId || `#${activeMapOrder.orderId}`}</strong>
                       </div>
                       <div>
+                        <span className="rider-fact-icon"><Store size={16} /></span>
                         <span>Pickup</span>
-                        <strong>{`Pickup: ${activeMapOrder.restaurantName || 'Restaurant'}`}</strong>
+                        <strong>{activeMapOrder.restaurantName || 'Restaurant'}</strong>
                       </div>
                       <div>
+                        <span className="rider-fact-icon"><MapPin size={16} /></span>
                         <span>Customer</span>
                         <strong>{activeMapOrder.customerName || 'Accepted customer'}</strong>
                       </div>
                       <div>
+                        <span className="rider-fact-icon"><WalletCards size={16} /></span>
                         <span>Collect</span>
                         <strong>&#8377;{formatCurrency(activeMapOrder.total)}</strong>
                       </div>
@@ -3224,7 +3292,7 @@ const DeliveryDashboard = () => {
                 <div className="rider-panel-head">
                   <div>
                     <span className="rider-kicker"><Radio size={15} /> Active stack</span>
-                    <h2>Active runs</h2>
+                    <h2>Your active runs</h2>
                     <p>{activeRuns.length} accepted run{activeRuns.length === 1 ? '' : 's'} in motion</p>
                   </div>
                   <span className="rider-chip">{activeRuns.length} active</span>
@@ -3249,9 +3317,12 @@ const DeliveryDashboard = () => {
                         <div className="rider-card-main">
                           <div className="rider-card-top">
                             <span className="rider-order-id">{o.formattedId || `Order #${o.orderId}`}</span>
-                            <span className={`rider-status-badge ${getBadgeClass(o.status)}`}>{o.status}</span>
+                            <span className={`rider-status-badge ${getBadgeClass(o.status)}`}>
+                              <span className="rider-badge-dot" />
+                              {formatDeliveryStatus(o.status)}
+                            </span>
                           </div>
-                          <h3>{o.restaurantName}</h3>
+                          <h3><Store size={17} /> {o.restaurantName}</h3>
                           <div className="rider-address-box">
                             <div className="rider-address-line">
                               <ShieldCheck size={14} /> Customer: {o.customerName || 'Accepted customer'}
@@ -3270,7 +3341,7 @@ const DeliveryDashboard = () => {
                             aria-label={`Chat with customer for ${o.formattedId || o.orderId}`}
                             onClick={() => setActiveChatOrderId(o.orderId)}
                           >
-                            <MessageSquare size={16} /> Chat
+                            <MessageSquare size={16} /> Message customer
                           </button>
                           {renderRiderStepper(o)}
                         </div>
@@ -3292,7 +3363,7 @@ const DeliveryDashboard = () => {
               </aside>
             </div>
 
-            <section className="rider-panel">
+            <section className="rider-panel" id="offer-board">
               <div className="rider-panel-head">
                 <div>
                   <span className="rider-kicker"><ClipboardCheck size={15} /> Offer board</span>
@@ -3318,15 +3389,24 @@ const DeliveryDashboard = () => {
                         <div>
                           <div className="rider-card-top">
                             <span className="rider-order-id">{o.formattedId || `Order #${o.orderId}`}</span>
-                            <span className="rider-status-badge">UNCLAIMED</span>
+                            <span className="rider-status-badge offer"><span className="rider-badge-dot" /> New offer</span>
                           </div>
-                          <h3>{o.restaurantName}</h3>
+                          <div className="rider-offer-heading">
+                            <div>
+                              <span>Pickup from</span>
+                              <h3>{o.restaurantName}</h3>
+                            </div>
+                            <div className="rider-offer-payout">
+                              <span>Earn</span>
+                              <strong>&#8377;45</strong>
+                            </div>
+                          </div>
                           <div className="rider-address-box">
                             <div className="rider-address-line">
                               <MapPin size={14} /> Customer details unlock after acceptance
                             </div>
                             <div className="rider-address-line">
-                              <IndianRupee size={14} /> Payout incentive: <strong>&#8377;45.00</strong>
+                              <Clock size={14} /> Ready to claim now
                             </div>
                           </div>
                         </div>
@@ -3340,7 +3420,7 @@ const DeliveryDashboard = () => {
                           {actionLoading === o.orderId ? (
                             <Loader size={16} className="spin" />
                           ) : (
-                            <><ClipboardCheck size={16} /> Accept run</>
+                            <><ClipboardCheck size={16} /> Accept run <ArrowUpRight size={16} /></>
                           )}
                         </button>
                       </article>
@@ -3365,9 +3445,30 @@ const DeliveryDashboard = () => {
 
         {activeTab === 'earnings' && (
           <div className="rider-earnings-view fade-in">
+            <section className="rider-earnings-hero" aria-labelledby="earnings-overview-title">
+              <div>
+                <span className="rider-kicker"><TrendingUp size={15} /> Payout overview</span>
+                <h2 id="earnings-overview-title">&#8377;{formatCurrency(data?.totalEarnings)}</h2>
+                <p>Total earnings across {data?.completedCount ?? 0} completed deliver{(data?.completedCount ?? 0) === 1 ? 'y' : 'ies'}.</p>
+              </div>
+              <div className="rider-earnings-hero-stats">
+                <div>
+                  <span>Today</span>
+                  <strong>&#8377;{formatCurrency(dailyEarningsEntries[0]?.[1])}</strong>
+                </div>
+                <div>
+                  <span>Open potential</span>
+                  <strong>&#8377;{formatCurrency(openPayoutEstimate)}</strong>
+                </div>
+              </div>
+            </section>
+
             <section className="rider-earnings-grid">
               <article className="rider-earnings-card">
-                <h3><IndianRupee size={18} /> Daily payouts</h3>
+                <div className="rider-earnings-card-head">
+                  <span><CalendarDays size={19} /></span>
+                  <div><small>Recent activity</small><h3>Daily payouts</h3></div>
+                </div>
                 {dailyEarningsEntries.length > 0 ? (
                   <div className="rider-payout-list">
                     {dailyEarningsEntries.map(([date, amt]) => (
@@ -3386,7 +3487,10 @@ const DeliveryDashboard = () => {
               </article>
 
               <article className="rider-earnings-card">
-                <h3><WalletCards size={18} /> Weekly payouts</h3>
+                <div className="rider-earnings-card-head">
+                  <span><WalletCards size={19} /></span>
+                  <div><small>Settlement view</small><h3>Weekly payouts</h3></div>
+                </div>
                 {weeklyEarningsEntries.length > 0 ? (
                   <div className="rider-payout-list">
                     {weeklyEarningsEntries.map(([week, amt]) => (
@@ -3405,7 +3509,10 @@ const DeliveryDashboard = () => {
               </article>
 
               <article className="rider-earnings-card">
-                <h3><PackageCheck size={18} /> Delivery summary</h3>
+                <div className="rider-earnings-card-head">
+                  <span><PackageCheck size={19} /></span>
+                  <div><small>At a glance</small><h3>Delivery summary</h3></div>
+                </div>
                 <div className="rider-payout-list">
                   <div className="rider-payout-row">
                     <span>Completed trips</span>
@@ -3427,15 +3534,19 @@ const DeliveryDashboard = () => {
               <div className="rider-history-head">
                 <div>
                   <span className="rider-kicker"><ShieldCheck size={15} /> Rider earnings</span>
-                  <h2 style={{ margin: '6px 0 0', fontSize: '1.2rem' }}>Payout center</h2>
+                  <h2>Payout center</h2>
                 </div>
-                <input
-                  type="text"
-                  placeholder="Search completed trips..."
-                  value={searchTerm}
-                  onChange={(e) => setSearchTerm(e.target.value)}
-                  className="rider-search"
-                />
+                <label className="rider-search-wrap">
+                  <Search size={17} aria-hidden="true" />
+                  <span className="sr-only">Search completed trips</span>
+                  <input
+                    type="text"
+                    placeholder="Search completed trips..."
+                    value={searchTerm}
+                    onChange={(e) => setSearchTerm(e.target.value)}
+                    className="rider-search"
+                  />
+                </label>
               </div>
 
               {completedRuns.length === 0 ? (

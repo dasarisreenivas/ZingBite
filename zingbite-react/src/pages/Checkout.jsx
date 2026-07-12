@@ -37,7 +37,7 @@ const Checkout = () => {
     [manualLat, manualLng]
   );
   const activeDeliveryCoordinates = addressChoice === 'manual'
-    ? (manualCoordinates || savedUserCoordinates)
+    ? manualCoordinates
     : savedUserCoordinates;
   const manualCoordinatesRef = useRef(manualCoordinates);
 
@@ -139,7 +139,8 @@ const Checkout = () => {
     if (mapInstanceRef.current) return;
     const L = window.L;
     if (!L) return;
-    const initialCoordinates = manualCoordinatesRef.current || savedUserCoordinates;
+    const selectedManualCoordinates = manualCoordinatesRef.current;
+    const initialCoordinates = selectedManualCoordinates || savedUserCoordinates;
     const initialCenter = initialCoordinates
       ? [initialCoordinates.lat, initialCoordinates.lng]
       : NEUTRAL_MAP_CENTER;
@@ -152,8 +153,8 @@ const Checkout = () => {
         mapInstanceRef.current.invalidateSize();
       }
     }, 200);
-    if (initialCoordinates) {
-      placeManualMarker(initialCoordinates.lat, initialCoordinates.lng);
+    if (selectedManualCoordinates) {
+      placeManualMarker(selectedManualCoordinates.lat, selectedManualCoordinates.lng);
     }
     map.on('click', (e) => {
       placeManualMarker(e.latlng.lat, e.latlng.lng);
@@ -207,8 +208,12 @@ const Checkout = () => {
 
   const handlePay = async () => {
     if (paying || verifying) return;
+    if (addressChoice === 'manual' && !manualCoordinates) {
+      showAlert('Select your delivery location on the map or use auto-detect before placing the order.', 'warning');
+      return;
+    }
     const orderCoordinates = addressChoice === 'manual'
-      ? (manualCoordinates || savedUserCoordinates)
+      ? manualCoordinates
       : savedUserCoordinates;
     const manualProfileCoordinates = addressChoice === 'manual' ? manualCoordinates : null;
     const applyManualAddressUpdate = async (finalAddress) => {

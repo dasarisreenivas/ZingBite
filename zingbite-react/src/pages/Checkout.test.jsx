@@ -146,24 +146,25 @@ describe('Checkout manual delivery location', () => {
     expect(fetchCart).toHaveBeenCalled();
   });
 
-  test('uses saved user coordinates as the manual map starting point without filling text', async () => {
+  test('centers manual map on saved user coordinates without selecting them', async () => {
     const { fetchSurge } = renderCheckout({
       address: 'Saved address',
       latitude: '13.01234',
       longitude: '77.51234'
     });
 
+    await waitFor(() => expect(fetchSurge).toHaveBeenCalledWith(13.01234, 77.51234));
+    fetchSurge.mockClear();
+
     fireEvent.click(screen.getByLabelText(/enter new address/i));
 
-    await waitFor(() => expect(window.L.marker).toHaveBeenCalledWith(
-      [13.01234, 77.51234],
-      expect.objectContaining({ draggable: true })
-    ));
+    await waitFor(() => expect(window.L.map).toHaveBeenCalled());
 
     expect(screen.getByPlaceholderText(/enter your delivery address/i)).toHaveValue('');
     expect(window.fetch).not.toHaveBeenCalled();
+    expect(window.L.marker).not.toHaveBeenCalled();
     expect(window.L.map.mock.results[0].value.setView).toHaveBeenCalledWith([13.01234, 77.51234], 14);
-    expect(fetchSurge).toHaveBeenCalledWith(13.01234, 77.51234);
+    expect(fetchSurge).not.toHaveBeenCalled();
   });
 
   test('refreshes surge and cart after the user selects a manual map point', async () => {
@@ -188,10 +189,7 @@ describe('Checkout manual delivery location', () => {
     expect(fetchCart).toHaveBeenCalled();
   });
 
-  test('falls back to saved coordinates for order payloads but does not persist them as manual picks', async () => {
-    axios.post
-      .mockResolvedValueOnce({ data: { success: true, user: { address: 'Typed address' } } })
-      .mockResolvedValueOnce({ data: { success: true, orderId: 99, amount: 292 } });
+  test('requires a selected manual map point before creating an order', async () => {
     const { updateUser } = renderCheckout({
       address: 'Saved address',
       latitude: 13.01234,
@@ -207,18 +205,58 @@ describe('Checkout manual delivery location', () => {
     fireEvent.click(screen.getByLabelText(/cash on delivery/i));
     fireEvent.click(screen.getByRole('button', { name: /secure pay/i }));
 
+    expect(mocks.showAlert).toHaveBeenCalledWith(
+      'Select your delivery location on the map or use auto-detect before placing the order.',
+      'warning'
+    );
+    expect(axios.post).not.toHaveBeenCalled();
+    expect(updateUser).not.toHaveBeenCalled();
+  });
+
+  test('uses selected manual coordinates for profile updates and order payloads', async () => {
+    const leaflet = installLeafletMock();
+    window.fetch.mockResolvedValueOnce({
+      json: vi.fn().mockResolvedValue({
+        display_name: 'Selected delivery address',
+        address: { city: 'Mysuru' }
+      })
+    });
+    axios.post
+      .mockResolvedValueOnce({ data: { success: true, user: { address: 'Selected delivery address' } } })
+      .mockResolvedValueOnce({ data: { success: true, orderId: 99, amount: 292 } });
+    const { updateUser } = renderCheckout({
+      address: 'Saved address',
+      latitude: 13.01234,
+      longitude: 77.51234,
+      userName: 'Test User',
+      phoneNumber: '9999999999'
+    });
+
+    fireEvent.click(screen.getByLabelText(/enter new address/i));
+    await waitFor(() => expect(window.L.map).toHaveBeenCalled());
+
+    leaflet.handlers.click({ latlng: { lat: 12.29581, lng: 76.63938 } });
+    await waitFor(() => {
+      expect(screen.getByPlaceholderText(/enter your delivery address/i)).toHaveValue('Selected delivery address');
+    });
+
+    fireEvent.click(screen.getByLabelText(/cash on delivery/i));
+    fireEvent.click(screen.getByRole('button', { name: /secure pay/i }));
+
     await waitFor(() => expect(axios.post).toHaveBeenCalledWith('/api/orders', expect.any(Object)));
 
-    expect(axios.post).toHaveBeenNthCalledWith(1, '/api/profile', expect.not.objectContaining({
-      latitude: expect.anything(),
-      longitude: expect.anything()
+    expect(axios.post).toHaveBeenNthCalledWith(1, '/api/profile', expect.objectContaining({
+      address: 'Selected delivery address',
+      latitude: 12.29581,
+      longitude: 76.63938,
+      city: 'Mysuru'
     }));
     expect(axios.post).toHaveBeenNthCalledWith(2, '/api/orders', expect.objectContaining({
       action: 'createOrder',
       paymentMethod: 'COD',
-      latitude: 13.01234,
-      longitude: 77.51234
+      latitude: 12.29581,
+      longitude: 76.63938
     }));
-    expect(updateUser).toHaveBeenCalledWith({ address: 'Typed address' });
+    expect(updateUser).toHaveBeenCalledWith({ address: 'Selected delivery address' });
   });
 });
