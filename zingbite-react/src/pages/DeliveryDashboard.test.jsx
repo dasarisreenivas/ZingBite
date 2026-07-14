@@ -1,4 +1,5 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { useState } from 'react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import axios from 'axios';
@@ -96,17 +97,27 @@ const user = {
   riderStatus: 'Inactive'
 };
 
-const renderDashboard = () => {
+const renderDashboard = (initialUser = user) => {
   const logout = vi.fn();
   const updateUser = vi.fn();
 
-  render(
-    <MemoryRouter>
-      <AuthContext.Provider value={{ user, logout, updateUser, loading: false }}>
-        <DeliveryDashboard />
-      </AuthContext.Provider>
-    </MemoryRouter>
-  );
+  const AuthHarness = () => {
+    const [currentUser, setCurrentUser] = useState(initialUser);
+    const handleUpdateUser = (nextUser) => {
+      updateUser(nextUser);
+      setCurrentUser(nextUser);
+    };
+
+    return (
+      <MemoryRouter>
+        <AuthContext.Provider value={{ user: currentUser, logout, updateUser: handleUpdateUser, loading: false }}>
+          <DeliveryDashboard />
+        </AuthContext.Provider>
+      </MemoryRouter>
+    );
+  };
+
+  render(<AuthHarness />);
 
   return { logout, updateUser };
 };
@@ -153,6 +164,17 @@ describe('DeliveryDashboard route-first shift cockpit', () => {
     expect(screen.getByText('Online & accepting runs')).toBeInTheDocument();
   });
 
+  test('does not refetch when rider status syncs into the auth user', async () => {
+    axios.get.mockResolvedValue({ data: { ...deliveryData, riderStatus: 'Active' } });
+    const { updateUser } = renderDashboard({ ...user, riderStatus: 'Inactive' });
+
+    expect(await screen.findByText('Online & accepting runs')).toBeInTheDocument();
+    await waitFor(() => expect(updateUser).toHaveBeenCalledTimes(1));
+    await new Promise(resolve => setTimeout(resolve, 20));
+
+    expect(axios.get).toHaveBeenCalledTimes(1);
+  });
+
   test('runs tab exposes active chat and offer acceptance actions', async () => {
     renderDashboard();
 
@@ -161,6 +183,30 @@ describe('DeliveryDashboard route-first shift cockpit', () => {
 
     fireEvent.click(screen.getByRole('button', { name: /accept run zb-1001/i }));
     await waitFor(() => expect(axios.post).toHaveBeenCalledWith('/api/delivery', { action: 'acceptOrder', orderId: 1001 }, { timeout: 15000 }));
+  });
+
+  test('real GPS updates route progress from coordinates', async () => {
+    let emitPosition;
+    navigator.geolocation.watchPosition.mockImplementation((success) => {
+      emitPosition = success;
+      return 12;
+    });
+
+    renderDashboard();
+
+    fireEvent.click(await screen.findByRole('button', { name: /use real location/i }));
+    emitPosition({ coords: { latitude: 12.975, longitude: 77.6 } });
+
+    await waitFor(() => {
+      expect(axios.post).toHaveBeenCalledWith('/api/delivery', expect.objectContaining({
+        action: 'updateGPS',
+        orderId: 2002,
+        latitude: 12.975,
+        longitude: 77.6
+      }));
+    });
+    const gpsPayload = axios.post.mock.calls.find(([, payload]) => payload?.action === 'updateGPS')?.[1];
+    expect(gpsPayload.progress).toBeGreaterThan(90);
   });
 
   test('earnings tab shows payout summaries and filters completed trips', async () => {

@@ -65,6 +65,8 @@ client_secret*.json
 .gemini/
 .agents/
 .claude/
+.claude-flow/
+.codex/
 .worktrees/
 AGENTS.md
 
@@ -99,6 +101,5 @@ zingbite/ResetDB.class
 
 # ML platform temporary/test output
 zingbite-ml-service/scratch/
-
 
 

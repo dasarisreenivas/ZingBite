@@ -94,7 +94,7 @@ public class GroupOrderWebSocketEndpoint {
         LOGGER.info("[GroupWS] Message received from userId=" + userId + ": " + message);
 
         GroupRoom room = GroupOrderManager.getRoomById(roomId);
-        if (room == null || !room.isActive) {
+        if (room == null || !room.isActive || !room.participants.contains(userId)) {
             return;
         }
 
@@ -106,27 +106,64 @@ public class GroupOrderWebSocketEndpoint {
         }
 
         String action = msgJson.has("action") ? msgJson.get("action").getAsString() : "";
-        Map<Integer, Integer> userCart = room.userCarts.computeIfAbsent(userId, k -> new ConcurrentHashMap<>());
 
         if ("addItem".equals(action)) {
             int menuId = msgJson.get("menuId").getAsInt();
             int quantity = msgJson.get("quantity").getAsInt();
-            userCart.put(menuId, userCart.getOrDefault(menuId, 0) + quantity);
+            if (!isValidQuantity(quantity) || !isValidMenuForRoom(room, menuId)) {
+                sendError(session, "Invalid group cart item");
+                return;
+            }
+            Map<Integer, Integer> userCart = room.userCarts.computeIfAbsent(userId, k -> new ConcurrentHashMap<>());
+            int nextQuantity = userCart.getOrDefault(menuId, 0) + quantity;
+            if (!isValidQuantity(nextQuantity)) {
+                sendError(session, "Quantity must be between 1 and 50");
+                return;
+            }
+            userCart.put(menuId, nextQuantity);
         } else if ("updateQuantity".equals(action)) {
             int menuId = msgJson.get("menuId").getAsInt();
             int quantity = msgJson.get("quantity").getAsInt();
+            Map<Integer, Integer> userCart = room.userCarts.computeIfAbsent(userId, k -> new ConcurrentHashMap<>());
             if (quantity <= 0) {
                 userCart.remove(menuId);
             } else {
+                if (!isValidQuantity(quantity) || !isValidMenuForRoom(room, menuId)) {
+                    sendError(session, "Invalid group cart item");
+                    return;
+                }
                 userCart.put(menuId, quantity);
             }
         } else if ("removeItem".equals(action)) {
             int menuId = msgJson.get("menuId").getAsInt();
+            Map<Integer, Integer> userCart = room.userCarts.computeIfAbsent(userId, k -> new ConcurrentHashMap<>());
             userCart.remove(menuId);
+        } else {
+            return;
         }
 
         // Broadcast updated cart to all sessions in the room
         broadcastCartUpdate(roomId);
+    }
+
+    private boolean isValidQuantity(int quantity) {
+        return quantity >= 1 && quantity <= 50;
+    }
+
+    private boolean isValidMenuForRoom(GroupRoom room, int menuId) {
+        try (Session dbSession = DBUtils.openSession()) {
+            Menu menu = dbSession.get(Menu.class, menuId);
+            return menu != null
+                    && menu.isAvailable()
+                    && menu.getRestaurant() != null
+                    && menu.getRestaurant().getRestaurantId() == room.restaurantId;
+        }
+    }
+
+    private void sendError(jakarta.websocket.Session session, String message) {
+        JsonObject error = new JsonObject();
+        error.addProperty("error", message);
+        session.getAsyncRemote().sendText(error.toString());
     }
 
     private void broadcastCartUpdate(int roomId) {

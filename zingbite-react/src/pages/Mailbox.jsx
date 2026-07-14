@@ -12,6 +12,7 @@ import {
   RefreshCw,
   ShieldCheck,
   Radio,
+  Send,
   WifiOff
 } from 'lucide-react';
 import { AuthContext } from '../context/AuthContext';
@@ -63,6 +64,9 @@ const Mailbox = () => {
   const [showAllSystem, setShowAllSystem] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
   const [lastUpdated, setLastUpdated] = useState(null);
+  const [adminSubject, setAdminSubject] = useState('');
+  const [adminMessage, setAdminMessage] = useState('');
+  const [adminSendState, setAdminSendState] = useState({ loading: false, error: '', success: '' });
 
   const pollTimerRef = useRef(null);
   const isFetchingRef = useRef(false);
@@ -190,6 +194,35 @@ const Mailbox = () => {
     }
   };
 
+  const handleSendAdminMail = async (event) => {
+    event.preventDefault();
+    const subject = adminSubject.trim();
+    const message = adminMessage.trim();
+    if (!subject || !message) {
+      setAdminSendState({ loading: false, error: 'Subject and message are required.', success: '' });
+      return;
+    }
+
+    setAdminSendState({ loading: true, error: '', success: '' });
+    try {
+      await axios.post('/api/emails', {
+        action: 'sendToAdmin',
+        subject,
+        message
+      }, { timeout: 15000 });
+      setAdminSubject('');
+      setAdminMessage('');
+      setAdminSendState({ loading: false, error: '', success: 'Sent to ZingBite admin.' });
+      fetchEmails({ background: true });
+    } catch (err) {
+      setAdminSendState({
+        loading: false,
+        error: getMailboxErrorMessage(err),
+        success: ''
+      });
+    }
+  };
+
   const stripHtml = (html) => {
     if (!html) return '';
     const text = html.replace(/<[^>]*>/g, '').replace(/\s+/g, ' ').trim();
@@ -217,23 +250,61 @@ const Mailbox = () => {
 
   return (
     <section className="mailbox-page">
-      <div className="mailbox-shell">
+      <div className={`mailbox-shell ${user?.role === 'super_admin' ? 'has-admin-row' : ''}`}>
         <header className="mailbox-header">
-          <div className="mailbox-icon">
-            <Mail size={24} />
-          </div>
-          <div className="mailbox-title-block">
-            <div className="mailbox-badges">
-              <span className="mailbox-badge primary">
-                <LastStatusIcon size={12} /> {liveStatusLabel}
-              </span>
-              <span className="mailbox-badge">
-                <ShieldCheck size={12} /> Email archive
-              </span>
+          <div className="mailbox-heading">
+            <div className="mailbox-icon">
+              <Mail size={24} />
             </div>
-            <h1>Mailbox</h1>
-            <p>{messageCountLabel} for {mailboxOwner} - Updated {formatLastUpdated(lastUpdated)}</p>
+            <div className="mailbox-title-block">
+              <div className="mailbox-badges">
+                <span className="mailbox-badge primary">
+                  <LastStatusIcon size={12} /> {liveStatusLabel}
+                </span>
+                <span className="mailbox-badge">
+                  <ShieldCheck size={12} /> Email archive
+                </span>
+              </div>
+              <h1>Mailbox</h1>
+              <p>{messageCountLabel} for {mailboxOwner} - Updated {formatLastUpdated(lastUpdated)}</p>
+            </div>
           </div>
+
+          <form className="mailbox-compose" onSubmit={handleSendAdminMail}>
+            <div className="mailbox-compose-title">
+              <Send size={17} />
+              <strong>Message ZingBite admin</strong>
+            </div>
+            <label>
+              <span>Subject</span>
+              <input
+                type="text"
+                value={adminSubject}
+                onChange={(event) => setAdminSubject(event.target.value)}
+                maxLength={140}
+                placeholder="Order, account, or payout issue"
+              />
+            </label>
+            <label>
+              <span>Message</span>
+              <textarea
+                value={adminMessage}
+                onChange={(event) => setAdminMessage(event.target.value)}
+                maxLength={3000}
+                rows={3}
+                placeholder="Write your message"
+              />
+            </label>
+            <div className="mailbox-compose-footer">
+              <p className={adminSendState.error ? 'error' : ''}>
+                {adminSendState.error || adminSendState.success || `${adminMessage.trim().length}/3000`}
+              </p>
+              <button type="submit" disabled={adminSendState.loading}>
+                {adminSendState.loading ? <Loader size={15} className="spin" /> : <Send size={15} />}
+                Send to admin
+              </button>
+            </div>
+          </form>
         </header>
 
         {user?.role === 'super_admin' && (

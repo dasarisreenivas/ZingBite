@@ -8,8 +8,8 @@ import com.app.zingbitedaoimpl.UserDAOImplementation;
 import com.app.zingbiteutils.PasswordUtils;
 import com.app.zingbiteutils.SanitizationUtils;
 import com.app.zingbiteutils.CsrfUtils;
+import com.app.zingbiteutils.UserResponseUtils;
 import com.app.zingbitemodels.User;
-import com.google.gson.Gson;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 
@@ -29,7 +29,6 @@ public class RegisterServlet extends HttpServlet {
         resp.setContentType("application/json");
         resp.setCharacterEncoding("UTF-8");
         
-        Gson gson = new Gson();
         JsonObject jsonResponse = new JsonObject();
         
         try {
@@ -126,7 +125,7 @@ public class RegisterServlet extends HttpServlet {
                     session.setAttribute("loggedInUser", registeredUser);
                     String csrfToken = CsrfUtils.generateToken(session);
                     jsonResponse.addProperty("csrfToken", csrfToken);
-                    jsonResponse.add("user", gson.toJsonTree(registeredUser));
+                    jsonResponse.add("user", UserResponseUtils.toJson(registeredUser));
                 }
                 jsonResponse.addProperty("success", true);
             } else {

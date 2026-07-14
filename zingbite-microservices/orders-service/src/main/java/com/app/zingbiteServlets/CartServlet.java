@@ -76,6 +76,7 @@ public class CartServlet extends HttpServlet {
                     return;
             }
 
+            clearRestaurantContextIfCartEmpty(session, cart);
             session.setAttribute("cart", cart);
             sendCartTotals(req, resp, cart);
 
@@ -97,7 +98,8 @@ public class CartServlet extends HttpServlet {
             cart = new Cart();
             session.setAttribute("cart", cart);
         }
-        
+
+        clearRestaurantContextIfCartEmpty(session, cart);
         sendCartTotals(req, resp, cart);
     }
 
@@ -139,6 +141,7 @@ public class CartServlet extends HttpServlet {
             return;
         }
 
+        clearRestaurantContextIfCartEmpty(session, cart);
         Integer currentRestaurantId = (Integer) session.getAttribute("restaurantId");
 
         if (currentRestaurantId != null && currentRestaurantId.intValue() != newRestaurantId) {
@@ -180,6 +183,13 @@ public class CartServlet extends HttpServlet {
     private void removeItem(JsonObject requestBody, Cart cart) {
         int itemId = requestBody.get("itemId").getAsInt();
         cart.removeItemFromCart(itemId);
+    }
+
+    private void clearRestaurantContextIfCartEmpty(HttpSession session, Cart cart) {
+        if (cart.getItems().isEmpty()) {
+            session.removeAttribute("restaurantId");
+            session.removeAttribute("restaurantName");
+        }
     }
     
     private void sendError(HttpServletResponse resp, String message) throws IOException {

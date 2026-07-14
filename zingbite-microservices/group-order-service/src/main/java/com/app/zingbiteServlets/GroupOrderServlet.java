@@ -56,8 +56,7 @@ public class GroupOrderServlet extends HttpServlet {
     }
 
     private void createRoom(HttpServletRequest req, HttpServletResponse resp) throws IOException {
-        HttpSession session = req.getSession();
-        User user = (User) session.getAttribute("loggedInUser");
+        User user = AuthorizationUtils.requireAuthenticated(req);
         if (user == null) {
             resp.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
             resp.getWriter().write("{\"error\":\"User must be logged in to create a room\"}");
@@ -82,8 +81,7 @@ public class GroupOrderServlet extends HttpServlet {
     }
 
     private void joinRoom(HttpServletRequest req, HttpServletResponse resp) throws IOException {
-        HttpSession session = req.getSession();
-        User user = (User) session.getAttribute("loggedInUser");
+        User user = AuthorizationUtils.requireAuthenticated(req);
         if (user == null) {
             resp.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
             resp.getWriter().write("{\"error\":\"Unauthorized\"}");
@@ -123,11 +121,23 @@ public class GroupOrderServlet extends HttpServlet {
             return;
         }
 
+        User user = AuthorizationUtils.requireAuthenticated(req);
+        if (user == null) {
+            resp.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
+            resp.getWriter().write("{\"error\":\"Unauthorized room access\"}");
+            return;
+        }
+
         int roomId = Integer.parseInt(roomIdStr);
         GroupRoom room = GroupOrderManager.getRoomById(roomId);
         if (room == null) {
             resp.setStatus(HttpServletResponse.SC_NOT_FOUND);
             resp.getWriter().write("{\"error\":\"Room not found\"}");
+            return;
+        }
+        if (!room.participants.contains(user.getUserID())) {
+            resp.setStatus(HttpServletResponse.SC_FORBIDDEN);
+            resp.getWriter().write("{\"error\":\"Unauthorized room access\"}");
             return;
         }
 
@@ -162,11 +172,23 @@ public class GroupOrderServlet extends HttpServlet {
             return;
         }
 
+        User user = AuthorizationUtils.requireAuthenticated(req);
+        if (user == null) {
+            resp.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
+            resp.getWriter().write("{\"error\":\"Unauthorized room access\"}");
+            return;
+        }
+
         int roomId = Integer.parseInt(roomIdStr);
         GroupRoom room = GroupOrderManager.getRoomById(roomId);
         if (room == null) {
             resp.setStatus(HttpServletResponse.SC_NOT_FOUND);
             resp.getWriter().write("{\"error\":\"Room not found\"}");
+            return;
+        }
+        if (!room.participants.contains(user.getUserID())) {
+            resp.setStatus(HttpServletResponse.SC_FORBIDDEN);
+            resp.getWriter().write("{\"error\":\"Unauthorized room access\"}");
             return;
         }
 
@@ -219,13 +241,13 @@ public class GroupOrderServlet extends HttpServlet {
     }
 
     private void checkoutRoom(HttpServletRequest req, HttpServletResponse resp) throws IOException {
-        HttpSession session = req.getSession();
-        User user = (User) session.getAttribute("loggedInUser");
+        User user = AuthorizationUtils.requireAuthenticated(req);
         if (user == null) {
             resp.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
             resp.getWriter().write("{\"error\":\"Unauthorized\"}");
             return;
         }
+        HttpSession session = req.getSession(false);
 
         JsonObject body = parseJsonBody(req);
         if (body == null || !body.has("roomId")) {
@@ -254,29 +276,47 @@ public class GroupOrderServlet extends HttpServlet {
         Map<Integer, Integer> combinedCart = new HashMap<>();
         for (Map<Integer, Integer> userCart : room.userCarts.values()) {
             for (Map.Entry<Integer, Integer> item : userCart.entrySet()) {
+                int quantity = item.getValue();
+                if (quantity < 1 || quantity > 50) {
+                    resp.setStatus(HttpServletResponse.SC_BAD_REQUEST);
+                    resp.getWriter().write("{\"error\":\"Item quantity must be between 1 and 50 per participant\"}");
+                    return;
+                }
                 combinedCart.put(item.getKey(), combinedCart.getOrDefault(item.getKey(), 0) + item.getValue());
             }
         }
 
-
+        if (combinedCart.isEmpty()) {
+            resp.setStatus(HttpServletResponse.SC_BAD_REQUEST);
+            resp.getWriter().write("{\"error\":\"Group cart is empty\"}");
+            return;
+        }
 
         int orderId = 0;
         try (Session dbSession = DBUtils.openSession()) {
             Transaction tx = dbSession.beginTransaction();
+            try {
 
             Restaurant restaurant = dbSession.get(Restaurant.class, room.restaurantId);
             if (restaurant == null) {
-                resp.setStatus(HttpServletResponse.SC_BAD_REQUEST);
-                resp.getWriter().write("{\"error\":\"Invalid restaurant\"}");
-                return;
+                throw new IllegalArgumentException("Invalid restaurant");
             }
 
             double subtotal = 0.0;
             for (Map.Entry<Integer, Integer> item : combinedCart.entrySet()) {
-                Menu menu = dbSession.get(Menu.class, item.getKey());
-                if (menu != null) {
-                    subtotal += menu.getPrice() * item.getValue();
+                int quantity = item.getValue();
+                if (quantity < 1) {
+                    throw new IllegalArgumentException("Item quantity must be positive");
                 }
+                Menu menu = dbSession.get(Menu.class, item.getKey());
+                if (menu == null || menu.getRestaurant() == null
+                        || menu.getRestaurant().getRestaurantId() != room.restaurantId) {
+                    throw new IllegalArgumentException("Item does not belong to this group order restaurant");
+                }
+                if (!menu.isAvailable()) {
+                    throw new IllegalArgumentException("Item is currently unavailable");
+                }
+                subtotal += menu.getPrice() * quantity;
             }
 
             double surgeMultiplier = 1.0;
@@ -330,6 +370,19 @@ public class GroupOrderServlet extends HttpServlet {
             dbSession.persist(payment);
 
             tx.commit();
+            } catch (IllegalArgumentException e) {
+                if (tx.isActive()) tx.rollback();
+                resp.setStatus(HttpServletResponse.SC_BAD_REQUEST);
+                JsonObject error = new JsonObject();
+                error.addProperty("error", e.getMessage());
+                resp.getWriter().write(error.toString());
+                return;
+            } catch (Exception e) {
+                if (tx.isActive()) tx.rollback();
+                resp.setStatus(HttpServletResponse.SC_INTERNAL_SERVER_ERROR);
+                resp.getWriter().write("{\"error\":\"Failed to checkout group order\"}");
+                return;
+            }
         }
 
         room.isActive = false;

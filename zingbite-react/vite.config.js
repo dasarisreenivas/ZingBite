@@ -13,7 +13,8 @@ export default defineConfig({
     proxy: {
       '/zingbite/api': {
         target: 'http://localhost:8090',
-        changeOrigin: true
+        changeOrigin: true,
+        ws: true
       },
       '/zingbite/ws': {
         target: 'ws://localhost:8090',
