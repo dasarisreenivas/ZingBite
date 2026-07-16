@@ -5,6 +5,7 @@ import java.io.BufferedReader;
 import java.text.SimpleDateFormat;
 import java.util.Date;
 import java.util.List;
+import java.util.Locale;
 
 import jakarta.servlet.ServletException;
 import jakarta.servlet.annotation.WebServlet;
@@ -266,13 +267,31 @@ public class RestaurantAdminServlet extends HttpServlet {
 
             if ("submitRestaurantRequest".equals(action)) {
                 String name = SanitizationUtils.escapeHtml(requestBody.get("name").getAsString());
+                String ownerName = SanitizationUtils.escapeHtml(requestBody.get("owner").getAsString().trim());
+                String contactEmail = requestBody.get("email").getAsString().trim().toLowerCase(Locale.ROOT);
                 String cuisine = SanitizationUtils.escapeHtml(requestBody.get("cuisine").getAsString());
+                String city = SanitizationUtils.escapeHtml(requestBody.get("city").getAsString().trim());
                 String address = SanitizationUtils.escapeHtml(requestBody.get("address").getAsString());
                 String deliveryTime = requestBody.has("deliveryTime") ? SanitizationUtils.escapeHtml(requestBody.get("deliveryTime").getAsString()) : "30 mins";
                 String imagePath = requestBody.has("imagePath") ? requestBody.get("imagePath").getAsString() : "https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?q=80&w=2070&auto=format&fit=crop";
-                String licenseNo = SanitizationUtils.escapeHtml(requestBody.get("licenseNo").getAsString());
-                String aadhaarNo = SanitizationUtils.escapeHtml(requestBody.get("aadhaarNo").getAsString());
-                String gstNo = SanitizationUtils.escapeHtml(requestBody.get("gstNo").getAsString());
+                String phone = requestBody.has("phone") ? requestBody.get("phone").getAsString().trim() : "";
+                String licenseNo = requestBody.get("licenseNo").getAsString().trim();
+                String aadhaarNo = requestBody.get("aadhaarNo").getAsString().trim();
+                String gstNo = requestBody.get("gstNo").getAsString().trim().toUpperCase(Locale.ROOT);
+                if (ownerName.isBlank()
+                        || !SanitizationUtils.isEmail(contactEmail)
+                        || city.isBlank()
+                        || !SanitizationUtils.isTenDigitMobile(phone)
+                        || !SanitizationUtils.isFssaiLicenseNumber(licenseNo)
+                        || !SanitizationUtils.isTwelveDigitAadhaar(aadhaarNo)
+                        || !SanitizationUtils.isGstin(gstNo)) {
+                    resp.setStatus(HttpServletResponse.SC_BAD_REQUEST);
+                    resp.getWriter().write("{\"error\":\"Invalid onboarding identifiers\"}");
+                    return;
+                }
+                licenseNo = SanitizationUtils.escapeHtml(licenseNo);
+                aadhaarNo = SanitizationUtils.escapeHtml(aadhaarNo);
+                gstNo = SanitizationUtils.escapeHtml(gstNo);
 
                 // Rate limit: check for existing PENDING request
                 try (Session checkSession = DBUtils.openSession()) {
@@ -291,7 +310,7 @@ public class RestaurantAdminServlet extends HttpServlet {
                 }
 
                 RestaurantRequest request = new RestaurantRequest(
-                    name, cuisine, address, deliveryTime, imagePath,
+                    name, ownerName, contactEmail, phone, city, cuisine, address, deliveryTime, imagePath,
                     licenseNo, aadhaarNo, gstNo, user.getUserID(),
                     new SimpleDateFormat("MMMM dd, yyyy").format(new Date())
                 );

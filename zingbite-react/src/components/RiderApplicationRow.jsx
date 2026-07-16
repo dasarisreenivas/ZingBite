@@ -23,10 +23,14 @@ const RiderApplicationRow = React.memo(({ app, actionLoading, onChat, onUpdateSt
       </td>
       <td>{app.appliedDate || 'N/A'}</td>
       <td>
-        <a className="admin-link-action" href={app.resumeUrl} target="_blank" rel="noreferrer">
-          <FileText size={14} aria-hidden="true" />
-          Resume
-        </a>
+        {app.resumeUrl ? (
+          <a className="admin-link-action" href={app.resumeUrl} target="_blank" rel="noreferrer">
+            <FileText size={14} aria-hidden="true" />
+            Resume
+          </a>
+        ) : (
+          <span className="admin-muted">No file</span>
+        )}
       </td>
       <td>
         <button type="button" className="admin-inline-action neutral" onClick={() => onChat(app.id)}>
@@ -71,8 +75,8 @@ const RiderApplicationRow = React.memo(({ app, actionLoading, onChat, onUpdateSt
           <button
             type="button"
             className="admin-inline-action approve"
-            disabled={appLoading || appStatus === 'Offered'}
-            onClick={() => onUpdateStatus(app.id, 'Offered')}
+            disabled={appLoading || appStatus === 'Offer Extended'}
+            onClick={() => onUpdateStatus(app.id, 'Offer Extended')}
           >
             {appLoading ? <Loader className="spin" size={14} aria-hidden="true" /> : <Check size={14} aria-hidden="true" />}
             Offer

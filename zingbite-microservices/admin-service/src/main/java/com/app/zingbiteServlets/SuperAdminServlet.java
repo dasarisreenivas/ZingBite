@@ -120,6 +120,10 @@ public class SuperAdminServlet extends HttpServlet {
             stats.add("applications", applicationsJson);
             stats.add("restaurantRequests", gson.toJsonTree(requestsList));
 
+            // Fetch jobs
+            List<Job> jobsList = hibernateSession.createQuery("from Job order by id desc", Job.class).list();
+            stats.add("jobs", gson.toJsonTree(jobsList));
+
             resp.getWriter().write(stats.toString());
 
         } catch (Exception e) {
@@ -287,6 +291,28 @@ public class SuperAdminServlet extends HttpServlet {
                     tx.commit();
                     clearJobsCache(req);
                     resp.getWriter().write("{\"success\":true}");
+                } catch (Exception e) {
+                    if (tx != null) tx.rollback();
+                    throw e;
+                }
+
+            } else if ("toggleJobStatus".equals(action)) {
+                int jobId = requestBody.get("jobId").getAsInt();
+                boolean closed = requestBody.get("closed").getAsBoolean();
+
+                try (Session hibernateSession = DBUtils.openSession()) {
+                    tx = hibernateSession.beginTransaction();
+                    Job job = hibernateSession.get(Job.class, jobId);
+                    if (job != null) {
+                        job.setClosed(closed);
+                        hibernateSession.merge(job);
+                        tx.commit();
+                        clearJobsCache(req);
+                        resp.getWriter().write("{\"success\":true}");
+                    } else {
+                        resp.setStatus(HttpServletResponse.SC_NOT_FOUND);
+                        resp.getWriter().write("{\"error\":\"Job not found\"}");
+                    }
                 } catch (Exception e) {
                     if (tx != null) tx.rollback();
                     throw e;

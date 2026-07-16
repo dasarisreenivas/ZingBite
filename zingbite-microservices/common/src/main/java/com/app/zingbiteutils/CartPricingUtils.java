@@ -36,7 +36,7 @@ public final class CartPricingUtils {
         double baseDeliveryFee = normalizedSubtotal == 0.0 ? 0.0 : SHIPPING_FEE;
         double surgeFee = baseDeliveryFee * (surgeMultiplier - 1.0);
         double shipping = baseShipping + surgeFee;
-        double tax = normalizedSubtotal == 0.0 ? 0.0 : TAX_FEE;
+        double tax = normalizedSubtotal == 0.0 ? 0.0 : Math.round(normalizedSubtotal * 0.05 * 100.0) / 100.0;
         double discount = 0.0;
         Coupon coupon = validateCoupon(rawCouponCode);
 

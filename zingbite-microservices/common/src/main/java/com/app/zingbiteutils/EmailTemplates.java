@@ -62,6 +62,18 @@ public class EmailTemplates {
         return getBaseTemplate("Welcome to ZingBite!", content);
     }
 
+    public static String mailboxMessage(String title, String heading, String from, String subject, String message) {
+        String safeMessage = SanitizationUtils.escapeHtml(message == null ? "" : message).replace("\n", "<br/>");
+        String content = "<h2>" + SanitizationUtils.escapeHtml(heading) + "</h2>"
+                       + "<p><b>From:</b> " + SanitizationUtils.escapeHtml(from) + "</p>"
+                       + "<p><b>Subject:</b> " + SanitizationUtils.escapeHtml(subject) + "</p>"
+                       + "<div class='highlight-box'>"
+                       + safeMessage
+                       + "</div>"
+                       + "<a href='" + baseUrl + "/mail-inbox' class='btn'>Open Mailbox</a>";
+        return getBaseTemplate(SanitizationUtils.escapeHtml(title), content);
+    }
+
     public static String orderPlaced(String userName, int orderId, float amount, String date) {
         String content = "<h2>Order Placed Successfully! 🎉</h2>"
                        + "<p>Dear " + SanitizationUtils.escapeHtml(userName) + ", your transaction has been processed, and your order has been received by the kitchen.</p>"

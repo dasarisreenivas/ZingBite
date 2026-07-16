@@ -38,12 +38,60 @@ const escapeHtml = (value) => String(value || '')
 
 const hasHtmlMarkup = (value) => /<\/?[a-z][\s\S]*>/i.test(String(value || ''));
 
+const emailFrameStyles = `
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: #fff;
+    color: #1f2937;
+    font: 14px/1.6 Arial, Helvetica, sans-serif;
+  }
+  .mailbox-body {
+    padding: 24px;
+  }
+  h1, h2, h3, p {
+    margin: 0 0 14px;
+  }
+  h1, h2, h3 {
+    color: #111827;
+    font-family: Arial, Helvetica, sans-serif;
+    line-height: 1.2;
+  }
+  h2 {
+    font-size: 22px;
+  }
+  b, strong {
+    color: #111827;
+    font-weight: 800;
+  }
+  div {
+    max-width: 100%;
+    font-family: inherit;
+  }
+  pre {
+    margin: 0;
+    white-space: pre-wrap;
+    word-break: break-word;
+    font: inherit;
+  }
+`;
+
 const getEmailSrcDoc = (body) => {
-  if (hasHtmlMarkup(body)) return body;
+  const content = hasHtmlMarkup(body)
+    ? body
+    : `<pre>${escapeHtml(body || 'No message content available.')}</pre>`;
+
   return `
-    <body style="margin:0;padding:24px;font-family:Arial,sans-serif;color:#1f2937;background:#fff;">
-      <pre style="white-space:pre-wrap;word-break:break-word;margin:0;font:14px/1.6 Arial,sans-serif;">${escapeHtml(body || 'No message content available.')}</pre>
-    </body>
+    <!doctype html>
+    <html>
+      <head>
+        <meta charset="utf-8" />
+        <style>${emailFrameStyles}</style>
+      </head>
+      <body>
+        <main class="mailbox-body">${content}</main>
+      </body>
+    </html>
   `;
 };
 
@@ -66,6 +114,8 @@ const Mailbox = () => {
   const [lastUpdated, setLastUpdated] = useState(null);
   const [adminSubject, setAdminSubject] = useState('');
   const [adminMessage, setAdminMessage] = useState('');
+  const [adminRecipient, setAdminRecipient] = useState('');
+  const [statusFilter, setStatusFilter] = useState('ALL');
   const [adminSendState, setAdminSendState] = useState({ loading: false, error: '', success: '' });
 
   const pollTimerRef = useRef(null);
@@ -194,25 +244,31 @@ const Mailbox = () => {
     }
   };
 
+  const isSuperAdmin = user?.role === 'super_admin';
+
   const handleSendAdminMail = async (event) => {
     event.preventDefault();
     const subject = adminSubject.trim();
     const message = adminMessage.trim();
+    const recipient = adminRecipient.trim();
     if (!subject || !message) {
       setAdminSendState({ loading: false, error: 'Subject and message are required.', success: '' });
+      return;
+    }
+    if (isSuperAdmin && !recipient) {
+      setAdminSendState({ loading: false, error: 'Recipient email or user ID is required.', success: '' });
       return;
     }
 
     setAdminSendState({ loading: true, error: '', success: '' });
     try {
-      await axios.post('/api/emails', {
-        action: 'sendToAdmin',
-        subject,
-        message
-      }, { timeout: 15000 });
+      await axios.post('/api/emails', isSuperAdmin
+        ? { action: 'sendToUser', recipient, subject, message }
+        : { action: 'sendToAdmin', subject, message }, { timeout: 15000 });
       setAdminSubject('');
       setAdminMessage('');
-      setAdminSendState({ loading: false, error: '', success: 'Sent to ZingBite admin.' });
+      setAdminRecipient('');
+      setAdminSendState({ loading: false, error: '', success: isSuperAdmin ? 'Sent to user.' : 'Sent to ZingBite admin.' });
       fetchEmails({ background: true });
     } catch (err) {
       setAdminSendState({
@@ -230,6 +286,10 @@ const Mailbox = () => {
   };
 
   const filteredEmails = emails.filter((email) => {
+    const status = normalizeStatus(email.status);
+    if (statusFilter === 'SENT' && status !== 'SENT') return false;
+    if (statusFilter === 'ATTENTION' && !['FAILED', 'DISABLED'].includes(status)) return false;
+
     const query = searchTerm.trim().toLowerCase();
     if (!query) return true;
     return [
@@ -242,6 +302,11 @@ const Mailbox = () => {
 
   const sentCount = emails.filter(email => normalizeStatus(email.status) === 'SENT').length;
   const attentionCount = emails.filter(email => ['FAILED', 'DISABLED'].includes(normalizeStatus(email.status))).length;
+  const mailboxStats = [
+    { key: 'ALL', label: 'Total', count: emails.length, tone: '' },
+    { key: 'SENT', label: 'Sent', count: sentCount, tone: 'success' },
+    { key: 'ATTENTION', label: 'Attention', count: attentionCount, tone: 'danger' }
+  ];
   const selectedStatusStyle = selectedEmail ? getStatusStyle(selectedEmail.status) : null;
   const mailboxOwner = user?.email || user?.username || 'your account';
   const messageCountLabel = `${emails.length} ${emails.length === 1 ? 'message' : 'messages'}`;
@@ -273,8 +338,20 @@ const Mailbox = () => {
           <form className="mailbox-compose" onSubmit={handleSendAdminMail}>
             <div className="mailbox-compose-title">
               <Send size={17} />
-              <strong>Message ZingBite admin</strong>
+              <strong>{isSuperAdmin ? 'Message user' : 'Message ZingBite admin'}</strong>
             </div>
+            {isSuperAdmin && (
+              <label>
+                <span>Recipient</span>
+                <input
+                  type="text"
+                  value={adminRecipient}
+                  onChange={(event) => setAdminRecipient(event.target.value)}
+                  maxLength={180}
+                  placeholder="User email or ID"
+                />
+              </label>
+            )}
             <label>
               <span>Subject</span>
               <input
@@ -301,7 +378,7 @@ const Mailbox = () => {
               </p>
               <button type="submit" disabled={adminSendState.loading}>
                 {adminSendState.loading ? <Loader size={15} className="spin" /> : <Send size={15} />}
-                Send to admin
+                {isSuperAdmin ? 'Send to user' : 'Send to admin'}
               </button>
             </div>
           </form>
@@ -323,18 +400,18 @@ const Mailbox = () => {
           <aside className="mailbox-list-panel" aria-label="Mailbox messages">
             <div className="mailbox-list-tools">
               <div className="mailbox-stats-grid">
-                <div className="mailbox-stat">
-                  <span>Total</span>
-                  <strong>{emails.length}</strong>
-                </div>
-                <div className="mailbox-stat success">
-                  <span>Sent</span>
-                  <strong>{sentCount}</strong>
-                </div>
-                <div className="mailbox-stat danger">
-                  <span>Attention</span>
-                  <strong>{attentionCount}</strong>
-                </div>
+                {mailboxStats.map((stat) => (
+                  <button
+                    key={stat.key}
+                    type="button"
+                    className={`mailbox-stat ${stat.tone} ${statusFilter === stat.key ? 'active' : ''}`}
+                    onClick={() => setStatusFilter(stat.key)}
+                    aria-pressed={statusFilter === stat.key}
+                  >
+                    <span>{stat.label}</span>
+                    <strong>{stat.count}</strong>
+                  </button>
+                ))}
               </div>
 
               <div className="mailbox-search-grid">

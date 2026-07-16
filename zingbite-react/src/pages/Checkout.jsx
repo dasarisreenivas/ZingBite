@@ -13,7 +13,7 @@ const NEUTRAL_MAP_ZOOM = 5;
 const SELECTED_MAP_ZOOM = 14;
 
 const Checkout = () => {
-  const { cart, clearCart, fetchSurge, fetchCart } = useCart();
+  const { cart, clearCart, fetchSurge, fetchCart, coupon } = useCart();
   const { user, updateUser } = React.useContext(AuthContext);
   const navigate = useNavigate();
   const { showAlert } = useModal();
@@ -240,6 +240,7 @@ const Checkout = () => {
       paymentMethod: paymentMethodValue,
       items: formattedItems,
       restaurantId,
+      ...(coupon?.code && { couponCode: coupon.code }),
       ...(orderCoordinates && {
         latitude: orderCoordinates.lat,
         longitude: orderCoordinates.lng

@@ -19,7 +19,9 @@ class AgentConfig:
 
         jdbc_url = os.getenv('ZINGBITE_DB_URL')
         user = os.getenv('ZINGBITE_DB_USER', 'root')
-        password = os.getenv('ZINGBITE_DB_PASSWORD', '')
+        password = os.getenv('ZINGBITE_DB_PASSWORD')
+        if password is None:
+            raise ValueError("ZINGBITE_DB_PASSWORD environment variable must be set!")
         if not jdbc_url:
             # Fallback to local default DB
             return f'mysql+pymysql://{quote_plus(user)}:{quote_plus(password)}@localhost:3306/ZingBite?charset=utf8mb4'

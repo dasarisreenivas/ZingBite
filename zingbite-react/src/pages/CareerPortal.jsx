@@ -1,8 +1,9 @@
-import { useState, useEffect, useContext, useMemo } from 'react';
+import { useState, useEffect, useContext, useMemo, useRef } from 'react';
 import axios from 'axios';
 import { AuthContext } from '../context/AuthContext';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useParams, useLocation } from 'react-router-dom';
 import { useModal } from '../context/ModalContext';
+import { normalizeMobile, validateCareerApplication } from '../utils/applicationValidation';
 import {
   Briefcase,
   MapPin,
@@ -29,7 +30,8 @@ import {
   Sparkles,
   ArrowRight,
   ClipboardCheck,
-  Truck
+  Truck,
+  ArrowLeft
 } from 'lucide-react';
 import ChatWidget from '../components/ChatWidget';
 
@@ -64,7 +66,7 @@ const HIRING_STEPS = [
   {
     icon: Send,
     title: 'Apply',
-    description: 'Send a verified application with your latest resume link.'
+    description: 'Send a verified application with your latest resume file.'
   },
   {
     icon: MessageSquare,
@@ -117,7 +119,10 @@ const getJobSearchText = (job) => [
 const CareerPortal = () => {
   const { user } = useContext(AuthContext);
   const navigate = useNavigate();
+  const { jobId } = useParams();
   const { showAlert } = useModal();
+  const { search } = useLocation();
+  const tabsRef = useRef(null);
 
   const [activeTab, setActiveTab] = useState('jobs');
   const [jobs, setJobs] = useState([]);
@@ -135,7 +140,7 @@ const CareerPortal = () => {
 
   // Application form modal
   const [applyingJob, setApplyingJob] = useState(null);
-  const [applyForm, setApplyForm] = useState({ name: '', email: '', phone: '', resumeUrl: '' });
+  const [applyForm, setApplyForm] = useState({ name: '', email: '', phone: '', resumeFile: null });
   const [submitting, setSubmitting] = useState(false);
 
   // OTP Verification Simulation state
@@ -209,12 +214,20 @@ const CareerPortal = () => {
   }, [user]);
 
   useEffect(() => {
+    const params = new URLSearchParams(search);
+    const tabParam = params.get('tab');
+    if (tabParam && ['jobs', 'applications', 'inbox'].includes(tabParam)) {
+      handleTabChange(tabParam, true);
+    }
+  }, [search]);
+
+  useEffect(() => {
     if (user) {
       setApplyForm({
         name: user.userName || user.username || '',
         email: user.email || '',
         phone: String(user.phoneNumber || user.mobile || ''),
-        resumeUrl: ''
+        resumeFile: null
       });
     }
   }, [user]);
@@ -240,9 +253,15 @@ const CareerPortal = () => {
     return jobs.filter((job) => {
       const matchesDepartment = departmentFilter === 'All' || job.department === departmentFilter;
       const matchesSearch = !search || getJobSearchText(job).includes(search);
-      return matchesDepartment && matchesSearch;
+      const isNotClosed = !job.closed;
+      return matchesDepartment && matchesSearch && isNotClosed;
     });
   }, [jobs, searchTerm, departmentFilter]);
+
+  const selectedJob = useMemo(
+    () => jobs.find((job) => String(job.id) === String(jobId)),
+    [jobs, jobId]
+  );
 
   const visibleJobs = filteredJobs.slice(0, visibleJobCount);
   const visibleApplications = applications.slice(0, visibleApplicationCount);
@@ -260,25 +279,32 @@ const CareerPortal = () => {
 
   const handleOpenApplication = (job) => {
     if (!user) {
-      navigate('/login?redirect=/careers');
+      navigate(`/login?redirect=/careers/jobs/${job.id}`);
       return;
     }
 
-    setApplyingJob(job);
+    navigate(`/careers/jobs/${job.id}`);
   };
 
   const handleApplyClick = (e) => {
     e.preventDefault();
     if (!user) {
-      navigate('/login?redirect=/careers');
+      navigate(`/login?redirect=/careers/jobs/${jobId || ''}`);
       return;
     }
-    if (!applyForm.name || !applyForm.email || !applyForm.phone) {
-      showAlert('Please fill out all required fields.', 'warning');
+    if (!selectedJob) {
+      showAlert('Please choose a valid job before applying.', 'warning');
+      return;
+    }
+
+    const validationError = validateCareerApplication(applyForm);
+    if (validationError) {
+      showAlert(validationError, 'warning');
       return;
     }
 
     // Simulate generating a random OTP code and trigger verification modal
+    setApplyingJob(selectedJob);
     const code = String(Math.floor(1000 + Math.random() * 9000));
     setGeneratedOtp(code);
     setOtpValue('');
@@ -293,36 +319,46 @@ const CareerPortal = () => {
       setOtpError('Invalid OTP code. Please enter the correct code shown below.');
       return;
     }
+    if (!applyingJob) {
+      showAlert('Please choose a valid job before applying.', 'warning');
+      return;
+    }
 
     setSubmitting(true);
     try {
-      await axios.post('/api/careers', {
-        jobId: applyingJob.id,
-        name: applyForm.name,
-        email: applyForm.email,
-        phone: applyForm.phone,
-        resumeUrl: applyForm.resumeUrl || 'https://zingbite.com/resumes/demo.pdf'
-      });
+      const formData = new FormData();
+      formData.append('jobId', applyingJob.id);
+      formData.append('name', applyForm.name);
+      formData.append('email', applyForm.email);
+      formData.append('phone', applyForm.phone);
+      formData.append('resume', applyForm.resumeFile);
+      await axios.post('/api/careers', formData);
       showAlert('Verification successful! Application submitted successfully.', 'success');
       setShowOtpModal(false);
       setApplyingJob(null);
-      setApplyForm((prev) => ({ ...prev, resumeUrl: '' }));
+      setApplyForm((prev) => ({ ...prev, resumeFile: null }));
       await fetchApplications();
       await fetchInboxNotes(); // Update email logs
-    } catch {
-      showAlert('Failed to submit application. Please try again.', 'error');
+      navigate('/careers');
+    } catch (err) {
+      showAlert(err.response?.data?.error || 'Failed to submit application. Please try again.', 'error');
     } finally {
       setSubmitting(false);
     }
   };
 
-  const handleTabChange = (tab) => {
+  const handleTabChange = (tab, shouldScroll = true) => {
     setActiveTab(tab);
     if (tab === 'applications') {
       fetchApplications();
     }
     if (tab === 'inbox') {
       fetchInboxNotes();
+    }
+    if (shouldScroll && tabsRef.current) {
+      setTimeout(() => {
+        tabsRef.current.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }, 50);
     }
   };
 
@@ -680,6 +716,153 @@ const CareerPortal = () => {
           align-items: start;
         }
 
+        .career-detail-layout {
+          display: grid;
+          grid-template-columns: minmax(0, 1.15fr) minmax(340px, 0.85fr);
+          gap: 18px;
+          align-items: start;
+        }
+
+        .career-detail-hero {
+          padding: 24px;
+          border-radius: 8px;
+          border: 1px solid var(--card-border);
+          background:
+            linear-gradient(135deg, rgba(247,55,79,0.1), rgba(15,118,110,0.08)),
+            var(--surface-card);
+          box-shadow: var(--card-shadow);
+        }
+
+        .career-back-link {
+          display: inline-flex;
+          align-items: center;
+          gap: 7px;
+          margin-bottom: 18px;
+          color: var(--text-secondary);
+          font-size: 0.86rem;
+          font-weight: 800;
+        }
+
+        .career-detail-hero h1 {
+          margin: 14px 0 12px;
+          color: var(--text-primary);
+          font-size: clamp(2rem, 5vw, 3.65rem);
+          line-height: 1;
+          letter-spacing: 0;
+        }
+
+        .career-detail-copy {
+          color: var(--text-secondary);
+          font-size: 1rem;
+          line-height: 1.7;
+        }
+
+        .career-detail-facts {
+          display: grid;
+          grid-template-columns: repeat(3, minmax(0, 1fr));
+          gap: 10px;
+          margin-top: 22px;
+        }
+
+        .career-detail-facts div {
+          min-height: 78px;
+          padding: 13px;
+          border-radius: 8px;
+          border: 1px solid var(--border-light);
+          background: var(--bg-card);
+        }
+
+        .career-detail-facts span,
+        .career-apply-summary span {
+          display: block;
+          color: var(--text-muted);
+          font-size: 0.73rem;
+          font-weight: 900;
+          text-transform: uppercase;
+          letter-spacing: 0.04em;
+        }
+
+        .career-detail-facts strong,
+        .career-apply-summary strong {
+          display: block;
+          margin-top: 5px;
+          color: var(--text-primary);
+          font-size: 0.93rem;
+          line-height: 1.35;
+        }
+
+        .career-detail-panel {
+          margin-top: 18px;
+          padding: 22px;
+          border-radius: 8px;
+          border: 1px solid var(--card-border);
+          background: var(--surface-card);
+          box-shadow: var(--card-shadow);
+        }
+
+        .career-detail-panel h2,
+        .career-apply-panel h2 {
+          margin: 0 0 12px;
+          color: var(--text-primary);
+          font-size: 1.24rem;
+        }
+
+        .career-detail-panel ul {
+          margin: 0;
+          padding: 0;
+          list-style: none;
+          display: grid;
+          gap: 12px;
+        }
+
+        .career-detail-panel li {
+          display: grid;
+          grid-template-columns: 20px 1fr;
+          gap: 10px;
+          color: var(--text-secondary);
+          font-size: 0.94rem;
+          line-height: 1.55;
+        }
+
+        .career-detail-panel li::before {
+          content: '';
+          width: 9px;
+          height: 9px;
+          margin-top: 7px;
+          border-radius: 50%;
+          background: #0f766e;
+        }
+
+        .career-apply-panel {
+          position: sticky;
+          top: 90px;
+          padding: 22px;
+          border-radius: 8px;
+          border: 1px solid var(--card-border);
+          background: var(--surface-card);
+          box-shadow: var(--card-shadow);
+        }
+
+        .career-apply-summary {
+          display: grid;
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+          gap: 10px;
+          margin: 0 0 18px;
+        }
+
+        .career-apply-summary div {
+          padding: 12px;
+          border-radius: 8px;
+          background: var(--bg-surface);
+          border: 1px solid var(--border-light);
+        }
+
+        .career-form-hint {
+          color: var(--text-muted);
+          font-size: 0.76rem;
+          line-height: 1.4;
+        }
+
         .careers-sidebar {
           display: grid;
           gap: 14px;
@@ -1008,6 +1191,10 @@ const CareerPortal = () => {
           color: var(--brand-red);
           font-size: 0.84rem;
           font-weight: 800;
+        }
+
+        .career-resume-link.muted {
+          color: var(--text-muted);
         }
 
         .career-chat-btn {
@@ -1565,7 +1752,8 @@ const CareerPortal = () => {
 
         @media (max-width: 980px) {
           .careers-hero-content,
-          .careers-content-layout {
+          .careers-content-layout,
+          .career-detail-layout {
             grid-template-columns: 1fr;
           }
 
@@ -1595,8 +1783,13 @@ const CareerPortal = () => {
             position: static;
           }
 
+          .career-apply-panel {
+            position: static;
+          }
+
           .careers-stats-grid,
-          .careers-value-grid {
+          .careers-value-grid,
+          .career-detail-facts {
             grid-template-columns: repeat(2, minmax(0, 1fr));
           }
         }
@@ -1650,7 +1843,9 @@ const CareerPortal = () => {
           .careers-stats-grid,
           .careers-value-grid,
           .careers-tabs,
-          .career-role-card {
+          .career-role-card,
+          .career-detail-facts,
+          .career-apply-summary {
             grid-template-columns: 1fr;
           }
 
@@ -1684,6 +1879,102 @@ const CareerPortal = () => {
       `}</style>
 
       <div className="careers-page fade-in page-enter">
+        {jobId ? (
+          selectedJob ? (
+            <div className="career-detail-layout">
+              <section>
+                <article className="career-detail-hero" aria-labelledby="career-job-title">
+                  <button type="button" className="career-back-link" onClick={() => navigate('/careers')}>
+                    <ArrowLeft size={16} /> Back to all roles
+                  </button>
+                  <span className="careers-panel-eyebrow">
+                    <Briefcase size={14} /> Job ID {selectedJob.id}
+                  </span>
+                  <h1 id="career-job-title">{selectedJob.title}</h1>
+                  <p className="career-detail-copy">{selectedJob.description}</p>
+                  <div className="career-detail-facts" aria-label="Job details">
+                    <div>
+                      <span>Team</span>
+                      <strong>{selectedJob.department || 'Operations'}</strong>
+                    </div>
+                    <div>
+                      <span>Location</span>
+                      <strong>{selectedJob.location || 'Location flexible'}</strong>
+                    </div>
+                    <div>
+                      <span>Posted</span>
+                      <strong>{getPostedDate(selectedJob)}</strong>
+                    </div>
+                    <div>
+                      <span>Role type</span>
+                      <strong>Full-time</strong>
+                    </div>
+                  </div>
+                </article>
+
+                <article className="career-detail-panel">
+                  <h2>What this role owns</h2>
+                  <ul>
+                    <li>Deliver dependable customer, restaurant, or rider experiences during peak ordering windows.</li>
+                    <li>Work with product, operations, and support teams to solve the highest-friction parts of the food journey.</li>
+                    <li>Use clear communication and measurable outcomes so every handoff is easy to track.</li>
+                  </ul>
+                </article>
+
+                <article className="career-detail-panel">
+                  <h2>Hiring process</h2>
+                  <ul>
+                    {HIRING_STEPS.map(({ title, description }) => (
+                      <li key={title}><span><strong>{title}:</strong> {description}</span></li>
+                    ))}
+                  </ul>
+                </article>
+              </section>
+
+              <aside className="career-apply-panel" aria-labelledby="career-apply-title">
+                {selectedJob.closed ? (
+                  <div style={{ textAlign: 'center', padding: '10px 0' }}>
+                    <div style={{ color: 'var(--danger, #c82b43)', background: 'rgba(200, 43, 67, 0.1)', padding: '16px', borderRadius: '8px', fontWeight: 'bold', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '8px', marginBottom: '16px' }}>
+                      <AlertCircle size={24} />
+                      <span>Applications Closed</span>
+                    </div>
+                    <p style={{ color: 'var(--text-secondary)', fontSize: '0.88rem', margin: '0 0 16px 0', lineHeight: '1.5' }}>
+                      We are no longer accepting applications for this position. Please check our other open roles.
+                    </p>
+                    <button type="button" className="career-ghost-btn" style={{ width: '100%', padding: '10px 14px', border: '1px solid var(--card-border)', borderRadius: '8px', cursor: 'pointer', background: 'transparent', color: 'var(--text-primary)' }} onClick={() => navigate('/careers')}>
+                      View Open Positions
+                    </button>
+                  </div>
+                ) : (
+                  <div>
+                    <h2 id="career-apply-title" style={{ fontSize: '1.25rem', fontWeight: 800, marginBottom: '16px', color: 'var(--text-primary)', marginTop: '0' }}>Interested in this role?</h2>
+                    <p style={{ color: 'var(--text-secondary)', fontSize: '0.88rem', marginBottom: '24px', lineHeight: '1.5' }}>
+                      Submit your application today. Our recruiting team reviews profiles within 3 business days.
+                    </p>
+                    <button type="button" className="career-apply-btn" style={{ width: '100%', display: 'flex', justifyContent: 'center', alignItems: 'center', gap: '8px', border: 'none', cursor: 'pointer' }} onClick={() => navigate(`/careers/jobs/${selectedJob.id}/apply`)}>
+                      Apply Now <ArrowRight size={16} />
+                    </button>
+                    <button type="button" className="career-ghost-btn" style={{ width: '100%', marginTop: '12px', padding: '10px 14px', border: '1px solid var(--card-border)', borderRadius: '8px', cursor: 'pointer', background: 'transparent', color: 'var(--text-primary)' }} onClick={() => navigate('/careers')}>
+                      Back to All Jobs
+                    </button>
+                  </div>
+                )}
+              </aside>
+            </div>
+          ) : (
+            <section className="career-empty-panel">
+              <div>
+                <span className="career-empty-icon"><AlertCircle size={28} /></span>
+                <h3>Job not found</h3>
+                <p>This job ID is not available in the current openings list.</p>
+                <button type="button" className="career-outline-btn" onClick={() => navigate('/careers')}>
+                  View open positions
+                </button>
+              </div>
+            </section>
+          )
+        ) : (
+          <>
         <section className="careers-hero" aria-labelledby="careers-page-title">
           <div className="careers-hero-content">
             <div className="careers-hero-copy">
@@ -1696,10 +1987,10 @@ const CareerPortal = () => {
                 Your work should make every order faster, clearer, and more dependable.
               </p>
               <div className="careers-hero-actions">
-                <button type="button" className="career-primary-action" onClick={() => handleTabChange('jobs')}>
+                <button type="button" className="career-primary-action" onClick={() => handleTabChange('jobs', true)}>
                   Explore roles <ArrowRight size={16} />
                 </button>
-                <button type="button" className="career-secondary-action" onClick={() => handleTabChange('applications')}>
+                <button type="button" className="career-secondary-action" onClick={() => handleTabChange('applications', true)}>
                   Track applications <ClipboardCheck size={16} />
                 </button>
               </div>
@@ -1739,12 +2030,12 @@ const CareerPortal = () => {
           ))}
         </section>
 
-        <nav className="careers-tabs" aria-label="Career portal sections">
+        <nav className="careers-tabs" ref={tabsRef} aria-label="Career portal sections">
           <button
             type="button"
             className={`career-tab ${activeTab === 'jobs' ? 'active' : ''}`}
             aria-pressed={activeTab === 'jobs'}
-            onClick={() => handleTabChange('jobs')}
+            onClick={() => handleTabChange('jobs', false)}
           >
             <Briefcase size={17} /> Open Positions <span className="career-tab-count">{jobs.length}</span>
           </button>
@@ -1752,7 +2043,7 @@ const CareerPortal = () => {
             type="button"
             className={`career-tab ${activeTab === 'applications' ? 'active' : ''}`}
             aria-pressed={activeTab === 'applications'}
-            onClick={() => handleTabChange('applications')}
+            onClick={() => handleTabChange('applications', false)}
           >
             <FileText size={17} /> My Applications {user && applications.length > 0 && <span className="career-tab-count">{applications.length}</span>}
           </button>
@@ -1760,7 +2051,7 @@ const CareerPortal = () => {
             type="button"
             className={`career-tab ${activeTab === 'inbox' ? 'active' : ''}`}
             aria-pressed={activeTab === 'inbox'}
-            onClick={() => handleTabChange('inbox')}
+            onClick={() => handleTabChange('inbox', false)}
           >
             <Inbox size={17} /> Career Inbox {user && inboxNotes.length > 0 && <span className="career-tab-count">{inboxNotes.length}</span>}
           </button>
@@ -1858,7 +2149,7 @@ const CareerPortal = () => {
                       </div>
                       <div className="career-role-actions">
                         <button type="button" className="career-apply-btn" onClick={() => handleOpenApplication(job)}>
-                          Apply now <Send size={15} />
+                          View job <ArrowRight size={15} />
                         </button>
                       </div>
                     </article>
@@ -1951,9 +2242,15 @@ const CareerPortal = () => {
                       </div>
 
                       <div className="career-application-actions">
-                        <a href={app.resumeUrl} target="_blank" rel="noreferrer" className="career-resume-link">
-                          <FileText size={14} /> View submitted resume
-                        </a>
+                        {app.resumeUrl ? (
+                          <a href={app.resumeUrl} target="_blank" rel="noreferrer" className="career-resume-link">
+                            <FileText size={14} /> View submitted resume
+                          </a>
+                        ) : (
+                          <span className="career-resume-link muted">
+                            <FileText size={14} /> No resume file
+                          </span>
+                        )}
                         <button type="button" className="career-chat-btn" onClick={() => setActiveChatAppId(app.id)}>
                           <MessageSquare size={14} /> Chat with recruiter
                         </button>
@@ -2039,90 +2336,9 @@ const CareerPortal = () => {
             )}
           </section>
         )}
+          </>
+        )}
       </div>
-
-      {applyingJob && !showOtpModal && (
-        <div className="career-modal-overlay" onClick={() => setApplyingJob(null)} role="presentation">
-          <section
-            className="career-modal-content"
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="apply-modal-title"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="career-modal-header">
-              <div>
-                <h2 id="apply-modal-title">Apply for position</h2>
-                <p>{applyingJob.title} - {applyingJob.department}</p>
-              </div>
-              <button type="button" className="career-modal-close" onClick={() => setApplyingJob(null)} aria-label="Close application form">
-                x
-              </button>
-            </div>
-
-            <form onSubmit={handleApplyClick}>
-              <div className="career-form-grid">
-                <div className="career-form-group">
-                  <label htmlFor="career-apply-name"><User size={14} /> Full name *</label>
-                  <input
-                    id="career-apply-name"
-                    className="career-form-input"
-                    type="text"
-                    required
-                    placeholder="Enter full name"
-                    value={applyForm.name}
-                    onChange={(e) => setApplyForm((prev) => ({ ...prev, name: e.target.value }))}
-                  />
-                </div>
-                <div className="career-form-group">
-                  <label htmlFor="career-apply-email"><Mail size={14} /> Email address *</label>
-                  <input
-                    id="career-apply-email"
-                    className="career-form-input"
-                    type="email"
-                    required
-                    placeholder="name@domain.com"
-                    value={applyForm.email}
-                    onChange={(e) => setApplyForm((prev) => ({ ...prev, email: e.target.value }))}
-                  />
-                </div>
-                <div className="career-form-group">
-                  <label htmlFor="career-apply-phone"><Phone size={14} /> Phone number *</label>
-                  <input
-                    id="career-apply-phone"
-                    className="career-form-input"
-                    type="tel"
-                    required
-                    placeholder="e.g. 9876543210"
-                    value={applyForm.phone}
-                    onChange={(e) => setApplyForm((prev) => ({ ...prev, phone: e.target.value }))}
-                  />
-                </div>
-                <div className="career-form-group">
-                  <label htmlFor="career-apply-resume"><FileText size={14} /> Resume PDF link</label>
-                  <input
-                    id="career-apply-resume"
-                    className="career-form-input"
-                    type="url"
-                    placeholder="https://example.com/my-resume.pdf"
-                    value={applyForm.resumeUrl}
-                    onChange={(e) => setApplyForm((prev) => ({ ...prev, resumeUrl: e.target.value }))}
-                  />
-                </div>
-              </div>
-
-              <div className="career-modal-actions">
-                <button type="button" className="career-ghost-btn" onClick={() => setApplyingJob(null)}>
-                  Cancel
-                </button>
-                <button type="submit" className="career-apply-btn">
-                  Verify credentials <KeyRound size={15} />
-                </button>
-              </div>
-            </form>
-          </section>
-        </div>
-      )}
 
       {showOtpModal && (
         <div className="career-modal-overlay" role="presentation">

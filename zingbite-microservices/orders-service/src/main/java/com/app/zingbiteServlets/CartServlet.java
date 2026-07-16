@@ -67,13 +67,29 @@ public class CartServlet extends HttpServlet {
                     cart.clear();
                     session.removeAttribute("restaurantId");
                     session.removeAttribute("restaurantName");
+                    session.removeAttribute("couponCode");
                     break;
                 case "clearAndAdd":
                     cart.clear();
                     session.removeAttribute("restaurantId");
                     session.removeAttribute("restaurantName");
+                    session.removeAttribute("couponCode");
                     addItemToCart(req, requestBody, cart, resp, session);
                     return;
+                case "applyCoupon": {
+                    String couponCode = requestBody.has("couponCode") ? requestBody.get("couponCode").getAsString() : "";
+                    com.app.zingbiteutils.CartPricingUtils.Coupon coupon = com.app.zingbiteutils.CartPricingUtils.validateCoupon(couponCode);
+                    if (coupon.valid) {
+                        session.setAttribute("couponCode", coupon.code);
+                    } else {
+                        sendError(resp, coupon.message != null ? coupon.message : "Invalid Coupon Code");
+                        return;
+                    }
+                    break;
+                }
+                case "removeCoupon":
+                    session.removeAttribute("couponCode");
+                    break;
             }
 
             clearRestaurantContextIfCartEmpty(session, cart);
@@ -189,6 +205,7 @@ public class CartServlet extends HttpServlet {
         if (cart.getItems().isEmpty()) {
             session.removeAttribute("restaurantId");
             session.removeAttribute("restaurantName");
+            session.removeAttribute("couponCode");
         }
     }
     
@@ -244,18 +261,37 @@ public class CartServlet extends HttpServlet {
             }
         }
 
+        String couponCode = "";
+        Object sessCoupon = session.getAttribute("couponCode");
+        if (sessCoupon != null) {
+            couponCode = sessCoupon.toString();
+        }
+
         com.app.zingbiteutils.CartPricingUtils.Totals totals = 
-            com.app.zingbiteutils.CartPricingUtils.calculateTotals(subtotal, "", surgeMultiplier);
+            com.app.zingbiteutils.CartPricingUtils.calculateTotals(subtotal, couponCode, surgeMultiplier);
 
         responseJson.addProperty("itemCount", totalQuantity);
         responseJson.addProperty("subtotal", totals.subtotal);
         responseJson.addProperty("shipping", totals.shipping);
         responseJson.addProperty("tax", totals.tax);
+        responseJson.addProperty("discount", totals.discount);
         responseJson.addProperty("total", totals.total);
         responseJson.addProperty("surgeMultiplier", totals.surgeMultiplier);
         responseJson.addProperty("surgeFee", totals.surgeFee);
         responseJson.addProperty("surgeReason", surgeReason);
         responseJson.add("items", gson.toJsonTree(cart.getItems().values()));
+
+        if (totals.coupon != null && totals.coupon.valid) {
+            JsonObject couponJson = new JsonObject();
+            couponJson.addProperty("code", totals.coupon.code);
+            couponJson.addProperty("type", totals.coupon.type);
+            couponJson.addProperty("value", totals.coupon.value);
+            couponJson.addProperty("cap", totals.coupon.cap);
+            couponJson.addProperty("description", totals.coupon.description);
+            responseJson.add("coupon", couponJson);
+        } else {
+            responseJson.add("coupon", null);
+        }
 
         resp.getWriter().write(responseJson.toString());
     }

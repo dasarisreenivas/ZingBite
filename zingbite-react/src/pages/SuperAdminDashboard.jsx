@@ -18,6 +18,7 @@ import {
   LogOut,
   MessageSquare,
   Network,
+  Phone,
   Plus,
   RefreshCw,
   Search,
@@ -161,7 +162,8 @@ const SuperAdminDashboard = () => {
     totalRevenue: 0,
     users: [],
     applications: [],
-    restaurantRequests: []
+    restaurantRequests: [],
+    jobs: []
   });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -475,6 +477,23 @@ const SuperAdminDashboard = () => {
     }
   };
 
+  const handleToggleJobStatus = async (jobId, currentClosed) => {
+    setActionLoading(`job-${jobId}`);
+    try {
+      await axios.post('/api/super-admin', {
+        action: 'toggleJobStatus',
+        jobId,
+        closed: !currentClosed
+      });
+      await fetchAdminData(true);
+      showAlert('Job status updated successfully.', 'success');
+    } catch (err) {
+      showAlert(err.response?.data?.error || 'Failed to update job status.', 'error');
+    } finally {
+      setActionLoading(null);
+    }
+  };
+
   const handleReviewRestaurant = async (requestId, decision) => {
     setActionLoading(`req-${requestId}`);
     try {
@@ -538,8 +557,8 @@ const SuperAdminDashboard = () => {
       showAlert('Job listing published successfully.', 'success');
       setJobForm({ title: '', department: '', location: '', description: '' });
       await fetchAdminData(true);
-    } catch {
-      showAlert('Failed to create job posting.', 'error');
+    } catch (err) {
+      showAlert(err.response?.data?.error || 'Failed to create job posting.', 'error');
     } finally {
       setSubmittingJob(false);
     }
@@ -838,18 +857,14 @@ const SuperAdminDashboard = () => {
                 </AdminField>
                 <div className="admin-two-column-fields">
                   <AdminField id="job-department" label="Department *">
-                    <select
+                    <input
                       id="job-department"
+                      type="text"
                       required
+                      placeholder="Engineering, Operations, Support"
                       value={jobForm.department}
                       onChange={(e) => setJobForm((prev) => ({ ...prev, department: e.target.value }))}
-                    >
-                      <option value="">Select Department</option>
-                      <option value="Engineering">Engineering</option>
-                      <option value="Operations">Operations</option>
-                      <option value="Culinary">Culinary</option>
-                      <option value="Marketing">Marketing</option>
-                    </select>
+                    />
                   </AdminField>
                   <AdminField id="job-location" label="Location *">
                     <input
@@ -909,6 +924,7 @@ const SuperAdminDashboard = () => {
                     <StatusBadge value="Pending verification" />
                   </div>
                   <p>{request.cuisineType || 'Cuisine unavailable'} · {request.address || 'Address unavailable'}</p>
+                  <span>{request.ownerName || 'Owner unavailable'} | {request.contactEmail || 'Email unavailable'} | {request.contactPhone || 'Phone unavailable'} | {request.city || 'City unavailable'}</span>
                   <span>Submitted by partner #{request.adminId || 'N/A'} on {request.submittedDate || 'N/A'}</span>
                 </div>
                 <div className="admin-action-row">
@@ -948,6 +964,11 @@ const SuperAdminDashboard = () => {
                   <span>Aadhaar</span>
                   <strong>{request.aadhaarNo || 'Not provided'}</strong>
                 </div>
+                <div>
+                  <Phone size={16} aria-hidden="true" />
+                  <span>Mobile</span>
+                  <strong>{request.contactPhone || 'Not provided'}</strong>
+                </div>
               </div>
             </article>
           ))}
@@ -981,6 +1002,9 @@ const SuperAdminDashboard = () => {
                 <thead>
                   <tr>
                     <th>Restaurant</th>
+                    <th>Owner</th>
+                    <th>Contact</th>
+                    <th>City</th>
                     <th>Address</th>
                     <th>Status</th>
                   </tr>
@@ -989,6 +1013,9 @@ const SuperAdminDashboard = () => {
                   {visibleReviewedRequests.map((request, idx) => (
                     <tr key={`reviewed-${request.id}-${request.restaurantName || ''}-${idx}`}>
                       <td><strong>{request.restaurantName}</strong></td>
+                      <td>{request.ownerName || 'N/A'}</td>
+                      <td>{request.contactPhone || request.contactEmail || 'N/A'}</td>
+                      <td>{request.city || 'N/A'}</td>
                       <td>{request.address || 'N/A'}</td>
                       <td><StatusBadge value={request.status} /></td>
                     </tr>
@@ -1265,10 +1292,14 @@ const SuperAdminDashboard = () => {
                     </td>
                     <td>{app.appliedDate || 'N/A'}</td>
                     <td>
-                      <a className="admin-link-action" href={app.resumeUrl} target="_blank" rel="noreferrer">
-                        <FileText size={14} aria-hidden="true" />
-                        Resume
-                      </a>
+                      {app.resumeUrl ? (
+                        <a className="admin-link-action" href={app.resumeUrl} target="_blank" rel="noreferrer">
+                          <FileText size={14} aria-hidden="true" />
+                          Resume
+                        </a>
+                      ) : (
+                        <span className="admin-muted">No file</span>
+                      )}
                     </td>
                     <td>
                       <button type="button" className="admin-inline-action neutral" onClick={() => setActiveChatAppId(app.id)}>
@@ -1304,6 +1335,68 @@ const SuperAdminDashboard = () => {
             Load more applications ({filteredGeneralApps.length - visibleGeneralAppCount} left)
           </LoadMoreButton>
         )}
+      </section>
+
+      <section className="admin-panel" aria-labelledby="manage-jobs-title" style={{ marginTop: '24px' }}>
+        <div className="admin-panel-heading">
+          <div>
+            <span className="admin-eyebrow">Job Openings</span>
+            <h3 id="manage-jobs-title">Manage Job Openings</h3>
+          </div>
+          <StatusBadge value={`${(data.jobs || []).length} positions`} />
+        </div>
+        <div className="admin-table-wrapper">
+          {(!data.jobs || data.jobs.length === 0) ? (
+            <EmptyState
+              icon={Briefcase}
+              title="No jobs published"
+              message="Job postings will appear here once created."
+            />
+          ) : (
+            <table className="admin-table">
+              <thead>
+                <tr>
+                  <th>Job Title</th>
+                  <th>Department</th>
+                  <th>Location</th>
+                  <th>Status</th>
+                  <th style={{ textAlign: 'right' }}>Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                {data.jobs.map((job) => (
+                  <tr key={`job-${job.id}`}>
+                    <td><strong>{job.title}</strong></td>
+                    <td>{job.department}</td>
+                    <td>{job.location}</td>
+                    <td>
+                      <span className={`status-badge ${job.closed ? 'rejected' : 'applied'}`}>
+                        {job.closed ? 'Closed' : 'Open'}
+                      </span>
+                    </td>
+                    <td style={{ textAlign: 'right' }}>
+                      <button
+                        type="button"
+                        className={`admin-inline-action ${job.closed ? 'neutral' : 'danger'}`}
+                        disabled={actionLoading === `job-${job.id}`}
+                        onClick={() => handleToggleJobStatus(job.id, job.closed)}
+                        style={{ padding: '6px 12px', fontSize: '0.85rem' }}
+                      >
+                        {actionLoading === `job-${job.id}` ? (
+                          <Loader className="spin" size={14} />
+                        ) : job.closed ? (
+                          'Open Position'
+                        ) : (
+                          'Close Position'
+                        )}
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+        </div>
       </section>
     </div>
   );

@@ -92,17 +92,18 @@ const installLeafletMock = () => {
   return { handlers, map, marker };
 };
 
-const renderCheckout = (user = {}) => {
+const renderCheckout = (user = {}, cartValue = cart, coupon = null) => {
   const fetchSurge = vi.fn().mockResolvedValue(undefined);
   const fetchCart = vi.fn().mockResolvedValue(undefined);
   const clearCart = vi.fn().mockResolvedValue(undefined);
   const updateUser = vi.fn();
 
   mocks.useCart.mockReturnValue({
-    cart,
+    cart: cartValue,
     clearCart,
     fetchSurge,
-    fetchCart
+    fetchCart,
+    coupon
   });
 
   render(
@@ -258,5 +259,22 @@ describe('Checkout manual delivery location', () => {
       longitude: 76.63938
     }));
     expect(updateUser).toHaveBeenCalledWith({ address: 'Selected delivery address' });
+  });
+
+  test('passes the applied coupon when creating the order', async () => {
+    axios.post.mockResolvedValueOnce({ data: { success: true, orderId: 99, amount: 142 } });
+
+    renderCheckout(
+      { address: 'Saved address' },
+      { ...cart, discount: 150, total: 142 },
+      { code: 'ZING50' }
+    );
+
+    fireEvent.click(screen.getByLabelText(/cash on delivery/i));
+    fireEvent.click(screen.getByRole('button', { name: /secure pay/i }));
+
+    await waitFor(() => expect(axios.post).toHaveBeenCalledWith('/api/orders', expect.objectContaining({
+      couponCode: 'ZING50'
+    })));
   });
 });

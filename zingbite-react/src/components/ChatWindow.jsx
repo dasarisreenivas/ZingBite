@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef, useContext } from 'react';
 import axios from 'axios';
 import { Send, X, Loader, AlertTriangle, MessageSquare } from 'lucide-react';
 import { AuthContext } from '../context/AuthContext';
+import { getWebSocketHost } from '../utils/api';
 
 const ChatWindow = ({ type, targetId, onClose }) => {
   const { user } = useContext(AuthContext);
@@ -16,6 +17,7 @@ const ChatWindow = ({ type, targetId, onClose }) => {
   const messageEndRef = useRef(null);
   const pollTimerRef = useRef(null);
   const reconnectAttemptsRef = useRef(0);
+  const currentUserId = user?.userID ?? user?.userId ?? user?.id;
 
   // Format timestamp to localized time
   const formatTime = (timeStr) => {
@@ -42,12 +44,12 @@ const ChatWindow = ({ type, targetId, onClose }) => {
 
   // Setup WebSocket connection
   const connectWebSocket = () => {
-    if (!user) return;
+    if (!currentUserId) return;
 
     try {
       const wsProtocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-      const host = window.location.port === '5173' ? 'localhost:8090' : window.location.host;
-      const wsUrl = `${wsProtocol}//${host}/zingbite/api/ws/chat/${type}/${targetId}/${user.userID}`;
+      const host = getWebSocketHost();
+      const wsUrl = `${wsProtocol}//${host}/zingbite/api/ws/chat/${type}/${targetId}/${currentUserId}`;
 
       setWsStatus('connecting');
       const socket = new WebSocket(wsUrl);
@@ -139,7 +141,7 @@ const ChatWindow = ({ type, targetId, onClose }) => {
   // Send message via WebSocket or REST fallback
   const handleSendMessage = async (e) => {
     e.preventDefault();
-    if (!newMessage.trim() || !user) return;
+    if (!newMessage.trim() || !currentUserId) return;
 
     const userText = newMessage.trim();
 
@@ -150,31 +152,17 @@ const ChatWindow = ({ type, targetId, onClose }) => {
       applicationId: type === 'application' ? targetId : null
     };
 
-    let sent = false;
-
-    if (wsStatus === 'open' && socketRef.current) {
-      try {
-        socketRef.current.send(JSON.stringify(msgPayload));
-        sent = true;
-      } catch (err) {
-        console.error('[ChatWindow] Failed to send message via WebSocket:', err);
-        setError('Failed to send message. Please try again.');
-      }
-    } else {
-      // REST fallback
-      try {
-        const res = await axios.post('/api/chat', msgPayload);
-        setMessages((prev) => [...prev, res.data]);
-        sent = true;
-      } catch (err) {
-        console.error('[ChatWindow] Failed to send message via REST:', err);
-        setError('Failed to send message. Please try again.');
-      }
-    }
-
-    if (sent) {
+    try {
+      const res = await axios.post('/api/chat', msgPayload);
+      setMessages((prev) => (
+        prev.some(m => m.id === res.data?.id) ? prev : [...prev, res.data]
+      ));
       setNewMessage('');
+      setError('');
       requestAiReply(userText);
+    } catch (err) {
+      console.error('[ChatWindow] Failed to send message:', err);
+      setError('Failed to send message. Please try again.');
     }
   };
 
@@ -193,7 +181,7 @@ const ChatWindow = ({ type, targetId, onClose }) => {
         pollTimerRef.current = null;
       }
     };
-  }, [type, targetId]);
+  }, [type, targetId, currentUserId]);
 
   // Auto-scroll to bottom on new messages
   useEffect(() => {
@@ -273,7 +261,7 @@ const ChatWindow = ({ type, targetId, onClose }) => {
           </div>
         ) : (
           messages.map((msg, idx) => {
-            const isMe = msg.senderId === user?.userID;
+            const isMe = msg.senderId === currentUserId;
             return (
               <div key={msg.id || idx} className={`flex flex-col ${isMe ? 'items-end' : 'items-start'}`}>
                 <span className="text-[10px] text-gray-400 dark:text-neutral-500 mb-0.5">{msg.senderName}</span>

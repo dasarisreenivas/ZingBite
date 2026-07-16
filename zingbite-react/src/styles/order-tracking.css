@@ -9,6 +9,21 @@
   --track-red-soft: rgba(247, 55, 79, 0.08);
   --track-red-panel: rgba(247, 55, 79, 0.045);
   --track-red-border: rgba(247, 55, 79, 0.16);
+  --track-neutral-soft: rgba(47, 37, 39, 0.07);
+  --track-accent: #f59e0b;
+  --track-accent-soft: rgba(245, 158, 11, 0.12);
+  --track-success-soft: rgba(96, 178, 70, 0.13);
+  --track-panel-glow: 0 28px 80px rgba(247, 55, 79, 0.13);
+}
+
+[data-theme="dark"] .track-portal,
+[data-theme="dark"] .track-live-shell,
+[data-theme="dark"] .tracking-portal-empty {
+  --track-neutral-soft: rgba(255, 255, 255, 0.08);
+  --track-accent: #fbbf24;
+  --track-accent-soft: rgba(251, 191, 36, 0.14);
+  --track-success-soft: rgba(111, 207, 111, 0.16);
+  --track-panel-glow: 0 28px 80px rgba(255, 77, 106, 0.2);
 }
 
 .track-page-loader,
@@ -86,11 +101,13 @@
   padding: clamp(24px, 4vw, 40px);
   overflow: hidden;
   background:
-    linear-gradient(135deg, rgba(247, 55, 79, 0.11) 0%, rgba(247, 55, 79, 0.045) 48%, rgba(247, 55, 79, 0.08) 100%),
+    linear-gradient(135deg, rgba(247, 55, 79, 0.2) 0%, rgba(247, 55, 79, 0.1) 42%, var(--track-neutral-soft) 78%, var(--track-accent-soft) 100%),
     var(--surface-overlay);
-  border: 1px solid rgba(247, 55, 79, 0.14);
+  border: 1px solid rgba(247, 55, 79, 0.18);
   border-radius: 8px;
-  box-shadow: 0 28px 80px rgba(28, 28, 28, 0.08);
+  box-shadow: var(--track-panel-glow);
+  isolation: isolate;
+  animation: trackRiseIn 0.56s var(--ease-premium) both;
 }
 
 .track-portal-hero::before {
@@ -99,10 +116,25 @@
   inset: 0;
   pointer-events: none;
   background:
-    linear-gradient(90deg, rgba(247, 55, 79, 0.08) 1px, transparent 1px),
-    linear-gradient(180deg, rgba(247, 55, 79, 0.055) 1px, transparent 1px);
+    linear-gradient(90deg, rgba(247, 55, 79, 0.1) 1px, transparent 1px),
+    linear-gradient(180deg, rgba(47, 37, 39, 0.055) 1px, transparent 1px);
   background-size: 64px 64px;
-  opacity: 0.22;
+  opacity: 0.3;
+  animation: trackGridDrift 18s linear infinite;
+}
+
+.track-portal-hero::after {
+  content: '';
+  position: absolute;
+  right: -12%;
+  bottom: -18%;
+  width: 62%;
+  height: 42%;
+  pointer-events: none;
+  background:
+    linear-gradient(90deg, transparent 0%, var(--track-accent-soft) 46%, rgba(247, 55, 79, 0.14) 100%);
+  transform: skewY(-7deg);
+  opacity: 0.82;
 }
 
 .track-portal-hero > * {
@@ -167,11 +199,20 @@
     "helper helper";
   gap: 8px 10px;
   align-items: center;
-  background: rgba(255, 255, 255, 0.72);
-  border: 1px solid rgba(255, 255, 255, 0.68);
+  background: rgba(255, 255, 255, 0.76);
+  border: 1px solid rgba(247, 55, 79, 0.12);
   border-radius: 8px;
-  box-shadow: 0 16px 40px rgba(28, 28, 28, 0.06);
+  box-shadow: 0 16px 40px rgba(247, 55, 79, 0.08);
   backdrop-filter: blur(14px);
+  animation: trackRiseIn 0.5s var(--ease-premium) both;
+}
+
+.track-portal-stat:nth-child(2) {
+  animation-delay: 0.08s;
+}
+
+.track-portal-stat:nth-child(3) {
+  animation-delay: 0.16s;
 }
 
 .track-portal-stat-icon {
@@ -186,11 +227,11 @@
 }
 
 .track-portal-stat.tone-eta .track-portal-stat-icon {
-  background: var(--track-red-dark);
+  background: linear-gradient(135deg, var(--track-red-dark), var(--track-accent));
 }
 
 .track-portal-stat.tone-done .track-portal-stat-icon {
-  background: var(--track-red-deep);
+  background: linear-gradient(135deg, var(--track-red-deep), var(--success));
 }
 
 .track-portal-stat span:last-of-type {
@@ -228,11 +269,12 @@
   flex-direction: column;
   gap: 16px;
   padding: 18px;
-  background: rgba(255, 255, 255, 0.86);
-  border: 1px solid rgba(255, 255, 255, 0.74);
+  background: rgba(255, 255, 255, 0.9);
+  border: 1px solid rgba(247, 55, 79, 0.16);
   border-radius: 8px;
-  box-shadow: 0 22px 54px rgba(28, 28, 28, 0.09);
+  box-shadow: 0 22px 54px rgba(247, 55, 79, 0.1);
   backdrop-filter: blur(18px) saturate(140%);
+  animation: trackRiseIn 0.56s var(--ease-premium) 0.08s both;
 }
 
 .command-panel-top {
@@ -378,6 +420,7 @@
 .spotlight-progress,
 .active-order-progress,
 .track-status-progress {
+  position: relative;
   height: 8px;
   overflow: hidden;
   background: rgba(28, 28, 28, 0.08);
@@ -390,9 +433,23 @@
   display: block;
   height: 100%;
   width: 0;
+  position: relative;
+  overflow: hidden;
   border-radius: inherit;
   background: linear-gradient(90deg, var(--track-red), var(--track-red-dark), var(--track-red-deep));
   transition: width 0.45s var(--ease-premium);
+  box-shadow: 0 0 18px rgba(247, 55, 79, 0.28);
+}
+
+.spotlight-progress span::after,
+.active-order-progress span::after,
+.track-status-progress span::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.58), transparent);
+  transform: translateX(-100%);
+  animation: trackProgressShine 2.4s ease-in-out infinite;
 }
 
 .track-section {
@@ -424,11 +481,14 @@
   align-items: center;
   padding: 18px;
   overflow: hidden;
-  background: var(--surface-card);
+  background:
+    linear-gradient(90deg, rgba(247, 55, 79, 0.08), transparent 38%),
+    var(--surface-card);
   border: 1px solid var(--card-border);
   border-radius: 8px;
   box-shadow: var(--card-shadow);
   transition: transform 0.22s var(--ease-premium), box-shadow 0.22s var(--ease-premium), border-color 0.22s var(--ease-premium);
+  animation: trackRiseIn 0.46s var(--ease-premium) both;
 }
 
 .active-order-card::before,
@@ -443,8 +503,29 @@
 
 .active-order-card:hover,
 .recent-order-item:hover {
-  box-shadow: 0 24px 62px rgba(28, 28, 28, 0.1);
+  transform: translateY(-3px);
+  box-shadow: 0 24px 62px rgba(247, 55, 79, 0.13);
   border-color: rgba(247, 55, 79, 0.24);
+}
+
+.active-order-card:nth-child(2),
+.recent-order-item:nth-child(2) {
+  animation-delay: 0.05s;
+}
+
+.active-order-card:nth-child(3),
+.recent-order-item:nth-child(3) {
+  animation-delay: 0.1s;
+}
+
+.active-order-card:nth-child(4),
+.recent-order-item:nth-child(4) {
+  animation-delay: 0.15s;
+}
+
+.active-order-card:nth-child(5),
+.recent-order-item:nth-child(5) {
+  animation-delay: 0.2s;
 }
 
 .active-order-info,
@@ -495,21 +576,21 @@
 }
 
 .status-chip.status-preparing {
-  color: var(--track-red-dark);
-  background: rgba(247, 55, 79, 0.08);
-  border-color: rgba(247, 55, 79, 0.18);
+  color: #92400e;
+  background: var(--track-accent-soft);
+  border-color: rgba(245, 158, 11, 0.22);
 }
 
 .status-chip.status-out-for-delivery {
-  color: var(--track-red-ink);
-  background: rgba(247, 55, 79, 0.12);
-  border-color: rgba(247, 55, 79, 0.24);
+  color: #92400e;
+  background: linear-gradient(90deg, rgba(247, 55, 79, 0.1), var(--track-accent-soft));
+  border-color: rgba(245, 158, 11, 0.24);
 }
 
 .status-chip.status-delivered {
-  color: var(--track-red-deep);
-  background: rgba(247, 55, 79, 0.08);
-  border-color: rgba(247, 55, 79, 0.18);
+  color: #2f6f24;
+  background: var(--track-success-soft);
+  border-color: rgba(96, 178, 70, 0.24);
 }
 
 .status-chip.status-cancelled {
@@ -663,6 +744,7 @@
 .track-live-shell {
   width: min(94%, 1460px);
   margin: 22px auto 56px;
+  animation: trackRiseIn 0.5s var(--ease-premium) both;
 }
 
 .track-live-toolbar {
@@ -766,11 +848,13 @@
   min-height: 340px;
   overflow: hidden;
   background:
-    linear-gradient(135deg, rgba(247, 55, 79, 0.075), rgba(247, 55, 79, 0.035)),
+    repeating-linear-gradient(135deg, rgba(247, 55, 79, 0.08) 0 1px, transparent 1px 18px),
+    linear-gradient(135deg, rgba(247, 55, 79, 0.11), var(--track-neutral-soft) 66%, var(--track-accent-soft)),
     var(--bg-surface);
-  border: 1px solid var(--card-border);
+  border: 1px solid rgba(247, 55, 79, 0.18);
   border-radius: 8px;
-  box-shadow: 0 28px 82px rgba(28, 28, 28, 0.13);
+  box-shadow: var(--track-panel-glow);
+  animation: trackRiseIn 0.54s var(--ease-premium) 0.08s both;
 }
 
 .map-overlay-text {
@@ -925,7 +1009,7 @@
   width: 34px;
   height: 34px;
   background: var(--track-red-ink);
-  animation: riderPulse 1.6s ease-in-out infinite;
+  animation: riderPulse 1.6s ease-in-out infinite, trackOrbitFloat 3.8s ease-in-out infinite;
 }
 
 .track-status-card {
@@ -937,13 +1021,25 @@
   gap: 8px 18px;
   align-items: start;
   padding: 18px;
+  overflow: hidden;
   background:
-    linear-gradient(135deg, rgba(247, 55, 79, 0.06), rgba(255, 255, 255, 0.94)),
+    linear-gradient(135deg, rgba(247, 55, 79, 0.12), rgba(255, 255, 255, 0.95) 58%, var(--track-accent-soft)),
     rgba(255, 255, 255, 0.96);
-  border: 1px solid rgba(247, 55, 79, 0.14);
+  border: 1px solid rgba(247, 55, 79, 0.18);
   border-radius: 8px;
-  box-shadow: 0 18px 44px rgba(28, 28, 28, 0.08);
+  box-shadow: 0 18px 44px rgba(247, 55, 79, 0.1);
   backdrop-filter: blur(18px) saturate(145%);
+  animation: trackRiseIn 0.5s var(--ease-premium) both;
+}
+
+.track-status-card::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto;
+  height: 4px;
+  background: linear-gradient(90deg, var(--track-red), var(--track-red-dark), var(--track-accent), var(--track-red));
+  background-size: 220% 100%;
+  animation: trackStatusSweep 3.8s linear infinite;
 }
 
 .track-status-topline {
@@ -981,6 +1077,7 @@
   background:
     linear-gradient(135deg, var(--track-red), var(--track-red-ink));
   box-shadow: 0 16px 32px rgba(247, 55, 79, 0.22);
+  animation: trackOrbitFloat 4s ease-in-out infinite;
 }
 
 .track-status-heading {
@@ -1023,7 +1120,9 @@
 .track-mini-stat {
   min-width: 0;
   padding: 12px;
-  background: rgba(248, 249, 250, 0.86);
+  background:
+    linear-gradient(180deg, rgba(247, 55, 79, 0.035), transparent),
+    rgba(248, 249, 250, 0.9);
   border: 1px solid var(--border-light);
   border-radius: 8px;
 }
@@ -1044,10 +1143,10 @@
   gap: 8px;
   margin-top: 12px;
   padding: 9px 11px;
-  border: 1px solid rgba(247, 55, 79, 0.18);
+  border: 1px solid rgba(245, 158, 11, 0.2);
   border-radius: 8px;
-  background: rgba(247, 55, 79, 0.08);
-  color: var(--track-red-deep);
+  background: linear-gradient(90deg, rgba(247, 55, 79, 0.08), var(--track-accent-soft));
+  color: #92400e;
   font-size: 0.8rem;
   font-weight: 800;
 }
@@ -1166,6 +1265,7 @@
   border-color: var(--success);
   color: var(--success);
   box-shadow: 0 0 0 6px rgba(96, 178, 70, 0.12);
+  animation: softPulse 1.6s ease-in-out infinite;
 }
 
 .track-status-delivered .track-status-progress span {
@@ -1613,6 +1713,53 @@
   }
 }
 
+@keyframes trackRiseIn {
+  from {
+    opacity: 0;
+    transform: translateY(18px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes trackGridDrift {
+  from {
+    background-position: 0 0, 0 0;
+  }
+  to {
+    background-position: 64px 0, 0 64px;
+  }
+}
+
+@keyframes trackProgressShine {
+  0%, 42% {
+    transform: translateX(-110%);
+  }
+  72%, 100% {
+    transform: translateX(110%);
+  }
+}
+
+@keyframes trackOrbitFloat {
+  0%, 100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-3px);
+  }
+}
+
+@keyframes trackStatusSweep {
+  from {
+    background-position: 0 0;
+  }
+  to {
+    background-position: 220% 0;
+  }
+}
+
 @keyframes riderPulse {
   0%, 100% {
     box-shadow: 0 10px 24px rgba(28, 28, 28, 0.24), 0 0 0 0 rgba(247, 55, 79, 0.22);
@@ -1651,7 +1798,7 @@
 
 [data-theme="dark"] .track-portal-hero {
   background:
-    linear-gradient(135deg, rgba(255, 77, 106, 0.14) 0%, rgba(255, 77, 106, 0.06) 48%, rgba(255, 77, 106, 0.09) 100%),
+    linear-gradient(135deg, rgba(255, 77, 106, 0.18) 0%, rgba(255, 77, 106, 0.08) 48%, rgba(255, 255, 255, 0.055) 78%, rgba(251, 191, 36, 0.12) 100%),
     var(--surface-overlay);
   border-color: rgba(255, 77, 106, 0.18);
 }
@@ -1682,6 +1829,23 @@
 [data-theme="dark"] .active-order-progress,
 [data-theme="dark"] .track-status-progress {
   background: rgba(255, 255, 255, 0.1);
+}
+
+[data-theme="dark"] .track-command-panel,
+[data-theme="dark"] .track-status-card {
+  background:
+    linear-gradient(135deg, rgba(255, 77, 106, 0.14), rgba(16, 16, 20, 0.92) 62%, rgba(251, 191, 36, 0.1)),
+    rgba(16, 16, 20, 0.9);
+}
+
+[data-theme="dark"] .status-chip.status-preparing,
+[data-theme="dark"] .status-chip.status-out-for-delivery,
+[data-theme="dark"] .track-delay-chip {
+  color: #fde68a;
+}
+
+[data-theme="dark"] .status-chip.status-delivered {
+  color: #bbf7d0;
 }
 
 @media (max-width: 1120px) {
@@ -1867,10 +2031,25 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .track-portal-hero,
+  .track-portal-hero::before,
+  .track-portal-stat,
+  .track-command-panel,
+  .active-order-card,
+  .recent-order-item,
+  .track-live-shell,
+  .tracking-map-shell,
+  .track-status-card,
+  .track-status-card::before,
+  .track-status-orbit,
   .tracking-map-pin-rider,
   .track-detail-sheet-backdrop,
   .track-detail-sheet,
   .track-detail-sheet-card,
+  .spotlight-progress span::after,
+  .active-order-progress span::after,
+  .track-status-progress span::after,
+  .journey-step.active .journey-dot,
   .rider-waiting-spinner,
   .spin,
   .confetti-particle {

@@ -627,6 +627,26 @@ const cartStyles = `
     gap: 12px;
   }
 
+  .cart-split-toggle {
+    width: 100%;
+    min-height: 42px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    border: 1px solid var(--border-medium);
+    border-radius: 8px;
+    color: var(--text-primary);
+    background: var(--bg-card);
+    font-weight: 900;
+    cursor: pointer;
+  }
+
+  .cart-split-toggle:hover {
+    color: var(--brand-red);
+    background: rgba(247, 55, 79, 0.06);
+  }
+
   .cart-split-copy p {
     margin: 0;
     color: var(--text-secondary);
@@ -941,6 +961,7 @@ const Cart = () => {
   const [promoCode, setPromoCode] = useState('');
   const [couponError, setCouponError] = useState('');
   const [aiSuggestion, setAiSuggestion] = useState(null);
+  const [isSplitting, setIsSplitting] = useState(false);
   const [splitCount, setSplitCount] = useState(2);
 
   const items = useMemo(() => getCartItems(cart), [cart]);
@@ -1276,41 +1297,48 @@ const Cart = () => {
                   <Users size={16} />
                   Split total
                 </h3>
-                <div className="cart-split-row">
-                  <div className="cart-split-copy">
-                    <p>Each share</p>
-                    <strong>&#8377;{formatMoney(splitShare)}</strong>
+                {isSplitting ? (
+                  <div className="cart-split-row">
+                    <div className="cart-split-copy">
+                      <p>Each share</p>
+                      <strong>&#8377;{formatMoney(splitShare)}</strong>
+                    </div>
+                    <div className="cart-split-control">
+                      <button
+                        type="button"
+                        className="cart-split-btn"
+                        aria-label="Decrease split count"
+                        title="Decrease split count"
+                        onClick={() => setSplitCount(count => Math.max(2, count - 1))}
+                      >
+                        <Minus size={14} />
+                      </button>
+                      <input
+                        className="cart-split-input"
+                        type="number"
+                        min="2"
+                        max="20"
+                        value={splitCount}
+                        aria-label="Split count"
+                        onChange={event => handleSplitInput(event.target.value)}
+                      />
+                      <button
+                        type="button"
+                        className="cart-split-btn"
+                        aria-label="Increase split count"
+                        title="Increase split count"
+                        onClick={() => setSplitCount(count => Math.min(20, count + 1))}
+                      >
+                        <Plus size={14} />
+                      </button>
+                    </div>
                   </div>
-                  <div className="cart-split-control">
-                    <button
-                      type="button"
-                      className="cart-split-btn"
-                      aria-label="Decrease split count"
-                      title="Decrease split count"
-                      onClick={() => setSplitCount(count => Math.max(2, count - 1))}
-                    >
-                      <Minus size={14} />
-                    </button>
-                    <input
-                      className="cart-split-input"
-                      type="number"
-                      min="2"
-                      max="20"
-                      value={splitCount}
-                      aria-label="Split count"
-                      onChange={event => handleSplitInput(event.target.value)}
-                    />
-                    <button
-                      type="button"
-                      className="cart-split-btn"
-                      aria-label="Increase split count"
-                      title="Increase split count"
-                      onClick={() => setSplitCount(count => Math.min(20, count + 1))}
-                    >
-                      <Plus size={14} />
-                    </button>
-                  </div>
-                </div>
+                ) : (
+                  <button type="button" className="cart-split-toggle" onClick={() => setIsSplitting(true)}>
+                    <Users size={15} />
+                    Split bill
+                  </button>
+                )}
               </div>
 
               <div className="cart-summary-block">

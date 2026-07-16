@@ -1,11 +1,14 @@
 package com.app.zingbitemodels;
 
 import java.io.Serializable;
+import jakarta.persistence.Basic;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
+import jakarta.persistence.Lob;
 import jakarta.persistence.Table;
 
 @Entity
@@ -32,6 +35,17 @@ public class Application implements Serializable {
 
     @Column(name = "resume_url", nullable = false)
     private String resumeUrl;
+
+    @Column(name = "resume_file_name")
+    private String resumeFileName;
+
+    @Column(name = "resume_content_type")
+    private String resumeContentType;
+
+    @Lob
+    @Basic(fetch = FetchType.LAZY)
+    @Column(name = "resume_data", columnDefinition = "LONGBLOB")
+    private byte[] resumeData;
 
     @Column(name = "status", nullable = false)
     private String status;
@@ -117,6 +131,30 @@ public class Application implements Serializable {
 
     public void setResumeUrl(String resumeUrl) {
         this.resumeUrl = resumeUrl;
+    }
+
+    public String getResumeFileName() {
+        return resumeFileName;
+    }
+
+    public void setResumeFileName(String resumeFileName) {
+        this.resumeFileName = resumeFileName;
+    }
+
+    public String getResumeContentType() {
+        return resumeContentType;
+    }
+
+    public void setResumeContentType(String resumeContentType) {
+        this.resumeContentType = resumeContentType;
+    }
+
+    public byte[] getResumeData() {
+        return resumeData;
+    }
+
+    public void setResumeData(byte[] resumeData) {
+        this.resumeData = resumeData;
     }
 
     public String getStatus() {

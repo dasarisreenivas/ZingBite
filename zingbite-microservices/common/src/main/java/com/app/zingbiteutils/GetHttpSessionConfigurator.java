@@ -34,8 +34,12 @@ public class GetHttpSessionConfigurator extends ServerEndpointConfig.Configurato
         }
 
         String origin = originHeaderValue.trim();
-        return DEFAULT_ALLOWED_ORIGINS.contains(origin)
-                || matchesConfiguredOrigin(origin)
+        boolean isProd = "production".equalsIgnoreCase(System.getenv("ZINGBITE_ENVIRONMENT"));
+        if (!isProd && DEFAULT_ALLOWED_ORIGINS.contains(origin)) {
+            return true;
+        }
+
+        return matchesConfiguredOrigin(origin)
                 || isTryCloudflareOrigin(origin);
     }
 

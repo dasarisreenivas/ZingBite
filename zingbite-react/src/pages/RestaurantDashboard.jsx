@@ -33,6 +33,13 @@ import { AuthContext } from '../context/AuthContext';
 import { useModal } from '../context/ModalContext';
 import useSSE from '../hooks/useSSE';
 import { useSDUI } from '../hooks/useSDUI';
+import {
+  normalizeAadhaar,
+  normalizeFssaiLicense,
+  normalizeGstin,
+  normalizeMobile,
+  validatePartnerApplication
+} from '../utils/applicationValidation';
 import SDUIRenderer from '../components/sdui/SDUIRenderer';
 
 const RESTAURANT_DASHBOARD_PAGE_SIZE = 6;
@@ -41,6 +48,10 @@ const FALLBACK_DISH_IMAGE = 'https://images.unsplash.com/photo-1546069901-ba9599
 
 const EMPTY_ONBOARD_FORM = {
   name: '',
+  owner: '',
+  email: '',
+  phone: '',
+  city: '',
   cuisine: '',
   address: '',
   deliveryTime: '30 mins',
@@ -309,6 +320,17 @@ const RestaurantDashboard = () => {
   const [restaurantReviews, setRestaurantReviews] = useState([]);
   const [restaurantReviewsLoading, setRestaurantReviewsLoading] = useState(false);
   const [reviewReplyDrafts, setReviewReplyDrafts] = useState({});
+
+  useEffect(() => {
+    if (!user) return;
+    setOnboardForm(prev => ({
+      ...prev,
+      owner: prev.owner || user.userName || user.username || '',
+      email: prev.email || user.email || '',
+      phone: prev.phone || normalizeMobile(user.phoneNumber || user.mobile || ''),
+      city: prev.city || user.city || ''
+    }));
+  }, [user]);
   const [draftReplyLoading, setDraftReplyLoading] = useState({});
 
   const fetchRestaurantData = useCallback(async (isBackground = false) => {
@@ -520,9 +542,12 @@ const RestaurantDashboard = () => {
 
   const handleOnboardSubmit = async (event) => {
     event.preventDefault();
-    const requiredFields = ['name', 'cuisine', 'address', 'licenseNo', 'aadhaarNo', 'gstNo'];
-    if (requiredFields.some(field => !onboardForm[field].trim())) {
-      showAlert('Please fill out all required fields.', 'warning');
+    const validationError = validatePartnerApplication({
+      ...onboardForm,
+      restName: onboardForm.name
+    });
+    if (validationError) {
+      showAlert(validationError, 'warning');
       return;
     }
 
@@ -531,6 +556,10 @@ const RestaurantDashboard = () => {
       await axios.post('/api/restaurant-admin', {
         action: 'submitRestaurantRequest',
         name: onboardForm.name,
+        owner: onboardForm.owner,
+        email: onboardForm.email,
+        phone: onboardForm.phone,
+        city: onboardForm.city,
         cuisine: onboardForm.cuisine,
         address: onboardForm.address,
         deliveryTime: onboardForm.deliveryTime,
@@ -832,6 +861,9 @@ const RestaurantDashboard = () => {
                 <p>
                   {request.restaurantName} is pending super admin verification.
                 </p>
+                <p>
+                  {request.ownerName || 'Owner pending'} | {request.contactPhone || 'Phone pending'} | {request.city || 'City pending'}
+                </p>
                 <span>Pending verification</span>
               </div>
             ) : (
@@ -851,6 +883,45 @@ const RestaurantDashboard = () => {
                       required
                       value={onboardForm.name}
                       onChange={event => setOnboardForm(prev => ({ ...prev, name: event.target.value }))}
+                    />
+                  </label>
+                  <label>
+                    Owner Name
+                    <input
+                      type="text"
+                      required
+                      value={onboardForm.owner}
+                      onChange={event => setOnboardForm(prev => ({ ...prev, owner: event.target.value }))}
+                    />
+                  </label>
+                  <label>
+                    Contact Email
+                    <input
+                      type="email"
+                      required
+                      value={onboardForm.email}
+                      onChange={event => setOnboardForm(prev => ({ ...prev, email: event.target.value }))}
+                    />
+                  </label>
+                  <label>
+                    Mobile Number
+                    <input
+                      type="tel"
+                      required
+                      inputMode="numeric"
+                      maxLength={10}
+                      pattern="\d{10}"
+                      value={onboardForm.phone}
+                      onChange={event => setOnboardForm(prev => ({ ...prev, phone: normalizeMobile(event.target.value) }))}
+                    />
+                  </label>
+                  <label>
+                    City
+                    <input
+                      type="text"
+                      required
+                      value={onboardForm.city}
+                      onChange={event => setOnboardForm(prev => ({ ...prev, city: event.target.value }))}
                     />
                   </label>
                   <label>
@@ -900,7 +971,7 @@ const RestaurantDashboard = () => {
                       maxLength={14}
                       pattern="\d{14}"
                       value={onboardForm.licenseNo}
-                      onChange={event => setOnboardForm(prev => ({ ...prev, licenseNo: event.target.value.replace(/\D/g, '') }))}
+                      onChange={event => setOnboardForm(prev => ({ ...prev, licenseNo: normalizeFssaiLicense(event.target.value) }))}
                     />
                   </label>
                   <label>
@@ -911,7 +982,7 @@ const RestaurantDashboard = () => {
                       maxLength={12}
                       pattern="\d{12}"
                       value={onboardForm.aadhaarNo}
-                      onChange={event => setOnboardForm(prev => ({ ...prev, aadhaarNo: event.target.value.replace(/\D/g, '') }))}
+                      onChange={event => setOnboardForm(prev => ({ ...prev, aadhaarNo: normalizeAadhaar(event.target.value) }))}
                     />
                   </label>
                   <label className="ra-form-wide">
@@ -922,7 +993,7 @@ const RestaurantDashboard = () => {
                       maxLength={15}
                       pattern="[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z]{1}[1-9A-Z]{1}Z[0-9A-Z]{1}"
                       value={onboardForm.gstNo}
-                      onChange={event => setOnboardForm(prev => ({ ...prev, gstNo: event.target.value.toUpperCase() }))}
+                      onChange={event => setOnboardForm(prev => ({ ...prev, gstNo: normalizeGstin(event.target.value) }))}
                     />
                   </label>
                 </div>

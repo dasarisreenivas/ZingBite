@@ -97,7 +97,7 @@ public class DeliveryServlet extends HttpServlet {
         JsonArray availableRuns = new JsonArray();
         JsonArray activeDeliveries = new JsonArray();
         JsonArray completedDeliveries = new JsonArray();
-        int totalEarnings = 0;
+        double totalEarnings = 0.0;
         java.util.Map<String, Double> dailyEarningsMap = new java.util.LinkedHashMap<>();
         java.util.Map<String, Double> weeklyEarningsMap = new java.util.LinkedHashMap<>();
         java.text.SimpleDateFormat dayFormatter = new java.text.SimpleDateFormat("yyyy-MM-dd");
@@ -165,12 +165,21 @@ public class DeliveryServlet extends HttpServlet {
                     oJson.addProperty("customerLon", custLon);
 
                     if (o.getOrderStatus() == OrderStatus.DELIVERED) {
+                        double baseFare = 30.0;
+                        double distanceKm = GeoUtils.haversine(restLat, restLon, custLat, custLon);
+                        double distanceIncentive = Math.round(distanceKm * 10.0 * 10.0) / 10.0; // ₹10 per km
+                        double surgeIncentive = 0.0;
+                        if (o.getSurgeMultiplier() > 1.0) {
+                            surgeIncentive = Math.round((o.getSurgeFee() * 0.5) * 10.0) / 10.0; // 50% of surge fee
+                        }
+                        double totalCommission = baseFare + distanceIncentive + surgeIncentive;
+
                         // Detailed commission breakdown
                         JsonObject breakdown = new JsonObject();
-                        breakdown.addProperty("baseFare", 30.0);
-                        breakdown.addProperty("distanceIncentive", 10.0);
-                        breakdown.addProperty("surgeIncentive", 5.0);
-                        breakdown.addProperty("totalCommission", 45.0);
+                        breakdown.addProperty("baseFare", baseFare);
+                        breakdown.addProperty("distanceIncentive", distanceIncentive);
+                        breakdown.addProperty("surgeIncentive", surgeIncentive);
+                        breakdown.addProperty("totalCommission", totalCommission);
                         oJson.add("payoutBreakdown", breakdown);
 
                         java.util.Date completedDate = o.getStatusUpdatedAt() != null ? o.getStatusUpdatedAt() : new java.util.Date();
@@ -178,11 +187,11 @@ public class DeliveryServlet extends HttpServlet {
                         String weekStr = weekFormatter.format(completedDate);
                         oJson.addProperty("completedAt", dayStr);
 
-                        dailyEarningsMap.put(dayStr, dailyEarningsMap.getOrDefault(dayStr, 0.0) + 45.0);
-                        weeklyEarningsMap.put(weekStr, weeklyEarningsMap.getOrDefault(weekStr, 0.0) + 45.0);
+                        dailyEarningsMap.put(dayStr, dailyEarningsMap.getOrDefault(dayStr, 0.0) + totalCommission);
+                        weeklyEarningsMap.put(weekStr, weeklyEarningsMap.getOrDefault(weekStr, 0.0) + totalCommission);
 
                         completedDeliveries.add(oJson);
-                        totalEarnings += 45;
+                        totalEarnings += totalCommission;
                     } else {
                         double currentGps = o.getGpsProgress() != null ? o.getGpsProgress() : 0.0;
                         oJson.addProperty("gpsProgress", currentGps);

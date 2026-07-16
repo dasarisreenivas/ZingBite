@@ -29,8 +29,8 @@ const user = {
   role: 'customer'
 };
 
-const renderMailbox = () => render(
-  <AuthContext.Provider value={{ user, loading: false }}>
+const renderMailbox = (currentUser = user) => render(
+  <AuthContext.Provider value={{ user: currentUser, loading: false }}>
     <Mailbox />
   </AuthContext.Provider>
 );
@@ -65,5 +65,55 @@ describe('Mailbox admin compose', () => {
       message: 'Need help with order ZB-10.'
     }, { timeout: 15000 }));
     expect(screen.getByText('Sent to ZingBite admin.')).toBeInTheDocument();
+  });
+
+  test('lets super admin send a mailbox message to a user', async () => {
+    renderMailbox({ ...user, role: 'super_admin' });
+
+    expect(await screen.findByRole('heading', { name: 'Mailbox' })).toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText('Recipient'), {
+      target: { value: 'mira@example.com' }
+    });
+    fireEvent.change(screen.getByLabelText('Subject'), {
+      target: { value: 'Refund update' }
+    });
+    fireEvent.change(screen.getByLabelText('Message'), {
+      target: { value: 'Your refund has been issued.' }
+    });
+    fireEvent.click(screen.getByRole('button', { name: /send to user/i }));
+
+    await waitFor(() => expect(axios.post).toHaveBeenCalledWith('/api/emails', {
+      action: 'sendToUser',
+      recipient: 'mira@example.com',
+      subject: 'Refund update',
+      message: 'Your refund has been issued.'
+    }, { timeout: 15000 }));
+    expect(screen.getByText('Sent to user.')).toBeInTheDocument();
+  });
+
+  test('filters mailbox records from the stat buttons', async () => {
+    axios.get.mockResolvedValueOnce({
+      data: [
+        { id: 1, userId: 7, recipientEmail: 'mira@example.com', subject: 'Sent receipt', body: 'Delivered', status: 'SENT', sentDate: '2026-07-16 10:00:00' },
+        { id: 2, userId: 7, recipientEmail: 'mira@example.com', subject: 'Failed alert', body: 'Needs a retry', status: 'FAILED', sentDate: '2026-07-16 10:05:00' },
+        { id: 3, userId: 7, recipientEmail: 'mira@example.com', subject: 'Queued note', body: 'Waiting', status: 'PENDING', sentDate: '2026-07-16 10:10:00' }
+      ]
+    });
+
+    renderMailbox();
+
+    expect(await screen.findByText('Sent receipt')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /sent 1/i }));
+
+    expect(screen.getByText('Sent receipt')).toBeInTheDocument();
+    expect(screen.queryByText('Failed alert')).not.toBeInTheDocument();
+    expect(screen.queryByText('Queued note')).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /attention 1/i }));
+
+    expect(screen.getByText('Failed alert')).toBeInTheDocument();
+    expect(screen.queryByText('Sent receipt')).not.toBeInTheDocument();
+    expect(screen.queryByText('Queued note')).not.toBeInTheDocument();
   });
 });

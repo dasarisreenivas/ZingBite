@@ -3,18 +3,23 @@ package com.app.zingbiteServlets;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import java.io.IOException;
 import java.io.BufferedReader;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
 import java.text.SimpleDateFormat;
 import java.util.Date;
 import java.util.List;
+import java.util.Locale;
 
 import jakarta.servlet.ServletException;
+import jakarta.servlet.annotation.MultipartConfig;
 import jakarta.servlet.annotation.WebServlet;
 import jakarta.servlet.http.HttpServlet;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpSession;
+import jakarta.servlet.http.Part;
 
 import org.hibernate.Session;
 import org.hibernate.Transaction;
@@ -33,10 +38,12 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 
 @WebServlet("/api/careers")
+@MultipartConfig(maxFileSize = 5 * 1024 * 1024, maxRequestSize = 6 * 1024 * 1024)
 public class CareersServlet extends HttpServlet {
     private static final Logger LOGGER = LoggerFactory.getLogger(CareersServlet.class);
 
     private static final long serialVersionUID = 1L;
+    private static final long MAX_RESUME_BYTES = 5 * 1024 * 1024;
 
     // Global jobs list cache: 5 minutes fresh (TTL), 15 minutes stale (SWR)
     public static final LRUCache<String, List<Job>> jobsCache = new LRUCache<>(1, 5 * 60 * 1000, 15 * 60 * 1000);
@@ -52,6 +59,11 @@ public class CareersServlet extends HttpServlet {
         if (action == null) action = "jobs";
 
         Gson gson = new Gson();
+
+        if ("resume".equals(action)) {
+            serveResume(req, resp);
+            return;
+        }
 
         if ("jobs".equals(action)) {
             try {
@@ -172,10 +184,14 @@ public class CareersServlet extends HttpServlet {
         User user = (User) session.getAttribute("loggedInUser");
 
         try {
-            BufferedReader reader = req.getReader();
-            JsonObject requestBody = JsonParser.parseReader(reader).getAsJsonObject();
+            boolean multipart = isMultipart(req);
+            JsonObject requestBody = null;
+            if (!multipart) {
+                BufferedReader reader = req.getReader();
+                requestBody = JsonParser.parseReader(reader).getAsJsonObject();
+            }
 
-            String action = requestBody.has("action") ? requestBody.get("action").getAsString() : "";
+            String action = multipart ? getFormValue(req, "action") : (requestBody.has("action") ? requestBody.get("action").getAsString() : "");
             if ("clearCache".equals(action)) {
                 if (!"super_admin".equals(user.getRole())) {
                     resp.setStatus(HttpServletResponse.SC_FORBIDDEN);
@@ -187,16 +203,27 @@ public class CareersServlet extends HttpServlet {
                 return;
             }
 
-            int jobId = requestBody.get("jobId").getAsInt();
-            String name = SanitizationUtils.escapeHtml(requestBody.get("name").getAsString());
-            String email = requestBody.get("email").getAsString().trim().toLowerCase();
-            String phone = requestBody.get("phone").getAsString().trim();
-            String resumeUrl = SanitizationUtils.requireHttpsUrl(
-                    requestBody.has("resumeUrl")
-                            ? requestBody.get("resumeUrl").getAsString()
-                            : "https://zingbite.com/resumes/demo.pdf");
-            String city = requestBody.has("city") && !requestBody.get("city").isJsonNull() ? SanitizationUtils.escapeHtml(requestBody.get("city").getAsString()) : null;
-            String vehicleType = requestBody.has("vehicle") && !requestBody.get("vehicle").isJsonNull() ? SanitizationUtils.escapeHtml(requestBody.get("vehicle").getAsString()) : null;
+            int jobId = Integer.parseInt(multipart ? getFormValue(req, "jobId") : requestBody.get("jobId").getAsString());
+            String name = SanitizationUtils.escapeHtml(multipart ? getFormValue(req, "name") : requestBody.get("name").getAsString());
+            String email = (multipart ? getFormValue(req, "email") : requestBody.get("email").getAsString()).trim().toLowerCase(Locale.ROOT);
+            String phone = (multipart ? getFormValue(req, "phone") : requestBody.get("phone").getAsString()).trim();
+            if (!SanitizationUtils.isTenDigitMobile(phone)) {
+                resp.setStatus(HttpServletResponse.SC_BAD_REQUEST);
+                resp.getWriter().write("{\"error\":\"Mobile number must be exactly 10 digits\"}");
+                return;
+            }
+            Part resumePart = multipart ? req.getPart("resume") : null;
+            if (multipart && !isValidResumePart(resumePart)) {
+                resp.setStatus(HttpServletResponse.SC_BAD_REQUEST);
+                resp.getWriter().write("{\"error\":\"Upload a PDF, DOC, or DOCX resume under 5 MB\"}");
+                return;
+            }
+            String resumeUrl = "";
+            if (!multipart && requestBody.has("resumeUrl") && !requestBody.get("resumeUrl").isJsonNull()) {
+                resumeUrl = SanitizationUtils.requireHttpsUrl(requestBody.get("resumeUrl").getAsString());
+            }
+            String city = !multipart && requestBody.has("city") && !requestBody.get("city").isJsonNull() ? SanitizationUtils.escapeHtml(requestBody.get("city").getAsString()) : null;
+            String vehicleType = !multipart && requestBody.has("vehicle") && !requestBody.get("vehicle").isJsonNull() ? SanitizationUtils.escapeHtml(requestBody.get("vehicle").getAsString()) : null;
 
             // Rate limit: check if already applied for this job
             try (Session checkSession = DBUtils.openSession()) {
@@ -229,6 +256,17 @@ public class CareersServlet extends HttpServlet {
             try (Session hibernateSession = DBUtils.openSession()) {
                 tx = hibernateSession.beginTransaction();
                 hibernateSession.persist(app);
+                hibernateSession.flush();
+
+                if (resumePart != null) {
+                    app.setResumeFileName("application-" + app.getId() + getResumeExtension(resumePart));
+                    app.setResumeContentType(getResumeContentType(resumePart));
+                    try (InputStream input = resumePart.getInputStream()) {
+                        app.setResumeData(input.readAllBytes());
+                    }
+                    app.setResumeUrl("/zingbite/api/careers?action=resume&id=" + app.getId());
+                    hibernateSession.merge(app);
+                }
 
                 // Update User details if it is a rider application
                 Job job = hibernateSession.get(Job.class, jobId);
@@ -257,6 +295,86 @@ public class CareersServlet extends HttpServlet {
             LOGGER.error("Unexpected servlet error", e);
             resp.setStatus(HttpServletResponse.SC_INTERNAL_SERVER_ERROR);
             resp.getWriter().write("{\"error\":\"Failed to submit application\"}");
+        }
+    }
+
+    private static boolean isMultipart(HttpServletRequest req) {
+        String contentType = req.getContentType();
+        return contentType != null && contentType.toLowerCase(Locale.ROOT).startsWith("multipart/");
+    }
+
+    private static String getFormValue(HttpServletRequest req, String name) {
+        String value = req.getParameter(name);
+        return value == null ? "" : value.trim();
+    }
+
+    private static boolean isValidResumePart(Part part) {
+        if (part == null || part.getSize() <= 0 || part.getSize() > MAX_RESUME_BYTES) return false;
+        return getResumeExtension(part).length() > 0;
+    }
+
+    private static String getResumeExtension(Part part) {
+        String submitted = part.getSubmittedFileName();
+        if (submitted == null) return "";
+        String lower = submitted.toLowerCase(Locale.ROOT);
+        if (lower.endsWith(".pdf")) return ".pdf";
+        if (lower.endsWith(".doc")) return ".doc";
+        if (lower.endsWith(".docx")) return ".docx";
+        return "";
+    }
+
+    private static String getResumeContentType(Part part) {
+        String extension = getResumeExtension(part);
+        if (".pdf".equals(extension)) return "application/pdf";
+        if (".doc".equals(extension)) return "application/msword";
+        if (".docx".equals(extension)) return "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+        return "application/octet-stream";
+    }
+
+    private void serveResume(HttpServletRequest req, HttpServletResponse resp) throws IOException {
+        HttpSession session = req.getSession(false);
+        if (session == null || session.getAttribute("loggedInUser") == null) {
+            resp.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
+            return;
+        }
+
+        User user = (User) session.getAttribute("loggedInUser");
+        int appId;
+        try {
+            appId = Integer.parseInt(req.getParameter("id"));
+        } catch (RuntimeException error) {
+            resp.setStatus(HttpServletResponse.SC_BAD_REQUEST);
+            return;
+        }
+
+        byte[] resumeData;
+        String fileName;
+        String contentType;
+        try (Session hibernateSession = DBUtils.openSession()) {
+            Application app = hibernateSession.get(Application.class, appId);
+            if (app == null) {
+                resp.setStatus(HttpServletResponse.SC_NOT_FOUND);
+                return;
+            }
+            if (!"super_admin".equals(user.getRole()) && app.getUserId() != user.getUserID()) {
+                resp.setStatus(HttpServletResponse.SC_FORBIDDEN);
+                return;
+            }
+            resumeData = app.getResumeData();
+            fileName = app.getResumeFileName() != null ? app.getResumeFileName() : "application-" + appId + ".pdf";
+            contentType = app.getResumeContentType() != null ? app.getResumeContentType() : "application/octet-stream";
+        }
+
+        if (resumeData == null || resumeData.length == 0) {
+            resp.setStatus(HttpServletResponse.SC_NOT_FOUND);
+            return;
+        }
+
+        resp.setContentType(contentType);
+        resp.setHeader("Content-Disposition", "inline; filename=\"" + fileName + "\"");
+        resp.setContentLengthLong(resumeData.length);
+        try (OutputStream output = resp.getOutputStream()) {
+            output.write(resumeData);
         }
     }
 }

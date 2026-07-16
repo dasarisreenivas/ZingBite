@@ -17,7 +17,7 @@ import com.app.zingbitemodels.User;
 import com.app.zingbiteutils.DBUtils;
 import com.app.zingbiteutils.AuthorizationUtils;
 import com.app.zingbiteutils.EmailService;
-import com.app.zingbiteutils.SanitizationUtils;
+import com.app.zingbiteutils.EmailTemplates;
 import com.google.gson.Gson;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
@@ -44,7 +44,8 @@ public class EmailServlet extends HttpServlet {
         }
 
         String allParam = req.getParameter("all");
-        boolean fetchAll = "true".equalsIgnoreCase(allParam) && "super_admin".equalsIgnoreCase(user.getRole());
+        boolean isSuperAdmin = "super_admin".equalsIgnoreCase(user.getRole());
+        boolean fetchAll = "true".equalsIgnoreCase(allParam) && isSuperAdmin;
 
         try (Session dbSession = DBUtils.openSession()) {
             List<EmailNotification> emails;
@@ -52,6 +53,19 @@ public class EmailServlet extends HttpServlet {
                 Query<EmailNotification> q = dbSession.createQuery(
                     "from EmailNotification order by id desc", EmailNotification.class
                 );
+                q.setMaxResults(100);
+                emails = q.list();
+            } else if (isSuperAdmin) {
+                Query<EmailNotification> q = dbSession.createQuery(
+                    "from EmailNotification e "
+                        + "where e.userId = :userId "
+                        + "or e.recipientEmail in ("
+                        + "select u.email from User u where u.role = :role and u.email is not null"
+                        + ") order by e.id desc",
+                    EmailNotification.class
+                );
+                q.setParameter("userId", user.getUserID());
+                q.setParameter("role", "super_admin");
                 q.setMaxResults(100);
                 emails = q.list();
             } else {
@@ -87,7 +101,9 @@ public class EmailServlet extends HttpServlet {
         try {
             JsonObject requestBody = JsonParser.parseReader(req.getReader()).getAsJsonObject();
             String action = requestBody.has("action") ? requestBody.get("action").getAsString() : "";
-            if (!"sendToAdmin".equals(action)) {
+            boolean sendToAdmin = "sendToAdmin".equals(action);
+            boolean sendToUser = "sendToUser".equals(action);
+            if (!sendToAdmin && !sendToUser) {
                 writeError(resp, HttpServletResponse.SC_BAD_REQUEST, "Unsupported mailbox action.");
                 return;
             }
@@ -103,22 +119,48 @@ public class EmailServlet extends HttpServlet {
                 return;
             }
 
-            User admin = findZingBiteAdmin();
-            if (admin == null || admin.getEmail() == null || admin.getEmail().trim().isEmpty()) {
-                writeError(resp, HttpServletResponse.SC_SERVICE_UNAVAILABLE, "ZingBite admin mailbox is not configured.");
+            if (sendToAdmin) {
+                User admin = findZingBiteAdmin();
+                if (admin == null || admin.getEmail() == null || admin.getEmail().trim().isEmpty()) {
+                    writeError(resp, HttpServletResponse.SC_SERVICE_UNAVAILABLE, "ZingBite admin mailbox is not configured.");
+                    return;
+                }
+
+                EmailService.sendEmailAsync(
+                    admin.getUserID(),
+                    admin.getEmail().trim(),
+                    "[Mailbox] " + subject,
+                    buildAdminMailBody(user, subject, message)
+                );
+
+                JsonObject response = new JsonObject();
+                response.addProperty("success", true);
+                response.addProperty("message", "Sent to ZingBite admin.");
+                resp.setStatus(HttpServletResponse.SC_ACCEPTED);
+                resp.getWriter().write(response.toString());
                 return;
             }
 
+            if (!"super_admin".equals(user.getRole())) {
+                writeError(resp, HttpServletResponse.SC_FORBIDDEN, "Only super admins can send mailbox replies.");
+                return;
+            }
+            String recipient = requestBody.has("recipient") ? requestBody.get("recipient").getAsString().trim() : "";
+            User recipientUser = findUserByRecipient(recipient);
+            if (recipientUser == null || recipientUser.getEmail() == null || recipientUser.getEmail().trim().isEmpty()) {
+                writeError(resp, HttpServletResponse.SC_BAD_REQUEST, "Recipient user was not found or has no email.");
+                return;
+            }
             EmailService.sendEmailAsync(
-                admin.getUserID(),
-                admin.getEmail().trim(),
-                "[Mailbox] " + subject,
-                buildAdminMailBody(user, subject, message)
+                recipientUser.getUserID(),
+                recipientUser.getEmail().trim(),
+                "[ZingBite Admin] " + subject,
+                buildUserMailBody(user, subject, message)
             );
 
             JsonObject response = new JsonObject();
             response.addProperty("success", true);
-            response.addProperty("message", "Sent to ZingBite admin.");
+            response.addProperty("message", "Sent to user.");
             resp.setStatus(HttpServletResponse.SC_ACCEPTED);
             resp.getWriter().write(response.toString());
         } catch (Exception e) {
@@ -144,22 +186,53 @@ public class EmailServlet extends HttpServlet {
         return null;
     }
 
-    private String buildAdminMailBody(User sender, String subject, String message) {
-        String senderName = SanitizationUtils.escapeHtml(
-            sender.getUserName() != null && !sender.getUserName().trim().isEmpty()
-                ? sender.getUserName().trim()
-                : "ZingBite user #" + sender.getUserID()
-        );
-        String senderEmail = SanitizationUtils.escapeHtml(sender.getEmail() == null ? "No email on account" : sender.getEmail());
-        String safeSubject = SanitizationUtils.escapeHtml(subject);
-        String safeMessage = SanitizationUtils.escapeHtml(message).replace("\n", "<br/>");
+    private User findUserByRecipient(String recipient) {
+        if (recipient == null || recipient.trim().isEmpty()) {
+            return null;
+        }
 
-        return "<h2>Mailbox message for ZingBite admin</h2>"
-            + "<p><b>From:</b> " + senderName + " (" + senderEmail + ")</p>"
-            + "<p><b>Subject:</b> " + safeSubject + "</p>"
-            + "<div style=\"margin-top:16px;padding:16px;border:1px solid #eee;border-radius:8px;line-height:1.6;\">"
-            + safeMessage
-            + "</div>";
+        try (Session dbSession = DBUtils.openSession()) {
+            String value = recipient.trim();
+            if (value.matches("\\d+")) {
+                return dbSession.get(User.class, Integer.parseInt(value));
+            }
+
+            Query<User> q = dbSession.createQuery(
+                "from User where lower(email) = :email", User.class
+            );
+            q.setParameter("email", value.toLowerCase());
+            q.setMaxResults(1);
+            return q.uniqueResult();
+        }
+    }
+
+    private String buildAdminMailBody(User sender, String subject, String message) {
+        String senderName = sender.getUserName() != null && !sender.getUserName().trim().isEmpty()
+            ? sender.getUserName().trim()
+            : "ZingBite user #" + sender.getUserID();
+        String senderEmail = sender.getEmail() == null ? "No email on account" : sender.getEmail();
+
+        return EmailTemplates.mailboxMessage(
+            "Mailbox message for ZingBite admin",
+            "Mailbox message for ZingBite admin",
+            senderName + " (" + senderEmail + ")",
+            subject,
+            message
+        );
+    }
+
+    private String buildUserMailBody(User admin, String subject, String message) {
+        String senderName = admin.getUserName() != null && !admin.getUserName().trim().isEmpty()
+            ? admin.getUserName().trim()
+            : "ZingBite admin";
+
+        return EmailTemplates.mailboxMessage(
+            "Message from ZingBite admin",
+            "Message from ZingBite admin",
+            senderName,
+            subject,
+            message
+        );
     }
 
     private void writeError(HttpServletResponse resp, int status, String message) throws IOException {

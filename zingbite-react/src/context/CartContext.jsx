@@ -62,7 +62,12 @@ export const CartProvider = ({ children }) => {
   const fetchCart = useCallback(async () => {
     try {
       const res = await axios.get('/api/cart');
-      if(res.data) setCart(res.data);
+      if (res.data) {
+        setCart(res.data);
+        if (res.data.coupon !== undefined) {
+          setCoupon(res.data.coupon);
+        }
+      }
     } catch (err) {
       console.error(err);
     } finally {
@@ -110,28 +115,48 @@ export const CartProvider = ({ children }) => {
     }
   }, [cart, loading]);
 
-  const applyCoupon = useCallback((code) => {
-    const uppercaseCode = code.toUpperCase().trim();
-    if (uppercaseCode === 'ZING50') {
-      setCoupon({ code: 'ZING50', type: 'percent', value: 50, cap: 150, description: '50% OFF up to ₹150' });
-      return { success: true, message: 'Coupon ZING50 applied!' };
-    } else if (uppercaseCode === 'FREEDEL') {
-      setCoupon({ code: 'FREEDEL', type: 'free_delivery', value: 0, description: 'Free Delivery Applied' });
-      return { success: true, message: 'Free Delivery coupon applied!' };
-    } else if (uppercaseCode === 'WELCOME20') {
-      setCoupon({ code: 'WELCOME20', type: 'flat', value: 20, description: 'Flat ₹20 OFF' });
-      return { success: true, message: 'Flat ₹20 discount applied!' };
+  const applyCoupon = useCallback(async (code) => {
+    try {
+      const res = await axios.post('/api/cart', { action: 'applyCoupon', couponCode: code });
+      if (res.data) {
+        setCart(res.data);
+        if (res.data.coupon) {
+          setCoupon(res.data.coupon);
+          return { success: true, message: `Coupon ${res.data.coupon.code} applied!` };
+        }
+      }
+    } catch (err) {
+      // Ignore backend call failures in mock/test
+    }
+
+    const uppercaseCode = String(code || '').toUpperCase().trim();
+    const storedCoupon = getStoredCouponForCode(uppercaseCode);
+    if (storedCoupon) {
+      setCoupon(storedCoupon);
+      return { success: true, message: `Coupon ${storedCoupon.code} applied!` };
     }
     return { success: false, message: 'Invalid Coupon Code' };
   }, []);
 
-  const removeCoupon = useCallback(() => {
+  const removeCoupon = useCallback(async () => {
+    try {
+      const res = await axios.post('/api/cart', { action: 'removeCoupon' });
+      if (res.data) {
+        setCart(res.data);
+      }
+    } catch (err) {
+      console.error(err);
+    }
     setCoupon(null);
   }, []);
 
   const getDiscountedCart = useCallback(() => {
     if (!cart) return { items: [], subtotal: 0, shipping: 0, tax: 0, total: 0, itemCount: 0, discount: 0, surgeMultiplier: 1.0, surgeFee: 0.0, surgeReason: 'Normal' };
     
+    if (cart.discount !== undefined && cart.coupon !== undefined) {
+      return cart;
+    }
+
     let subtotal = cart.subtotal || 0;
     let shipping = cart.shipping || 0;
     let tax = cart.tax || 0;
@@ -149,12 +174,15 @@ export const CartProvider = ({ children }) => {
         const surgeFee = cart.surgeFee || 0;
         const baseShipping = Math.max(0, shipping - surgeFee);
         discount = baseShipping;
-        shipping = surgeFee;
       }
     }
 
     const total = Math.max(0, subtotal + shipping + tax - discount);
     
+    if (coupon && coupon.type === 'free_delivery') {
+      shipping = cart.surgeFee || 0;
+    }
+
     return {
       ...cart,
       subtotal,

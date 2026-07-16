@@ -107,6 +107,8 @@ describe('CartProvider coupon persistence', () => {
     await waitFor(() => {
       expect(window.localStorage.getItem(COUPON_STORAGE_KEY)).toBe(JSON.stringify({ code: 'FREEDEL' }));
     });
+    expect(screen.getByTestId('discount')).toHaveTextContent('40');
+    expect(screen.getByTestId('total')).toHaveTextContent('420');
 
     fireEvent.click(screen.getByRole('button', { name: 'Remove coupon' }));
 

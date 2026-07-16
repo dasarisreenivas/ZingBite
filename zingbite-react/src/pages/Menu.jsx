@@ -75,7 +75,9 @@ const Menu = () => {
       groupWsRef.current.close();
     }
     const wsProtocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-    const host = window.location.port === '5173' ? 'localhost:8090' : window.location.host;
+    const host = import.meta.env.VITE_BACKEND_URL
+      ? import.meta.env.VITE_BACKEND_URL.replace(/^https?:\/\//, '')
+      : (window.location.port === '5173' ? 'localhost:8090' : window.location.host);
     const wsUrl = `${wsProtocol}//${host}/zingbite/api/ws/group-order/${roomId}/${user?.userID}`;
     console.log("[ZingBite GroupWS] Connecting to:", wsUrl);
     const ws = new WebSocket(wsUrl);

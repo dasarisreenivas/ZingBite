@@ -133,6 +133,29 @@
   margin: 8px 0 0;
 }
 
+.review-owner-reply {
+  margin-top: 12px;
+  padding: 12px 14px;
+  border-left: 3px solid var(--brand-red);
+  border-radius: 8px;
+  background: rgba(247, 55, 79, 0.05);
+}
+
+.review-owner-reply strong {
+  display: block;
+  margin-bottom: 4px;
+  color: var(--brand-red);
+  font-size: 0.76rem;
+  text-transform: uppercase;
+}
+
+.review-owner-reply p {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 0.86rem;
+  line-height: 1.5;
+}
+
 /* Review Form */
 .review-form-box {
   background: var(--bg-surface);

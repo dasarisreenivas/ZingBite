@@ -249,7 +249,7 @@ const Footer = () => {
             <Link to="/about-us" className="footer-link">
               About Us <ArrowUpRight size={12} className="link-arrow" />
             </Link>
-            <Link to="/info/careers" className="footer-link">
+            <Link to="/careers" className="footer-link">
               Careers <ArrowUpRight size={12} className="link-arrow" />
             </Link>
             <Link to="/team" className="footer-link">

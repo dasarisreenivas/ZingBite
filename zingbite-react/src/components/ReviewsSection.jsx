@@ -176,6 +176,12 @@ export default function ReviewsSection({ restaurantId }) {
                   </span>
                 </div>
                 <p className="review-text">{r.reviewText}</p>
+                {r.restaurantReply && (
+                  <div className="review-owner-reply">
+                    <strong>Restaurant reply</strong>
+                    <p>{r.restaurantReply}</p>
+                  </div>
+                )}
               </div>
             </div>
           ))

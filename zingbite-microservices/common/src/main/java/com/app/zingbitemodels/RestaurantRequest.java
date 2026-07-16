@@ -21,6 +21,18 @@ public class RestaurantRequest implements Serializable {
     @Column(name = "restaurantName")
     private String restaurantName;
 
+    @Column(name = "ownerName")
+    private String ownerName;
+
+    @Column(name = "contactEmail")
+    private String contactEmail;
+
+    @Column(name = "contactPhone")
+    private String contactPhone;
+
+    @Column(name = "city")
+    private String city;
+
     @Column(name = "cuisineType")
     private String cuisineType;
 
@@ -59,8 +71,19 @@ public class RestaurantRequest implements Serializable {
 
     public RestaurantRequest(String restaurantName, String cuisineType, String address, String deliveryTime,
             String imagePath, String licenseNo, String aadhaarNo, String gstNo, int adminId, String submittedDate) {
+        this(restaurantName, null, null, null, null, cuisineType, address, deliveryTime,
+                imagePath, licenseNo, aadhaarNo, gstNo, adminId, submittedDate);
+    }
+
+    public RestaurantRequest(String restaurantName, String ownerName, String contactEmail, String contactPhone,
+            String city, String cuisineType, String address, String deliveryTime, String imagePath,
+            String licenseNo, String aadhaarNo, String gstNo, int adminId, String submittedDate) {
         super();
         this.restaurantName = restaurantName;
+        this.ownerName = ownerName;
+        this.contactEmail = contactEmail;
+        this.contactPhone = contactPhone;
+        this.city = city;
         this.cuisineType = cuisineType;
         this.address = address;
         this.deliveryTime = deliveryTime != null ? deliveryTime : "30 mins";
@@ -87,6 +110,38 @@ public class RestaurantRequest implements Serializable {
 
     public void setRestaurantName(String restaurantName) {
         this.restaurantName = restaurantName;
+    }
+
+    public String getOwnerName() {
+        return ownerName;
+    }
+
+    public void setOwnerName(String ownerName) {
+        this.ownerName = ownerName;
+    }
+
+    public String getContactEmail() {
+        return contactEmail;
+    }
+
+    public void setContactEmail(String contactEmail) {
+        this.contactEmail = contactEmail;
+    }
+
+    public String getContactPhone() {
+        return contactPhone;
+    }
+
+    public void setContactPhone(String contactPhone) {
+        this.contactPhone = contactPhone;
+    }
+
+    public String getCity() {
+        return city;
+    }
+
+    public void setCity(String city) {
+        this.city = city;
     }
 
     public String getCuisineType() {

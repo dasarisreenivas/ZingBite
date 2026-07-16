@@ -33,6 +33,9 @@ const VRPDashboard = React.lazy(() => import('./pages/VRPDashboard'));
 const SDUIDashboard = React.lazy(() => import('./pages/SDUIDashboard'));
 const NotFound = React.lazy(() => import('./pages/NotFound'));
 const Wishlist = React.lazy(() => import('./pages/Wishlist'));
+const PartnerWithUs = React.lazy(() => import('./pages/PartnerWithUs'));
+const RideWithUs = React.lazy(() => import('./pages/RideWithUs'));
+const JobApply = React.lazy(() => import('./pages/JobApply'));
 
 // Scroll to top on route change
 function ScrollToTop() {
@@ -168,8 +171,8 @@ function App() {
                             <Route path="/blog" element={<Info />} />
                             <Route path="/help-faq" element={<Info />} />
                             <Route path="/contact-us" element={<Info />} />
-                            <Route path="/partner-with-us" element={<Info />} />
-                            <Route path="/ride-with-us" element={<Info />} />
+                            <Route path="/partner-with-us" element={<PartnerWithUs />} />
+                            <Route path="/ride-with-us" element={<RideWithUs />} />
                             <Route path="/terms" element={<Info />} />
                             <Route path="/privacy" element={<Info />} />
                             <Route path="/cookies" element={<Info />} />
@@ -181,6 +184,8 @@ function App() {
                             <Route path="/mail-inbox" element={<ProtectedRoute><Mailbox /></ProtectedRoute>} />
                             <Route path="/track-order" element={<ProtectedRoute><OrderTracking /></ProtectedRoute>} />
                             <Route path="/careers" element={<ProtectedRoute><CareerPortal /></ProtectedRoute>} />
+                            <Route path="/careers/jobs/:jobId" element={<ProtectedRoute><CareerPortal /></ProtectedRoute>} />
+                            <Route path="/careers/jobs/:jobId/apply" element={<ProtectedRoute><JobApply /></ProtectedRoute>} />
                             <Route path="/delivery" element={<ProtectedRoute allowedRoles={['delivery_partner']}><DeliveryDashboard /></ProtectedRoute>} />
                             <Route path="/restaurant-admin" element={<ProtectedRoute allowedRoles={['restaurant_admin']}><RestaurantDashboard /></ProtectedRoute>} />
                             <Route path="/admin" element={<ProtectedRoute allowedRoles={['super_admin']}><SuperAdminDashboard /></ProtectedRoute>} />

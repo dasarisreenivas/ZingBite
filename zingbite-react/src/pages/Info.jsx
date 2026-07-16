@@ -561,298 +561,37 @@ const InfoPage = () => {
 
       case 'partner-with-us':
         return (
-          <div className="info-content-pane">
-            <h2>Partner With Us</h2>
-            <p className="section-desc">Join ZingBite as a restaurant partner to reach thousands of local customers, streamline operations, and scale your brand.</p>
-
-            <div className="contact-split">
-              <div className="contact-info">
-                <h3>Why Partner with Us?</h3>
-                <ul className="benefits-list">
-                  <li><strong>Increase Sales:</strong> Tap into our wide network of active diners looking for delicious meals.</li>
-                  <li><strong>Dedicated Logistics:</strong> Focus on preparing culinary delicacies while we handle the delivery.</li>
-                  <li><strong>Growth Insights:</strong> Gain access to custom dashboards to analyze sales, metrics, and trends.</li>
-                </ul>
-              </div>
-
-              <div className="contact-form-container" id="partner-with-us-form">
-                {!user ? (
-                  <div className="login-prompt-card" style={{ padding: '32px 20px', border: '2px dashed var(--border-medium)', borderRadius: 'var(--radius-md)', textAlign: 'center', background: 'var(--bg-surface)' }}>
-                    <AlertCircle size={36} style={{ color: 'var(--brand-red)', margin: '0 auto 12px' }} />
-                    <h4 style={{ fontSize: '1.15rem', fontWeight: 700, marginBottom: '8px', color: 'var(--text-primary)' }}>Login Required</h4>
-                    <p style={{ fontSize: '0.9rem', color: 'var(--text-secondary)', marginBottom: '20px', lineHeight: '1.5' }}>
-                      Please log in with your ZingBite account to register a restaurant.
-                    </p>
-                    <button type="button" onClick={() => navigate('/login?redirect=/partner-with-us')} className="form-submit-btn" style={{ display: 'inline-block', textDecoration: 'none', textAlign: 'center', width: 'auto', padding: '10px 24px', fontWeight: 600, border: 'none', cursor: 'pointer', color: '#fff' }}>
-                      Log In to Apply
-                    </button>
-                  </div>
-                ) : partnerSubmitted ? (
-                  <div className="form-success" style={{ textAlign: 'center', padding: '32px 20px', background: 'var(--bg-surface)', border: '1px solid var(--border-medium)', borderRadius: 'var(--radius-md)' }}>
-                    <CheckCircle size={48} style={{ color: 'var(--success)', margin: '0 auto 16px' }} />
-                    <h3 style={{ fontSize: '1.4rem', fontWeight: 800, marginBottom: '8px' }}>Application Submitted!</h3>
-                    <p style={{ color: 'var(--text-secondary)', marginBottom: '24px', lineHeight: 1.5 }}>Our merchant team will review your application and reach out within 2 business days.</p>
-                    <button type="button" onClick={() => navigate('/')} className="form-submit-btn" style={{ display: 'inline-block', textDecoration: 'none', textAlign: 'center', width: 'auto', padding: '12px 28px', fontWeight: 700, border: 'none', cursor: 'pointer', color: '#fff' }}>
-                      Back to Home
-                    </button>
-                  </div>
-                ) : (
-                  <form onSubmit={handlePartnerSubmit} className="info-form">
-                    <div className="form-group">
-                      <label>Restaurant Name</label>
-                      <input 
-                        type="text" 
-                        required 
-                        value={partnerForm.restName}
-                        onChange={e => setPartnerForm({...partnerForm, restName: e.target.value})}
-                      />
-                    </div>
-                    <div className="form-group">
-                      <label>Owner Name</label>
-                      <input 
-                        type="text" 
-                        required 
-                        value={partnerForm.owner}
-                        onChange={e => setPartnerForm({...partnerForm, owner: e.target.value})}
-                      />
-                    </div>
-                    <div className="form-group">
-                      <label>Cuisine Type</label>
-                      <input 
-                        type="text" 
-                        required 
-                        placeholder="e.g., Chinese, Italian, Indian"
-                        value={partnerForm.cuisine}
-                        onChange={e => setPartnerForm({...partnerForm, cuisine: e.target.value})}
-                      />
-                    </div>
-                    <div className="form-group">
-                      <label>Email Address</label>
-                      <input 
-                        type="email" 
-                        required 
-                        value={partnerForm.email}
-                        onChange={e => setPartnerForm({...partnerForm, email: e.target.value})}
-                      />
-                    </div>
-                    <div className="form-group">
-                      <label>Mobile Number</label>
-                      <input 
-                        type="tel" 
-                        required 
-                        value={partnerForm.phone}
-                        onChange={e => setPartnerForm({...partnerForm, phone: e.target.value})}
-                      />
-                    </div>
-                    <div className="form-row-3" style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '10px' }}>
-                      <div className="form-group">
-                        <label>License No</label>
-                        <input 
-                          type="text" 
-                          required 
-                          placeholder="FSSAI License"
-                          value={partnerForm.licenseNo}
-                          onChange={e => setPartnerForm({...partnerForm, licenseNo: e.target.value})}
-                        />
-                      </div>
-                      <div className="form-group">
-                        <label>Aadhaar No</label>
-                        <input 
-                          type="text" 
-                          required 
-                          placeholder="Owner Aadhaar"
-                          value={partnerForm.aadhaarNo}
-                          onChange={e => setPartnerForm({...partnerForm, aadhaarNo: e.target.value})}
-                        />
-                      </div>
-                      <div className="form-group">
-                        <label>GST Number</label>
-                        <input 
-                          type="text" 
-                          required 
-                          placeholder="GSTIN"
-                          value={partnerForm.gstNo}
-                          onChange={e => setPartnerForm({...partnerForm, gstNo: e.target.value})}
-                        />
-                      </div>
-                    </div>
-                    <div className="form-group">
-                      <label>Restaurant Address</label>
-                      <input 
-                        type="text" 
-                        required 
-                        placeholder="Select location or enter manually"
-                        value={partnerForm.address}
-                        onChange={e => setPartnerForm({...partnerForm, address: e.target.value})}
-                      />
-                    </div>
-                    <div style={{ marginTop: '8px', display: 'flex', flexDirection: 'column', gap: '8px', marginBottom: '16px' }}>
-                      <button 
-                        type="button"
-                        onClick={detectLocation}
-                        style={{
-                          alignSelf: 'flex-start',
-                          padding: '8px 14px',
-                          fontSize: '0.8rem',
-                          fontWeight: 700,
-                          background: 'var(--brand-red)',
-                          color: 'white',
-                          border: 'none',
-                          borderRadius: '4px',
-                          cursor: 'pointer',
-                          display: 'flex',
-                          alignItems: 'center',
-                          gap: '4px'
-                        }}
-                      >
-                        <MapPin size={12} /> {geocoding ? 'Detecting Location...' : 'Auto-Detect Restaurant Location'}
-                      </button>
-                      <div 
-                        ref={mapRef} 
-                        style={{ 
-                          height: '180px', 
-                          borderRadius: 'var(--radius-sm)', 
-                          border: '1px solid var(--border-medium)',
-                          zIndex: 1
-                        }} 
-                      />
-                    </div>
-                    <button type="submit" className="form-submit-btn" disabled={partnerSubmitting}>
-                      {partnerSubmitting ? (
-                        <><Loader size={16} style={{ animation: 'spin 1s linear infinite', display: 'inline-block', verticalAlign: 'middle', marginRight: '6px' }} /> Registering...</>
-                      ) : (
-                        <><Building2 size={16} /> REGISTER RESTAURANT</>
-                      )}
-                    </button>
-                  </form>
-                )}
-              </div>
-            </div>
+          <div className="info-content-pane" style={{ textAlign: 'center', padding: '60px 20px', fontFamily: "'Outfit', sans-serif" }}>
+            <Building2 size={48} style={{ color: 'var(--brand-red)', marginBottom: '20px', margin: '0 auto' }} />
+            <h2 style={{ fontSize: '1.8rem', fontWeight: 800, color: 'white', marginBottom: '12px' }}>Partner with ZingBite</h2>
+            <p style={{ color: 'var(--text-secondary)', maxWidth: '600px', margin: '0 auto 24px', lineHeight: '1.6' }}>
+              We have launched a brand new, dedicated Merchant Partnership onboarding portal! Join 500+ active kitchens and expand your sales.
+            </p>
+            <button
+              onClick={() => navigate('/partner-with-us')}
+              className="form-submit-btn"
+              style={{ display: 'inline-block', width: 'auto', padding: '12px 30px', fontWeight: 'bold', border: 'none', borderRadius: '8px', cursor: 'pointer', color: '#fff', background: 'var(--brand-red)' }}
+            >
+              Go to Partnership Portal
+            </button>
           </div>
         );
 
       case 'ride-with-us':
         return (
-          <div className="info-content-pane">
-            <h2>Ride With Us</h2>
-            <p className="section-desc">Join our fleet as a delivery partner. Get flexible work hours, attractive weekly payouts, and insurance coverage.</p>
-
-            <div className="contact-split">
-              <div className="contact-info">
-                <h3>Delivery Partner Perks</h3>
-                <ul className="benefits-list">
-                  <li><strong>Weekly Earnings:</strong> Direct deposit of your delivery earnings plus tips into your bank account.</li>
-                  <li><strong>Flexible Schedule:</strong> Choose your own shifts (Part-time, Full-time, Weekends only).</li>
-                  <li><strong>Insurance Cover:</strong> Group medical and accident cover for active delivery partners.</li>
-                </ul>
-              </div>
-
-              <div className="contact-form-container" id="ride-with-us-form">
-                {!user ? (
-                  <div className="login-prompt-card" style={{ padding: '32px 20px', border: '2px dashed var(--border-medium)', borderRadius: 'var(--radius-md)', textAlign: 'center', background: 'var(--bg-surface)' }}>
-                    <AlertCircle size={36} style={{ color: 'var(--brand-red)', margin: '0 auto 12px' }} />
-                    <h4 style={{ fontSize: '1.15rem', fontWeight: 700, marginBottom: '8px', color: 'var(--text-primary)' }}>Login Required</h4>
-                    <p style={{ fontSize: '0.9rem', color: 'var(--text-secondary)', marginBottom: '20px', lineHeight: '1.5' }}>
-                      Please log in with your ZingBite account to register as a delivery rider.
-                    </p>
-                    <button type="button" onClick={() => navigate('/login?redirect=/ride-with-us')} className="form-submit-btn" style={{ display: 'inline-block', textDecoration: 'none', textAlign: 'center', width: 'auto', padding: '10px 24px', fontWeight: 600, border: 'none', cursor: 'pointer', color: '#fff' }}>
-                      Log In to Apply
-                    </button>
-                  </div>
-                ) : riderSubmitted ? (
-                  <div className="form-success" style={{ textAlign: 'center', padding: '32px 20px', background: 'var(--bg-surface)', border: '1px solid var(--border-medium)', borderRadius: 'var(--radius-md)' }}>
-                    <CheckCircle size={48} style={{ color: 'var(--success)', margin: '0 auto 16px' }} />
-                    <h3 style={{ fontSize: '1.4rem', fontWeight: 800, marginBottom: '8px' }}>Rider Registration Initiated!</h3>
-                    <p style={{ color: 'var(--text-secondary)', marginBottom: '24px', lineHeight: 1.5 }}>We've sent onboarding details to your phone number. You can track your application status in the Career Portal.</p>
-                    <button type="button" onClick={() => navigate('/careers')} className="form-submit-btn" style={{ display: 'inline-block', textDecoration: 'none', textAlign: 'center', width: 'auto', padding: '12px 28px', fontWeight: 700, border: 'none', cursor: 'pointer', color: '#fff' }}>
-                      View Application Status
-                    </button>
-                  </div>
-                ) : (
-                  <form onSubmit={handleRiderSubmit} className="info-form">
-                    <div className="form-group">
-                      <label>Full Name</label>
-                      <input 
-                        type="text" 
-                        required 
-                        value={riderForm.name}
-                        onChange={e => setRiderForm({...riderForm, name: e.target.value})}
-                      />
-                    </div>
-                    <div className="form-group">
-                      <label>Mobile Number</label>
-                      <input 
-                        type="tel" 
-                        required 
-                        value={riderForm.phone}
-                        onChange={e => setRiderForm({...riderForm, phone: e.target.value})}
-                      />
-                    </div>
-                    <div className="form-group">
-                      <label>City / Hub Area</label>
-                      <input 
-                        type="text" 
-                        required 
-                        placeholder="Select location or enter manually"
-                        value={riderForm.city}
-                        onChange={e => setRiderForm({...riderForm, city: e.target.value})}
-                      />
-                    </div>
-                    <div style={{ marginTop: '8px', display: 'flex', flexDirection: 'column', gap: '8px', marginBottom: '16px' }}>
-                      <button 
-                        type="button"
-                        onClick={detectLocation}
-                        style={{
-                          alignSelf: 'flex-start',
-                          padding: '8px 14px',
-                          fontSize: '0.8rem',
-                          fontWeight: 700,
-                          background: 'var(--brand-red)',
-                          color: 'white',
-                          border: 'none',
-                          borderRadius: '4px',
-                          cursor: 'pointer',
-                          display: 'flex',
-                          alignItems: 'center',
-                          gap: '4px'
-                        }}
-                      >
-                        <MapPin size={12} /> {geocoding ? 'Detecting Location...' : 'Auto-Detect City Area'}
-                      </button>
-                      <div 
-                        ref={mapRef} 
-                        style={{ 
-                          height: '150px', 
-                          borderRadius: 'var(--radius-sm)', 
-                          border: '1px solid var(--border-medium)',
-                          zIndex: 1
-                        }} 
-                      />
-                    </div>
-                    <div className="form-group">
-                      <label>Vehicle Type</label>
-                      <select 
-                        value={riderForm.vehicle}
-                        onChange={e => setRiderForm({...riderForm, vehicle: e.target.value})}
-                        className="premium-select"
-                        style={{ width: '100%' }}
-                      >
-                        <option value="bike">Bicycle / Electric Cycle</option>
-                        <option value="motorcycle">Motorcycle / Scooter</option>
-                        <option value="walk">On Foot (Selected zones)</option>
-                      </select>
-                    </div>
-                    <button type="submit" className="form-submit-btn" disabled={riderSubmitting}>
-                      {riderSubmitting ? (
-                        <><Loader size={16} style={{ animation: 'spin 1s linear infinite', display: 'inline-block', verticalAlign: 'middle', marginRight: '6px' }} /> Applying...</>
-                      ) : (
-                        <><Bike size={16} /> APPLY AS RIDER</>
-                      )}
-                    </button>
-                  </form>
-                )}
-              </div>
-            </div>
+          <div className="info-content-pane" style={{ textAlign: 'center', padding: '60px 20px', fontFamily: "'Outfit', sans-serif" }}>
+            <Bike size={48} style={{ color: 'var(--brand-red)', marginBottom: '20px', margin: '0 auto' }} />
+            <h2 style={{ fontSize: '1.8rem', fontWeight: 800, color: 'white', marginBottom: '12px' }}>Ride with ZingBite</h2>
+            <p style={{ color: 'var(--text-secondary)', maxWidth: '600px', margin: '0 auto 24px', lineHeight: '1.6' }}>
+              We have migrated rider registration to our dedicated Driver Hub onboarding portal! Choose your own hours, match with a nearby hub, and track your status.
+            </p>
+            <button
+              onClick={() => navigate('/ride-with-us')}
+              className="form-submit-btn"
+              style={{ display: 'inline-block', width: 'auto', padding: '12px 30px', fontWeight: 'bold', border: 'none', borderRadius: '8px', cursor: 'pointer', color: '#fff', background: 'var(--brand-red)' }}
+            >
+              Go to Driver Onboarding
+            </button>
           </div>
         );
 

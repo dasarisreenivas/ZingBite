@@ -16,9 +16,13 @@ import jakarta.servlet.http.HttpServletResponse;
 
 import org.hibernate.Session;
 import org.hibernate.Transaction;
+import org.hibernate.query.Query;
 
 import com.app.zingbitemodels.ContactMessage;
+import com.app.zingbitemodels.User;
 import com.app.zingbiteutils.DBUtils;
+import com.app.zingbiteutils.EmailService;
+import com.app.zingbiteutils.EmailTemplates;
 import com.app.zingbiteutils.SanitizationUtils;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
@@ -60,6 +64,7 @@ public class ContactServlet extends HttpServlet {
                 tx = hibernateSession.beginTransaction();
                 hibernateSession.persist(contactMsg);
                 tx.commit();
+                sendToAdminMailbox(name, email, subject, message);
                 resp.getWriter().write("{\"success\":true}");
             } catch (Exception e) {
                 if (tx != null) tx.rollback();
@@ -70,6 +75,42 @@ public class ContactServlet extends HttpServlet {
             LOGGER.error("Unexpected servlet error", e);
             resp.setStatus(HttpServletResponse.SC_INTERNAL_SERVER_ERROR);
             resp.getWriter().write("{\"error\":\"Failed to save contact message\"}");
+        }
+    }
+
+    private void sendToAdminMailbox(String name, String email, String subject, String message) {
+        try {
+            User admin = findZingBiteAdmin();
+            if (admin == null || admin.getEmail() == null || admin.getEmail().trim().isEmpty()) {
+                LOGGER.warn("Contact message saved but no super admin mailbox is configured");
+                return;
+            }
+
+            EmailService.sendEmailAsync(
+                admin.getUserID(),
+                admin.getEmail().trim(),
+                "[Contact] " + subject,
+                EmailTemplates.mailboxMessage(
+                    "New contact message",
+                    "New contact message",
+                    name + " (" + email + ")",
+                    subject,
+                    message
+                )
+            );
+        } catch (Exception e) {
+            LOGGER.warn("Contact message saved but admin mailbox dispatch failed: " + e.getMessage());
+        }
+    }
+
+    private User findZingBiteAdmin() {
+        try (Session dbSession = DBUtils.openSession()) {
+            Query<User> q = dbSession.createQuery(
+                "from User where role = :role and email is not null", User.class
+            );
+            q.setParameter("role", "super_admin");
+            q.setMaxResults(1);
+            return q.uniqueResult();
         }
     }
 }

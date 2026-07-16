@@ -33,6 +33,9 @@ public class Job implements Serializable {
     @Column(name = "posted_date", nullable = false)
     private String postedDate;
 
+    @Column(name = "closed", nullable = false)
+    private boolean closed = false;
+
     public Job() {
         super();
     }
@@ -44,6 +47,7 @@ public class Job implements Serializable {
         this.location = location;
         this.description = description;
         this.postedDate = postedDate;
+        this.closed = false;
     }
 
     public Job(int id, String title, String department, String location, String description, String postedDate) {
@@ -54,6 +58,7 @@ public class Job implements Serializable {
         this.location = location;
         this.description = description;
         this.postedDate = postedDate;
+        this.closed = false;
     }
 
     public int getId() {
@@ -104,9 +109,17 @@ public class Job implements Serializable {
         this.postedDate = postedDate;
     }
 
+    public boolean isClosed() {
+        return closed;
+    }
+
+    public void setClosed(boolean closed) {
+        this.closed = closed;
+    }
+
     @Override
     public String toString() {
         return "Job [id=" + id + ", title=" + title + ", department=" + department + ", location=" + location
-                + ", postedDate=" + postedDate + "]";
+                + ", postedDate=" + postedDate + ", closed=" + closed + "]";
     }
 }
