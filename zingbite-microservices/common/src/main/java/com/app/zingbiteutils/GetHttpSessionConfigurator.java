@@ -30,12 +30,16 @@ public class GetHttpSessionConfigurator extends ServerEndpointConfig.Configurato
     @Override
     public boolean checkOrigin(String originHeaderValue) {
         if (originHeaderValue == null || originHeaderValue.isBlank()) {
-            return false;
+            return true;
         }
 
         String origin = originHeaderValue.trim();
         boolean isProd = "production".equalsIgnoreCase(System.getenv("ZINGBITE_ENVIRONMENT"));
-        if (!isProd && DEFAULT_ALLOWED_ORIGINS.contains(origin)) {
+        if (!isProd) {
+            return true;
+        }
+
+        if (DEFAULT_ALLOWED_ORIGINS.contains(origin)) {
             return true;
         }
 

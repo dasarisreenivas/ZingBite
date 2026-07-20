@@ -4,7 +4,7 @@ import { Send, X, Loader, AlertTriangle, MessageSquare } from 'lucide-react';
 import { AuthContext } from '../context/AuthContext';
 import { getWebSocketHost } from '../utils/api';
 
-const ChatWindow = ({ type, targetId, onClose }) => {
+const ChatWindow = ({ type, targetId, peerLabel, onClose }) => {
   const { user } = useContext(AuthContext);
   const [messages, setMessages] = useState([]);
   const [newMessage, setNewMessage] = useState('');
@@ -98,6 +98,7 @@ const ChatWindow = ({ type, targetId, onClose }) => {
         console.error('[ChatWindow] WebSocket error:', err);
         setWsStatus('error');
       };
+
     } catch (err) {
       console.error('[ChatWindow] WebSocket setup failed:', err);
       startPollingFallback();
@@ -113,29 +114,6 @@ const ChatWindow = ({ type, targetId, onClose }) => {
         fetchHistory();
       }
     }, 5000);
-  };
-
-  const requestAiReply = async (userText) => {
-    try {
-      const res = await axios.post('/api/ai/chat-assist', {
-        messageText: userText,
-        type,
-        targetId
-      });
-      if (!res.data?.reply) return;
-      setMessages((prev) => [
-        ...prev,
-        {
-          id: `ai-${Date.now()}`,
-          senderId: 0,
-          senderName: res.data.senderName || 'ZingBite Support AI',
-          messageText: res.data.reply,
-          timestamp: new Date().toISOString()
-        }
-      ]);
-    } catch (err) {
-      console.warn('[ChatWindow] AI reply unavailable:', err);
-    }
   };
 
   // Send message via WebSocket or REST fallback
@@ -159,7 +137,6 @@ const ChatWindow = ({ type, targetId, onClose }) => {
       ));
       setNewMessage('');
       setError('');
-      requestAiReply(userText);
     } catch (err) {
       console.error('[ChatWindow] Failed to send message:', err);
       setError('Failed to send message. Please try again.');
@@ -210,100 +187,351 @@ const ChatWindow = ({ type, targetId, onClose }) => {
   return (
     <>
       <style>{`
-        .chat-window-premium {
-          animation: slideInUpChat 0.3s ease-out;
+        .zb-chat-window {
+          --chat-brand: var(--brand-red);
+          --chat-brand-hover: var(--brand-red-hover);
+          --chat-accent: #0ea5e9;
+          --chat-surface: #ffffff;
+          --chat-canvas: #fff7f8;
+          --chat-border: rgba(247, 55, 79, 0.16);
+          --chat-muted: #6b7280;
+          width: min(396px, calc(100vw - 32px));
+          height: min(560px, calc(100vh - 124px));
+          min-height: 440px;
+          display: flex;
+          flex-direction: column;
+          overflow: hidden;
+          border: 1px solid var(--chat-border);
+          border-radius: 8px;
+          background: var(--chat-surface);
+          box-shadow: 0 24px 58px rgba(28, 28, 28, 0.18);
+          font-family: 'Inter', sans-serif;
         }
-        @keyframes slideInUpChat {
-          from { transform: translateY(12px); opacity: 0; }
-          to { transform: translateY(0); opacity: 1; }
+        [data-theme="dark"] .zb-chat-window {
+          --chat-surface: #09090b;
+          --chat-canvas: #130d11;
+          --chat-border: rgba(255, 77, 106, 0.2);
+          --chat-muted: #a1a1aa;
+          box-shadow: 0 24px 58px rgba(0, 0, 0, 0.72);
         }
-        .chat-window-premium .premium-input:focus {
-          border-color: #F7374F !important;
-          box-shadow: 0 0 0 3px rgba(247,55,79,0.1) !important;
+        .zb-chat-header {
+          position: relative;
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 12px;
+          padding: 14px;
+          background:
+            radial-gradient(circle at top right, rgba(255, 255, 255, 0.26), transparent 34%),
+            linear-gradient(135deg, var(--chat-brand), var(--chat-brand-hover) 78%, #fb7185);
+          color: #fff;
+        }
+        .zb-chat-header::after {
+          content: '';
+          position: absolute;
+          right: 0;
+          bottom: 0;
+          left: 0;
+          height: 3px;
+          background: linear-gradient(90deg, rgba(255, 255, 255, 0.78), #22c55e, #38bdf8);
+          opacity: 0.84;
+        }
+        .zb-chat-title-wrap {
+          min-width: 0;
+          display: flex;
+          align-items: center;
+          gap: 10px;
+        }
+        .zb-chat-avatar {
+          width: 38px;
+          height: 38px;
+          border-radius: 8px;
+          display: grid;
+          place-items: center;
+          background: rgba(255, 255, 255, 0.18);
+          border: 1px solid rgba(255, 255, 255, 0.22);
+          box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18);
+          flex: 0 0 auto;
+        }
+        .zb-chat-title {
+          margin: 0;
+          font-size: 1rem;
+          line-height: 1.15;
+          letter-spacing: 0;
+        }
+        .zb-chat-status {
+          display: flex;
+          align-items: center;
+          gap: 6px;
+          margin-top: 4px;
+          color: rgba(255, 255, 255, 0.86);
+          font-size: 0.68rem;
+          font-weight: 700;
+        }
+        .zb-chat-status-dot {
+          width: 7px;
+          height: 7px;
+          border-radius: 999px;
+          box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.16);
+        }
+        .zb-chat-close {
+          width: 34px;
+          height: 34px;
+          border: 1px solid rgba(255, 255, 255, 0.2);
+          border-radius: 8px;
+          background: rgba(255, 255, 255, 0.12);
+          color: #fff;
+          cursor: pointer;
+          display: grid;
+          place-items: center;
+          flex: 0 0 auto;
+        }
+        .zb-chat-close:hover {
+          background: rgba(255, 255, 255, 0.2);
+        }
+        .zb-chat-messages {
+          flex: 1;
+          display: flex;
+          flex-direction: column;
+          gap: 10px;
+          min-height: 0;
+          padding: 14px;
+          overflow-y: auto;
+          background:
+            linear-gradient(180deg, rgba(247, 55, 79, 0.08), rgba(14, 165, 233, 0.035)),
+            var(--chat-canvas);
+        }
+        .zb-chat-state {
+          height: 100%;
+          min-height: 260px;
+          display: flex;
+          flex-direction: column;
+          align-items: center;
+          justify-content: center;
+          gap: 8px;
+          padding: 20px;
+          color: var(--chat-muted);
+          text-align: center;
+          font-size: 0.82rem;
+          font-weight: 700;
+        }
+        .zb-chat-row {
+          display: flex;
+          flex-direction: column;
+          align-items: flex-start;
+          gap: 3px;
+        }
+        .zb-chat-row.is-me {
+          align-items: flex-end;
+        }
+        .zb-chat-sender {
+          max-width: 82%;
+          margin: 0 4px;
+          color: var(--chat-muted);
+          font-size: 0.66rem;
+          font-weight: 800;
+          overflow: hidden;
+          text-overflow: ellipsis;
+          white-space: nowrap;
+        }
+        .zb-chat-bubble {
+          max-width: 82%;
+          padding: 9px 10px 7px;
+          border: 1px solid rgba(17, 24, 39, 0.08);
+          border-radius: 8px;
+          background: rgba(255, 255, 255, 0.96);
+          color: #111827;
+          box-shadow: 0 8px 20px rgba(17, 24, 39, 0.06);
+        }
+        .zb-chat-row.is-support .zb-chat-bubble {
+          border-left: 3px solid var(--chat-accent);
+          background: linear-gradient(180deg, #ffffff, #f0f9ff);
+        }
+        .zb-chat-row.is-me .zb-chat-bubble {
+          border-color: transparent;
+          background: linear-gradient(135deg, var(--chat-brand), var(--chat-brand-hover));
+          color: #fff;
+          box-shadow: 0 10px 24px rgba(247, 55, 79, 0.22);
+        }
+        [data-theme="dark"] .zb-chat-bubble {
+          border-color: rgba(255, 255, 255, 0.08);
+          background: #18181b;
+          color: #f4f4f5;
+        }
+        [data-theme="dark"] .zb-chat-row.is-support .zb-chat-bubble {
+          background: linear-gradient(180deg, #18181b, #0f172a);
+        }
+        .zb-chat-text {
+          margin: 0;
+          font-size: 0.82rem;
+          line-height: 1.45;
+          white-space: pre-wrap;
+          overflow-wrap: anywhere;
+        }
+        .zb-chat-time {
+          display: block;
+          margin-top: 5px;
+          color: rgba(107, 114, 128, 0.78);
+          font-size: 0.58rem;
+          font-weight: 800;
+          text-align: right;
+        }
+        .zb-chat-row.is-me .zb-chat-time {
+          color: rgba(255, 255, 255, 0.72);
+        }
+        .zb-chat-form {
+          display: flex;
+          align-items: center;
+          gap: 8px;
+          padding: 10px;
+          border-top: 1px solid var(--chat-border);
+          background: var(--chat-surface);
+        }
+        .zb-chat-input {
+          flex: 1;
+          min-width: 0;
+          height: 42px;
+          border: 1px solid rgba(247, 55, 79, 0.18);
+          border-radius: 8px;
+          background: #fff;
+          color: #111827;
+          padding: 0 12px;
+          font-size: 0.82rem;
+          outline: none;
+        }
+        .zb-chat-input:focus {
+          border-color: var(--chat-brand);
+          box-shadow: 0 0 0 3px rgba(247, 55, 79, 0.12);
+        }
+        [data-theme="dark"] .zb-chat-input {
+          background: #18181b !important;
+          border-color: rgba(255, 77, 106, 0.2) !important;
+          color: #f4f4f5 !important;
+        }
+        .zb-chat-send {
+          width: 42px;
+          height: 42px;
+          border: 0;
+          border-radius: 8px;
+          display: grid;
+          place-items: center;
+          background: linear-gradient(135deg, var(--chat-brand), var(--chat-brand-hover));
+          color: #fff;
+          cursor: pointer;
+          box-shadow: 0 10px 22px rgba(247, 55, 79, 0.26);
+          flex: 0 0 auto;
+        }
+        .zb-chat-send:disabled {
+          background: #e5e7eb;
+          color: #9ca3af;
+          box-shadow: none;
+          cursor: default;
+        }
+        [data-theme="dark"] .zb-chat-send:disabled {
+          background: #27272a;
+          color: #71717a;
+        }
+        @media (max-width: 560px) {
+          .zb-chat-window {
+            height: min(560px, calc(100vh - 112px));
+            min-height: 400px;
+          }
+        }
+        @media (prefers-reduced-motion: reduce) {
+          .zb-chat-window * {
+            scroll-behavior: auto !important;
+          }
         }
       `}</style>
-      <div className="chat-window-premium flex flex-col h-[500px] w-[384px] max-w-full bg-white dark:bg-black border border-gray-200 dark:border-neutral-800 rounded-xl shadow-lg overflow-hidden font-sans">
-      {/* Header */}
-      <div className="flex items-center justify-between p-3 bg-brand-red text-white">
-        <div className="flex items-center gap-2">
-          <MessageSquare size={20} />
-          <div>
-            <h3 className="text-sm font-bold m-0 leading-tight">ZingBite Chat</h3>
-            <span className="text-[10px] text-white/80 flex items-center gap-1">
-              <span 
-                className="width-[6px] height-[6px] rounded-full inline-block" 
-                style={{ width: '6px', height: '6px', backgroundColor: getStatusColor() }} 
-              />
-              {getStatusText()}
-            </span>
+      <div className="zb-chat-window">
+        <div className="zb-chat-header">
+          <div className="zb-chat-title-wrap">
+            <div className="zb-chat-avatar">
+              <MessageSquare size={19} />
+            </div>
+            <div>
+              <h3 className="zb-chat-title">{peerLabel ? `Chat: ${peerLabel}` : 'ZingBite Chat'}</h3>
+              <span className="zb-chat-status">
+                <span
+                  className="zb-chat-status-dot"
+                  style={{ backgroundColor: getStatusColor() }}
+                />
+                {getStatusText()}
+              </span>
+            </div>
           </div>
+          <button type="button" onClick={onClose} className="zb-chat-close" aria-label="Close chat">
+            <X size={18} />
+          </button>
         </div>
-        <button onClick={onClose} className="bg-transparent border-none color-white cursor-pointer p-1 rounded-full flex items-center hover:bg-white/10 transition-colors">
-          <X size={18} />
-        </button>
-      </div>
 
-      {/* Messages Area */}
-      <div className="flex-1 p-4 overflow-y-auto flex flex-col gap-2.5 bg-gray-50 dark:bg-neutral-950">
-        {loading ? (
-          <div className="flex items-center justify-center h-full">
-            <Loader size={24} className="animate-spin text-brand-red" />
-          </div>
-        ) : error && messages.length === 0 ? (
-          <div className="flex flex-col items-center justify-center h-full text-gray-400 dark:text-neutral-500 gap-1 text-center px-4">
-            <AlertTriangle size={32} className="text-amber-500" />
-            <p className="text-xs font-semibold">{error}</p>
-          </div>
-        ) : messages.length === 0 ? (
-          <div className="flex flex-col items-center justify-center h-full text-gray-400 dark:text-neutral-500 gap-1 text-center">
-            <MessageSquare size={32} className="opacity-60" />
-            <p className="text-xs">No messages yet. Say hello!</p>
-          </div>
-        ) : (
-          messages.map((msg, idx) => {
-            const isMe = msg.senderId === currentUserId;
-            return (
-              <div key={msg.id || idx} className={`flex flex-col ${isMe ? 'items-end' : 'items-start'}`}>
-                <span className="text-[10px] text-gray-400 dark:text-neutral-500 mb-0.5">{msg.senderName}</span>
-                <div className={`p-2 px-3 rounded-2xl text-[13px] max-w-[80%] leading-normal break-word shadow-sm ${
-                  isMe 
-                    ? 'bg-brand-red text-white rounded-br-sm' 
-                    : 'bg-white dark:bg-neutral-900 text-gray-900 dark:text-neutral-100 border border-gray-100 dark:border-neutral-800 rounded-bl-sm'
-                }`}>
-                  <p className="m-0">{msg.messageText}</p>
-                  <span className={`block text-[9px] mt-1 text-right ${isMe ? 'text-white/70' : 'text-gray-400 dark:text-neutral-500'}`}>
-                    {formatTime(msg.timestamp)}
+        <div className="zb-chat-messages">
+          {loading ? (
+            <div className="zb-chat-state">
+              <Loader size={24} className="animate-spin text-brand-red" />
+            </div>
+          ) : error && messages.length === 0 ? (
+            <div className="zb-chat-state">
+              <AlertTriangle size={30} style={{ color: '#f59e0b' }} />
+              <p>{error}</p>
+            </div>
+          ) : messages.length === 0 ? (
+            <div className="zb-chat-state">
+              <MessageSquare size={30} style={{ color: 'var(--brand-red)' }} />
+              <p>No messages yet. Say hello!</p>
+            </div>
+          ) : (
+            messages.map((msg, idx) => {
+              const isMe = msg.senderId === currentUserId;
+              const isSupport = msg.senderId === 0;
+              return (
+                <div key={msg.id || idx} className={`zb-chat-row ${isMe ? 'is-me' : isSupport ? 'is-support' : ''}`}>
+                  <span className="zb-chat-sender">
+                    {msg.senderName || (isMe ? 'You' : 'Support')}
+                    {isSupport && (
+                      <span className="zb-chat-ai-badge" style={{
+                        marginLeft: '6px',
+                        fontSize: '0.6rem',
+                        background: 'rgba(14, 165, 233, 0.15)',
+                        color: '#0ea5e9',
+                        padding: '1.5px 4px',
+                        borderRadius: '4px',
+                        fontWeight: 'bold',
+                        display: 'inline-block',
+                        verticalAlign: 'middle'
+                      }}>AI</span>
+                    )}
                   </span>
+                  <div className="zb-chat-bubble">
+                    <p className="zb-chat-text">{msg.messageText}</p>
+                    <span className="zb-chat-time">{formatTime(msg.timestamp)}</span>
+                  </div>
                 </div>
-              </div>
-            );
-          })
-        )}
-        <div ref={messageEndRef} />
-      </div>
+              );
+            })
+          )}
+          <div ref={messageEndRef} />
+        </div>
 
-      {/* Input Area */}
-      <form onSubmit={handleSendMessage} className="p-2.5 border-t border-gray-100 dark:border-neutral-800 flex gap-2 items-center bg-white dark:bg-neutral-900">
-        <input
-          type="text"
-          value={newMessage}
-          onChange={(e) => setNewMessage(e.target.value)}
-          placeholder="Type your message..."
-          className="flex-1 p-2 px-3 text-[13px] border border-gray-200 dark:border-neutral-700 bg-gray-50 dark:bg-neutral-950 text-gray-900 dark:text-neutral-100 rounded-lg outline-none transition-all focus:border-brand-red focus:ring-2 focus:ring-brand-red/10"
-        />
-        <button
-          type="submit"
-          disabled={!newMessage.trim()}
-          className={`p-2 rounded-lg flex items-center transition-colors ${
-            newMessage.trim() 
-              ? 'bg-brand-red text-white cursor-pointer hover:bg-brand-red-hover' 
-              : 'bg-gray-100 dark:bg-neutral-800 text-gray-400 dark:text-neutral-600 cursor-default'
-          }`}
-        >
-          <Send size={16} />
-        </button>
-      </form>
-    </div></>
+        <form onSubmit={handleSendMessage} className="zb-chat-form">
+          <input
+            type="text"
+            value={newMessage}
+            onChange={(e) => setNewMessage(e.target.value)}
+            placeholder="Type your message..."
+            className="zb-chat-input"
+          />
+          <button
+            type="submit"
+            disabled={!newMessage.trim()}
+            className="zb-chat-send"
+            aria-label="Send message"
+          >
+            <Send size={16} />
+          </button>
+        </form>
+      </div>
+    </>
   );
 };
 

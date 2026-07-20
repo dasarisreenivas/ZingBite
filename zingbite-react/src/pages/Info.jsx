@@ -278,10 +278,7 @@ const InfoPage = () => {
       const jobsList = jobsRes.data || [];
       
       // 2. Find job named "Delivery Rider"
-      let riderJob = jobsList.find(j => j.title && j.title.toLowerCase().includes('rider'));
-      if (!riderJob && jobsList.length > 0) {
-        riderJob = jobsList[0];
-      }
+      const riderJob = jobsList.find(j => !j.closed && j.title && j.title.toLowerCase().includes('rider'));
       
       if (!riderJob) {
         throw new Error("Delivery Rider position not found in careers listing.");

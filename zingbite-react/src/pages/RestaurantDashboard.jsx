@@ -33,6 +33,7 @@ import { AuthContext } from '../context/AuthContext';
 import { useModal } from '../context/ModalContext';
 import useSSE from '../hooks/useSSE';
 import { useSDUI } from '../hooks/useSDUI';
+import ChatWidget from '../components/ChatWidget';
 import {
   normalizeAadhaar,
   normalizeFssaiLicense,
@@ -293,6 +294,7 @@ const RestaurantDashboard = () => {
   const { sduiConfig, loading: sduiLoading, error: sduiError, viewport, refreshLayout } = useSDUI('restaurant_dashboard');
 
   const [activeTab, setActiveTab] = useState('orders');
+  const [activeChatOrderId, setActiveChatOrderId] = useState(null);
   const [data, setData] = useState({ restaurant: null, menu: [], orders: [], request: null, analytics: {} });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -1218,16 +1220,27 @@ const RestaurantDashboard = () => {
 
                           <div className="ra-order-foot">
                             <span>Ordered {order.time || 'today'}</span>
-                            {nextAction && (
+                            <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
                               <button
-                                className="ra-btn ra-btn-primary"
-                                disabled={actionLoading === `order-${order.orderId}`}
-                                onClick={() => handleUpdateOrderStatus(order.orderId, nextAction.nextStatus)}
+                                type="button"
+                                className="ra-btn ra-btn-ghost"
+                                style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', padding: '6px 12px' }}
+                                onClick={() => setActiveChatOrderId(order.orderId)}
                               >
-                                {actionLoading === `order-${order.orderId}` ? <Loader className="ra-spin" size={15} /> : <ChevronRight size={15} />}
-                                {nextAction.label}
+                                <MessageSquare size={14} />
+                                Chat
                               </button>
-                            )}
+                              {nextAction && (
+                                <button
+                                  className="ra-btn ra-btn-primary"
+                                  disabled={actionLoading === `order-${order.orderId}`}
+                                  onClick={() => handleUpdateOrderStatus(order.orderId, nextAction.nextStatus)}
+                                >
+                                  {actionLoading === `order-${order.orderId}` ? <Loader className="ra-spin" size={15} /> : <ChevronRight size={15} />}
+                                  {nextAction.label}
+                                </button>
+                              )}
+                            </div>
                           </div>
                         </article>
                       );
@@ -1651,6 +1664,19 @@ const RestaurantDashboard = () => {
             </section>
           </div>
         )}
+        {activeChatOrderId && (
+          <ChatWidget
+            key={activeChatOrderId}
+            type="order"
+            targetId={activeChatOrderId}
+            peerLabel="Customer"
+            inFrame={true}
+            userId={user?.userID || user?.userId}
+            userName={user?.userName || user?.username}
+            initialOpen={true}
+            onClose={() => setActiveChatOrderId(null)}
+          />
+        )}
       </main>
     </>
   );
@@ -1658,6 +1684,7 @@ const RestaurantDashboard = () => {
 
 const restaurantAdminStyles = `
   .ra-page {
+    position: relative;
     min-height: 100vh;
     background: var(--bg-main);
     color: var(--text-primary);

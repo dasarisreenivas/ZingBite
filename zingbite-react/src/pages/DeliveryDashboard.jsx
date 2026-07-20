@@ -1245,6 +1245,8 @@ const DeliveryDashboard = () => {
             key={activeChatOrderId}
             type="order"
             targetId={activeChatOrderId}
+            peerLabel="Customer"
+            inFrame={true}
             userId={user?.userID || user?.userId}
             userName={user?.userName || user?.username}
             receiverId={activeRuns.find(order => order.orderId === activeChatOrderId)?.customerId || 0}

@@ -80,9 +80,11 @@ const RideWithUs = () => {
     const fetchRiderJob = async () => {
       try {
         const res = await axios.get('/api/careers?action=jobs');
-        const riderJob = res.data.find(j => 
-          j.title.toLowerCase().includes('rider') || 
-          j.title.toLowerCase().includes('delivery')
+        const riderJob = res.data.find(j =>
+          !j.closed && (
+            j.title.toLowerCase().includes('rider') ||
+            j.title.toLowerCase().includes('delivery')
+          )
         );
         if (riderJob) {
           setRiderJobId(riderJob.id);
@@ -784,7 +786,7 @@ const RideWithUs = () => {
             <section className="rider-hero">
               <h1>Ride with ZingBite</h1>
               <p>
-                Join our flexible delivery rider fleet. Choose your own hours, match with a nearby hub, 
+                Join our flexible delivery rider fleet. Choose your own hours, match with a nearby hub,
                 and enjoy weekly automated payouts and insurance protection.
               </p>
               <div className="rider-stats">
@@ -843,7 +845,7 @@ const RideWithUs = () => {
               <div className="success-icon-wrapper"><CheckCircle size={40} /></div>
               <h2>Application Submitted Successfully!</h2>
               <p>
-                Your registration has been received! We have initialized your profile and sent onboarding details. 
+                Your registration has been received! We have initialized your profile and sent onboarding details.
                 You can track your application status under "My Applications" in the Career Portal.
               </p>
               <button className="start-onboarding-btn" onClick={() => navigate('/careers?tab=applications')}>

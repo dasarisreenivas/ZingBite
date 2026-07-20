@@ -14,8 +14,8 @@ import java.util.concurrent.ConcurrentHashMap;
 
 public class VRPRouteOptimizer {
     private static final String DEFAULT_ML_SERVICE_URL = "http://localhost:5010";
-    private static final Duration ML_ROUTE_CONNECT_TIMEOUT = Duration.ofSeconds(2);
-    private static final Duration ML_ROUTE_REQUEST_TIMEOUT = Duration.ofSeconds(4);
+    private static final Duration ML_ROUTE_CONNECT_TIMEOUT = Duration.ofMillis(300);
+    private static final Duration ML_ROUTE_REQUEST_TIMEOUT = Duration.ofMillis(500);
     private static final long ML_ROUTE_CACHE_TTL_MS = 60_000;
     private static final HttpClient ROUTE_HTTP_CLIENT = HttpClient.newBuilder()
             .connectTimeout(ML_ROUTE_CONNECT_TIMEOUT)

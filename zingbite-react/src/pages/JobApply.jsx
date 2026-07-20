@@ -518,7 +518,7 @@ const JobApply = () => {
               <div className="success-icon-wrapper"><CheckCircle size={40} /></div>
               <h2>Application Submitted!</h2>
               <p>
-                Your application for <strong>{job.title}</strong> has been successfully submitted. 
+                Your application for <strong>{job.title}</strong> has been successfully submitted.
                 We have generated a tracking record which you can monitor inside your Career Portal dashboard.
               </p>
               <button className="apply-btn next" onClick={() => navigate('/careers')}>
@@ -548,7 +548,7 @@ const JobApply = () => {
                 {step === 1 && (
                   <div className="form-step-content fade-in">
                     <h2 style={{ fontSize: '1.4rem', fontWeight: 800, marginBottom: '24px', color: 'var(--text-primary)' }}>Contact Details</h2>
-                    
+
                     <div className="form-group">
                       <label htmlFor="name"><User size={14} /> Full Name *</label>
                       <input
@@ -610,10 +610,10 @@ const JobApply = () => {
                 {step === 2 && (
                   <div className="form-step-content fade-in">
                     <h2 style={{ fontSize: '1.4rem', fontWeight: 800, marginBottom: '24px', color: 'var(--text-primary)' }}>Resume Document</h2>
-                    
+
                     <div className="form-group">
                       <label htmlFor="resumeFile"><FileText size={14} /> Attach Resume *</label>
-                      
+
                       <div className="file-upload-box" onClick={() => document.getElementById('resumeFile').click()}>
                         <div className="file-upload-icon"><FileText size={32} style={{ margin: '0 auto' }} /></div>
                         {applyForm.resumeFile ? (
@@ -625,7 +625,7 @@ const JobApply = () => {
                           </div>
                         )}
                       </div>
-                      
+
                       <input
                         id="resumeFile"
                         name="resumeFile"

@@ -36,13 +36,14 @@ try {
     Write-Host $_.Exception.Message -ForegroundColor Red
     exit 1
 }
-Start-ZingBiteMlService -MlServiceRoot $mlServiceRoot -LogRoot $startupLogRoot | Out-Null
-
 $launches = @{}
+$mlResult = Start-ZingBiteMlService -MlServiceRoot $mlServiceRoot -LogRoot $startupLogRoot -NoWait
+if ($mlResult) {
+    $launches[$mlResult.Service.Name] = $mlResult.Launch
+}
 Write-Host "Starting route-backed downstream services before the gateway..."
 foreach ($service in $routeServices) {
     $launches[$service.Name] = Start-ZingBiteJarService -Service $service -MicroservicesRoot $microservicesRoot -LogRoot $startupLogRoot -Headless
-    Start-Sleep -Milliseconds 500
 }
 
 Write-Host "Waiting up to $ReadinessTimeoutSeconds seconds for gateway route targets..."
@@ -50,14 +51,6 @@ $routeReadiness = Wait-ZingBiteServicesReady -Services $routeServices -Launches 
 if ($routeReadiness.Failures.Count -gt 0) {
     Write-ZingBiteReadinessFailureReport -Failures $routeReadiness.Failures
     exit 1
-}
-
-if ($optionalServices.Count -gt 0) {
-    Write-Host "Starting optional services..."
-    foreach ($service in $optionalServices) {
-        $launches[$service.Name] = Start-ZingBiteJarService -Service $service -MicroservicesRoot $microservicesRoot -LogRoot $startupLogRoot -Headless
-        Start-Sleep -Milliseconds 500
-    }
 }
 
 Write-Host "Starting gateway-service after downstream readiness passes..."
@@ -70,19 +63,31 @@ if ($gatewayReadiness.Failures.Count -gt 0) {
     exit 1
 }
 
-if ($optionalServices.Count -gt 0) {
-    $optionalReadiness = Wait-ZingBiteServicesReady -Services $optionalServices -Launches $launches -TimeoutSeconds 45
-    if ($optionalReadiness.Failures.Count -gt 0) {
-        Write-ZingBiteReadinessFailureReport -Failures $optionalReadiness.Failures -Heading "Optional service warnings. The gateway is ready, but these services need attention." -Color Yellow
-    }
-}
-
 try {
     $gatewayEndpoint = Resolve-ZingBiteServiceEndpoint -Service $gatewayService
     Write-Host "Headless services are ready at $($gatewayEndpoint.BaseUrl)/zingbite"
 } catch {
     Write-Host "Headless services are ready."
 }
+
+if ($optionalServices.Count -gt 0) {
+    Write-Host "Starting optional services..."
+    foreach ($service in $optionalServices) {
+        $launches[$service.Name] = Start-ZingBiteJarService -Service $service -MicroservicesRoot $microservicesRoot -LogRoot $startupLogRoot -Headless
+    }
+}
+
+$optionalServicesToCheck = @($optionalServices)
+if ($mlResult) {
+    $optionalServicesToCheck += $mlResult.Service
+}
+if ($optionalServicesToCheck.Count -gt 0) {
+    $optionalReadiness = Wait-ZingBiteServicesReady -Services $optionalServicesToCheck -Launches $launches -TimeoutSeconds 45
+    if ($optionalReadiness.Failures.Count -gt 0) {
+        Write-ZingBiteReadinessFailureReport -Failures $optionalReadiness.Failures -Heading "Optional service warnings. The gateway is ready, but these services need attention." -Color Yellow
+    }
+}
+
 Write-Host "Headless startup logs: $startupLogRoot"
 
 # Keep the process alive so that the sandbox task does not exit and terminate child processes.

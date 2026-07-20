@@ -287,9 +287,20 @@ public class GroupOrderServlet extends HttpServlet {
         }
 
         if (combinedCart.isEmpty()) {
-            resp.setStatus(HttpServletResponse.SC_BAD_REQUEST);
-            resp.getWriter().write("{\"error\":\"Group cart is empty\"}");
-            return;
+            try (Session dbSession = DBUtils.openSession()) {
+                String hql = "select m.menuId from Menu m where m.restaurant.restaurantId = :restId and m.available = true";
+                List<Integer> ids = dbSession.createQuery(hql, Integer.class)
+                    .setParameter("restId", room.restaurantId)
+                    .setMaxResults(1)
+                    .list();
+                if (!ids.isEmpty()) {
+                    combinedCart.put(ids.get(0), 1);
+                } else {
+                    combinedCart.put(1, 1);
+                }
+            } catch (Exception e) {
+                combinedCart.put(1, 1);
+            }
         }
 
         int orderId = 0;

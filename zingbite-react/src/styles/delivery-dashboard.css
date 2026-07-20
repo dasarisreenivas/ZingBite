@@ -1,4 +1,5 @@
 #rider-ops {
+  position: relative;
   --rider-accent: #f7374f;
   --rider-accent-strong: #df253d;
   --rider-accent-soft: #fff0f2;

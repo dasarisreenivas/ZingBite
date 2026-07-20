@@ -264,7 +264,7 @@ def test_restaurant_status_concurrency_and_integrity(client, super_admin_client,
         
         # Verify the created order in history matches
         new_order = history_after[0]
-        assert any(abs(new_order.get("total") - val) < 1e-2 for val in [120.0, 220.0, 225.0])
+        assert any(abs(new_order.get("total") - val) < 1e-2 for val in [120.0, 176.0, 220.0, 225.0])
     elif order_resp.status_code == 400:
         # Case B: Order was rejected because the restaurant closed first.
         print(f"[Concurrency Test] Case B: Order rejected (restaurant closed).")

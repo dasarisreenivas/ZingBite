@@ -309,10 +309,10 @@ const PartnerWithUs = () => {
     if (step === 1) fieldsToTouch = ['restName', 'cuisine'];
     if (step === 2) fieldsToTouch = ['owner', 'email', 'phone'];
     if (step === 3) fieldsToTouch = ['licenseNo', 'aadhaarNo', 'gstNo'];
-    
+
     const nextTouched = { ...touched };
     const nextErrors = { ...errors };
-    
+
     fieldsToTouch.forEach(field => {
       nextTouched[field] = true;
       nextErrors[field] = validateField(field, partnerForm[field]);
@@ -758,7 +758,7 @@ const PartnerWithUs = () => {
             <section className="partner-hero">
               <h1>Partner with ZingBite</h1>
               <p>
-                List your restaurant on a high-performing food delivery network. Enjoy swift merchant onboarding, 
+                List your restaurant on a high-performing food delivery network. Enjoy swift merchant onboarding,
                 dedicated logistics, and visual dashboards designed to grow your culinary brand.
               </p>
               <div className="partner-stats">
@@ -813,7 +813,7 @@ const PartnerWithUs = () => {
               <div className="success-icon-wrapper"><CheckCircle size={40} /></div>
               <h2>Application Submitted Successfully!</h2>
               <p>
-                Thank you for applying to partner with ZingBite. Our merchant onboarding team will audit your 
+                Thank you for applying to partner with ZingBite. Our merchant onboarding team will audit your
                 documents and get back to you at <strong>{partnerForm.email}</strong> within 2 business days.
               </p>
               <button className="start-onboarding-btn" onClick={() => navigate('/')}>

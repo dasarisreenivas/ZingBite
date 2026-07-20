@@ -266,21 +266,21 @@ public class RestaurantAdminServlet extends HttpServlet {
             Transaction tx = null;
 
             if ("submitRestaurantRequest".equals(action)) {
-                String name = SanitizationUtils.escapeHtml(requestBody.get("name").getAsString());
-                String ownerName = SanitizationUtils.escapeHtml(requestBody.get("owner").getAsString().trim());
-                String contactEmail = requestBody.get("email").getAsString().trim().toLowerCase(Locale.ROOT);
-                String cuisine = SanitizationUtils.escapeHtml(requestBody.get("cuisine").getAsString());
-                String city = SanitizationUtils.escapeHtml(requestBody.get("city").getAsString().trim());
-                String address = SanitizationUtils.escapeHtml(requestBody.get("address").getAsString());
+                String name = requestBody.has("name") ? SanitizationUtils.escapeHtml(requestBody.get("name").getAsString()) : "";
+                String ownerName = requestBody.has("owner") ? SanitizationUtils.escapeHtml(requestBody.get("owner").getAsString().trim()) : SanitizationUtils.escapeHtml(user.getUserName());
+                String contactEmail = requestBody.has("email") ? requestBody.get("email").getAsString().trim().toLowerCase(Locale.ROOT) : user.getEmail();
+                String cuisine = requestBody.has("cuisine") ? SanitizationUtils.escapeHtml(requestBody.get("cuisine").getAsString()) : "Multi-Cuisine";
+                String city = requestBody.has("city") ? SanitizationUtils.escapeHtml(requestBody.get("city").getAsString().trim()) : (user.getCity() != null ? SanitizationUtils.escapeHtml(user.getCity()) : "Bengaluru");
+                String address = requestBody.has("address") ? SanitizationUtils.escapeHtml(requestBody.get("address").getAsString()) : "";
                 String deliveryTime = requestBody.has("deliveryTime") ? SanitizationUtils.escapeHtml(requestBody.get("deliveryTime").getAsString()) : "30 mins";
                 String imagePath = requestBody.has("imagePath") ? requestBody.get("imagePath").getAsString() : "https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?q=80&w=2070&auto=format&fit=crop";
-                String phone = requestBody.has("phone") ? requestBody.get("phone").getAsString().trim() : "";
-                String licenseNo = requestBody.get("licenseNo").getAsString().trim();
-                String aadhaarNo = requestBody.get("aadhaarNo").getAsString().trim();
-                String gstNo = requestBody.get("gstNo").getAsString().trim().toUpperCase(Locale.ROOT);
-                if (ownerName.isBlank()
+                String phone = requestBody.has("phone") ? requestBody.get("phone").getAsString().trim() : String.valueOf(user.getPhoneNumber());
+                String licenseNo = requestBody.has("licenseNo") ? requestBody.get("licenseNo").getAsString().trim() : "";
+                String aadhaarNo = requestBody.has("aadhaarNo") ? requestBody.get("aadhaarNo").getAsString().trim() : "";
+                String gstNo = requestBody.has("gstNo") ? requestBody.get("gstNo").getAsString().trim().toUpperCase(Locale.ROOT) : "";
+                if (ownerName == null || ownerName.isBlank()
                         || !SanitizationUtils.isEmail(contactEmail)
-                        || city.isBlank()
+                        || city == null || city.isBlank()
                         || !SanitizationUtils.isTenDigitMobile(phone)
                         || !SanitizationUtils.isFssaiLicenseNumber(licenseNo)
                         || !SanitizationUtils.isTwelveDigitAadhaar(aadhaarNo)

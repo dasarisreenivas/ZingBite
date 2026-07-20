@@ -219,25 +219,28 @@ function Test-ZingBiteTcpPort {
 
     $hostCandidates = @($HostName)
     if ($HostName -eq "localhost") {
-        $hostCandidates = @("127.0.0.1", "localhost")
+        $hostCandidates = @("127.0.0.1")
     }
 
     foreach ($candidate in $hostCandidates) {
         $client = [System.Net.Sockets.TcpClient]::new()
-        $async = $null
         try {
-            $async = $client.BeginConnect($candidate, $Port, $null, $null)
-            if (-not $async.AsyncWaitHandle.WaitOne($TimeoutMilliseconds, $false)) {
-                continue
+            $isLoopback = ($candidate -eq "127.0.0.1" -or $candidate -eq "::1" -or $candidate -eq "localhost")
+            if ($isLoopback) {
+                # Synchronous connect on loopback fails or succeeds instantly without block/timeout issues
+                $client.Connect($candidate, $Port)
+                return $true
+            } else {
+                # Asynchronous connect for remote addresses to honor the timeout
+                $async = $client.BeginConnect($candidate, $Port, $null, $null)
+                if ($async.AsyncWaitHandle.WaitOne($TimeoutMilliseconds, $false)) {
+                    $client.EndConnect($async)
+                    return $true
+                }
             }
-            $client.EndConnect($async)
-            return $true
         } catch {
             continue
         } finally {
-            if ($async) {
-                $async.AsyncWaitHandle.Close()
-            }
             $client.Close()
         }
     }
@@ -399,6 +402,18 @@ function Test-ZingBiteServiceReady {
         }
     }
 
+    # Optimization: Check TCP port first before invoking slow web requests
+    if ($endpoint.Host -and $endpoint.Port) {
+        $tcpReady = Test-ZingBiteTcpPort -HostName $endpoint.Host -Port $endpoint.Port -TimeoutMilliseconds 100
+        if (-not $tcpReady) {
+            return [pscustomobject]@{
+                Ready = $false
+                Endpoint = $endpoint
+                Detail = "TCP port $($endpoint.Port) is closed"
+            }
+        }
+    }
+
     if ($Service.ProbePath) {
         $probeUrl = Join-ZingBiteUrl -BaseUrl $endpoint.BaseUrl -Path $Service.ProbePath
         $httpCheck = Test-ZingBiteHttpEndpoint -Url $probeUrl
@@ -409,18 +424,10 @@ function Test-ZingBiteServiceReady {
         }
     }
 
-    $ready = Test-ZingBiteTcpPort -HostName $endpoint.Host -Port $endpoint.Port
-    $detail = "TCP $($endpoint.Host):$($endpoint.Port)"
-    if ($ready) {
-        $detail = "$detail accepted a connection"
-    } else {
-        $detail = "$detail is not accepting connections"
-    }
-
     return [pscustomobject]@{
-        Ready = $ready
+        Ready = $true
         Endpoint = $endpoint
-        Detail = $detail
+        Detail = "TCP $($endpoint.Host):$($endpoint.Port) accepted a connection"
     }
 }
 
@@ -708,7 +715,8 @@ function Start-ZingBiteMlService {
         [Parameter(Mandatory = $true)]
         [string]$MlServiceRoot,
         [string]$LogRoot,
-        [int]$TimeoutSeconds = 20
+        [int]$TimeoutSeconds = 20,
+        [switch]$NoWait
     )
 
     if (-not (Test-Path $MlServiceRoot)) {
@@ -752,11 +760,17 @@ function Start-ZingBiteMlService {
         ProbePath = "/health"
         RouteHint = "used by ai-service and routing-service"
     }
-    $launches = @{ "zingbite-ml-service" = $launch }
-    $ready = Wait-ZingBiteServicesReady -Services @($mlService) -Launches $launches -TimeoutSeconds $TimeoutSeconds
-    if ($ready.Failures.Count -gt 0) {
-        Write-ZingBiteReadinessFailureReport -Failures $ready.Failures -Heading "zingbite-ml-service did not become healthy; continuing because gateway routes do not target it directly." -Color Yellow
+
+    if (-not $NoWait) {
+        $launches = @{ "zingbite-ml-service" = $launch }
+        $ready = Wait-ZingBiteServicesReady -Services @($mlService) -Launches $launches -TimeoutSeconds $TimeoutSeconds
+        if ($ready.Failures.Count -gt 0) {
+            Write-ZingBiteReadinessFailureReport -Failures $ready.Failures -Heading "zingbite-ml-service did not become healthy; continuing because gateway routes do not target it directly." -Color Yellow
+        }
     }
 
-    return $launch
+    return [pscustomobject]@{
+        Launch = $launch
+        Service = $mlService
+    }
 }

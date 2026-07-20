@@ -433,7 +433,8 @@ public class PaymentService {
      * Queries for PENDING_PAYMENT orders older than 2 minutes and resolves them.
      */
     private void reconcileStalePayments() {
-        Date cutoff = new Date(System.currentTimeMillis() - 2 * 60 * 1000); // 2 minutes ago
+        long thresholdMs = isPaymentTestMode() ? 30 * 60 * 1000L : 2 * 60 * 1000L;
+        Date cutoff = new Date(System.currentTimeMillis() - thresholdMs);
         List<Orders> staleOrders;
 
         try (Session session = DBUtils.openSession()) {

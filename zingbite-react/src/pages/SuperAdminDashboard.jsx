@@ -1636,6 +1636,8 @@ const SuperAdminDashboard = () => {
           key={activeChatAppId}
           type="application"
           targetId={activeChatAppId}
+          peerLabel="Applicant"
+          inFrame={true}
           userId={user?.userID || user?.userId}
           userName={user?.userName || user?.username}
           receiverId={(data?.applications || []).find((application) => application.id === activeChatAppId)?.userId || 0}

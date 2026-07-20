@@ -1751,6 +1751,8 @@ const OrderTracking = () => {
           key={orderDetail.id}
           type="order"
           targetId={parseInt(String(orderDetail.id).replace(/^ZB-/, ''), 10)}
+          peerLabel="Delivery Partner"
+          inFrame={true}
           userId={user?.userID || user?.userId}
           userName={user?.userName || user?.username}
           receiverId={riderProfile.id}

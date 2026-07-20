@@ -90,7 +90,10 @@ function Start-ZingBiteStack {
     )
 
     $launches = @{}
-    Start-ZingBiteMlService -MlServiceRoot $mlServiceRoot -LogRoot $startupLogRoot | Out-Null
+    $mlResult = Start-ZingBiteMlService -MlServiceRoot $mlServiceRoot -LogRoot $startupLogRoot -NoWait
+    if ($mlResult) {
+        $launches[$mlResult.Service.Name] = $mlResult.Launch
+    }
 
     Write-Host "Launching route-backed downstream services before the gateway..." -ForegroundColor Green
     $mavenPath = $null
@@ -100,10 +103,8 @@ function Start-ZingBiteStack {
     foreach ($service in $routeServices) {
         if ($LaunchMode -eq "Maven") {
             $launches[$service.Name] = Start-ZingBiteMavenService -Service $service -MavenPath $mavenPath -MicroservicesRoot $microservicesRoot
-            Start-Sleep -Milliseconds 1000
         } else {
             $launches[$service.Name] = Start-ZingBiteJarService -Service $service -MicroservicesRoot $microservicesRoot
-            Start-Sleep -Milliseconds 500
         }
     }
 
@@ -112,18 +113,6 @@ function Start-ZingBiteStack {
     if ($routeReadiness.Failures.Count -gt 0) {
         Write-ZingBiteReadinessFailureReport -Failures $routeReadiness.Failures
         return $false
-    }
-
-    if ($optionalServices.Count -gt 0) {
-        Write-Host "Launching optional services..." -ForegroundColor Green
-        foreach ($service in $optionalServices) {
-            if ($LaunchMode -eq "Maven") {
-                $launches[$service.Name] = Start-ZingBiteMavenService -Service $service -MavenPath $mavenPath -MicroservicesRoot $microservicesRoot
-            } else {
-                $launches[$service.Name] = Start-ZingBiteJarService -Service $service -MicroservicesRoot $microservicesRoot
-            }
-            Start-Sleep -Milliseconds 500
-        }
     }
 
     Write-Host "Launching gateway-service after downstream readiness passes..." -ForegroundColor Green
@@ -140,19 +129,35 @@ function Start-ZingBiteStack {
         return $false
     }
 
-    if ($optionalServices.Count -gt 0) {
-        $optionalReadiness = Wait-ZingBiteServicesReady -Services $optionalServices -Launches $launches -TimeoutSeconds 45
-        if ($optionalReadiness.Failures.Count -gt 0) {
-            Write-ZingBiteReadinessFailureReport -Failures $optionalReadiness.Failures -Heading "Optional service warnings. The gateway is ready, but these services need attention." -Color Yellow
-        }
-    }
-
     try {
         $gatewayEndpoint = Resolve-ZingBiteServiceEndpoint -Service $gatewayService
         Write-Host "Gateway is ready at $($gatewayEndpoint.BaseUrl)/zingbite" -ForegroundColor Green
     } catch {
         Write-Host "Gateway is ready." -ForegroundColor Green
     }
+
+    if ($optionalServices.Count -gt 0) {
+        Write-Host "Launching optional services..." -ForegroundColor Green
+        foreach ($service in $optionalServices) {
+            if ($LaunchMode -eq "Maven") {
+                $launches[$service.Name] = Start-ZingBiteMavenService -Service $service -MavenPath $mavenPath -MicroservicesRoot $microservicesRoot
+            } else {
+                $launches[$service.Name] = Start-ZingBiteJarService -Service $service -MicroservicesRoot $microservicesRoot
+            }
+        }
+    }
+
+    $optionalServicesToCheck = @($optionalServices)
+    if ($mlResult) {
+        $optionalServicesToCheck += $mlResult.Service
+    }
+    if ($optionalServicesToCheck.Count -gt 0) {
+        $optionalReadiness = Wait-ZingBiteServicesReady -Services $optionalServicesToCheck -Launches $launches -TimeoutSeconds 45
+        if ($optionalReadiness.Failures.Count -gt 0) {
+            Write-ZingBiteReadinessFailureReport -Failures $optionalReadiness.Failures -Heading "Optional service warnings. The gateway is ready, but these services need attention." -Color Yellow
+        }
+    }
+
     Write-Host "Startup logs: $startupLogRoot" -ForegroundColor DarkGreen
     return $true
 }

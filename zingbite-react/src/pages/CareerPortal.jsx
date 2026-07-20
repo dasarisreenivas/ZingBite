@@ -2,8 +2,6 @@ import { useState, useEffect, useContext, useMemo, useRef } from 'react';
 import axios from 'axios';
 import { AuthContext } from '../context/AuthContext';
 import { useNavigate, useParams, useLocation } from 'react-router-dom';
-import { useModal } from '../context/ModalContext';
-import { normalizeMobile, validateCareerApplication } from '../utils/applicationValidation';
 import {
   Briefcase,
   MapPin,
@@ -15,12 +13,8 @@ import {
   Loader,
   Calendar,
   Mail,
-  Phone,
-  User,
   AlertCircle,
   Inbox,
-  Lock,
-  KeyRound,
   MessageSquare,
   ChevronRight,
   Search,
@@ -120,7 +114,6 @@ const CareerPortal = () => {
   const { user } = useContext(AuthContext);
   const navigate = useNavigate();
   const { jobId } = useParams();
-  const { showAlert } = useModal();
   const { search } = useLocation();
   const tabsRef = useRef(null);
 
@@ -138,16 +131,7 @@ const CareerPortal = () => {
   const [searchTerm, setSearchTerm] = useState('');
   const [departmentFilter, setDepartmentFilter] = useState('All');
 
-  // Application form modal
-  const [applyingJob, setApplyingJob] = useState(null);
-  const [applyForm, setApplyForm] = useState({ name: '', email: '', phone: '', resumeFile: null });
-  const [submitting, setSubmitting] = useState(false);
 
-  // OTP Verification Simulation state
-  const [showOtpModal, setShowOtpModal] = useState(false);
-  const [otpValue, setOtpValue] = useState('');
-  const [generatedOtp, setGeneratedOtp] = useState('1234');
-  const [otpError, setOtpError] = useState('');
 
   const fetchJobs = async (isBackground = false) => {
     const hasCache = careersJobsCache.jobs !== null;
@@ -221,16 +205,7 @@ const CareerPortal = () => {
     }
   }, [search]);
 
-  useEffect(() => {
-    if (user) {
-      setApplyForm({
-        name: user.userName || user.username || '',
-        email: user.email || '',
-        phone: String(user.phoneNumber || user.mobile || ''),
-        resumeFile: null
-      });
-    }
-  }, [user]);
+
 
   useEffect(() => {
     setVisibleJobCount(CAREER_LIST_PAGE_SIZE);
@@ -263,6 +238,8 @@ const CareerPortal = () => {
     [jobs, jobId]
   );
 
+  const openRoleCount = useMemo(() => jobs.filter(j => !j.closed).length, [jobs]);
+
   const visibleJobs = filteredJobs.slice(0, visibleJobCount);
   const visibleApplications = applications.slice(0, visibleApplicationCount);
   const visibleInboxNotes = inboxNotes.slice(0, visibleInboxNoteCount);
@@ -271,11 +248,11 @@ const CareerPortal = () => {
   const hasMoreInboxNotes = visibleInboxNoteCount < inboxNotes.length;
 
   const careerStats = useMemo(() => [
-    { label: 'Open roles', value: jobs.length, icon: Briefcase },
+    { label: 'Open roles', value: openRoleCount, icon: Briefcase },
     { label: 'Hiring teams', value: Math.max(departments.length - 1, 0), icon: Users },
     { label: 'My applications', value: user ? applications.length : 'Sign in', icon: FileText },
     { label: 'Inbox updates', value: user ? inboxNotes.length : 'Private', icon: Mail }
-  ], [jobs.length, departments.length, user, applications.length, inboxNotes.length]);
+  ], [openRoleCount, departments.length, user, applications.length, inboxNotes.length]);
 
   const handleOpenApplication = (job) => {
     if (!user) {
@@ -286,66 +263,7 @@ const CareerPortal = () => {
     navigate(`/careers/jobs/${job.id}`);
   };
 
-  const handleApplyClick = (e) => {
-    e.preventDefault();
-    if (!user) {
-      navigate(`/login?redirect=/careers/jobs/${jobId || ''}`);
-      return;
-    }
-    if (!selectedJob) {
-      showAlert('Please choose a valid job before applying.', 'warning');
-      return;
-    }
 
-    const validationError = validateCareerApplication(applyForm);
-    if (validationError) {
-      showAlert(validationError, 'warning');
-      return;
-    }
-
-    // Simulate generating a random OTP code and trigger verification modal
-    setApplyingJob(selectedJob);
-    const code = String(Math.floor(1000 + Math.random() * 9000));
-    setGeneratedOtp(code);
-    setOtpValue('');
-    setOtpError('');
-    setShowOtpModal(true);
-  };
-
-  const handleVerifyAndSubmit = async (e) => {
-    e.preventDefault();
-    setOtpError('');
-    if (otpValue !== generatedOtp) {
-      setOtpError('Invalid OTP code. Please enter the correct code shown below.');
-      return;
-    }
-    if (!applyingJob) {
-      showAlert('Please choose a valid job before applying.', 'warning');
-      return;
-    }
-
-    setSubmitting(true);
-    try {
-      const formData = new FormData();
-      formData.append('jobId', applyingJob.id);
-      formData.append('name', applyForm.name);
-      formData.append('email', applyForm.email);
-      formData.append('phone', applyForm.phone);
-      formData.append('resume', applyForm.resumeFile);
-      await axios.post('/api/careers', formData);
-      showAlert('Verification successful! Application submitted successfully.', 'success');
-      setShowOtpModal(false);
-      setApplyingJob(null);
-      setApplyForm((prev) => ({ ...prev, resumeFile: null }));
-      await fetchApplications();
-      await fetchInboxNotes(); // Update email logs
-      navigate('/careers');
-    } catch (err) {
-      showAlert(err.response?.data?.error || 'Failed to submit application. Please try again.', 'error');
-    } finally {
-      setSubmitting(false);
-    }
-  };
 
   const handleTabChange = (tab, shouldScroll = true) => {
     setActiveTab(tab);
@@ -1998,7 +1916,7 @@ const CareerPortal = () => {
 
             <div className="careers-hero-visual" aria-hidden="true">
               <div className="careers-pulse-panel">
-                <strong>{jobs.length}</strong>
+                <strong>{openRoleCount}</strong>
                 <span>open roles across active hiring teams</span>
               </div>
               <img className="careers-rider-image" src={CAREERS_HERO_IMAGE} alt="" loading="lazy" />
@@ -2037,7 +1955,7 @@ const CareerPortal = () => {
             aria-pressed={activeTab === 'jobs'}
             onClick={() => handleTabChange('jobs', false)}
           >
-            <Briefcase size={17} /> Open Positions <span className="career-tab-count">{jobs.length}</span>
+            <Briefcase size={17} /> Open Positions <span className="career-tab-count">{openRoleCount}</span>
           </button>
           <button
             type="button"
@@ -2340,52 +2258,15 @@ const CareerPortal = () => {
         )}
       </div>
 
-      {showOtpModal && (
-        <div className="career-modal-overlay" role="presentation">
-          <section className="career-modal-content compact" role="dialog" aria-modal="true" aria-labelledby="otp-modal-title">
-            <span className="career-otp-icon"><Lock size={28} /></span>
-            <h2 id="otp-modal-title">Verify email and mobile</h2>
-            <p className="career-otp-copy">
-              We have simulated sending a verification OTP to <strong>{applyForm.email}</strong> and <strong>{applyForm.phone}</strong>.
-            </p>
 
-            <form onSubmit={handleVerifyAndSubmit}>
-              <input
-                className="career-form-input career-otp-input"
-                type="text"
-                inputMode="numeric"
-                required
-                maxLength="4"
-                placeholder="0000"
-                value={otpValue}
-                onChange={(e) => setOtpValue(e.target.value)}
-                aria-label="Enter 4-digit OTP code"
-              />
-
-              {otpError && <div className="career-otp-error">{otpError}</div>}
-
-              <div className="career-demo-code">
-                DEMO OTP CODE: <strong>{generatedOtp}</strong>
-              </div>
-
-              <div className="career-modal-actions">
-                <button type="button" className="career-ghost-btn" onClick={() => setShowOtpModal(false)}>
-                  Back
-                </button>
-                <button type="submit" disabled={submitting} className="career-apply-btn">
-                  {submitting ? <Loader size={16} style={{ animation: 'spin 1s linear infinite' }} /> : 'Verify & submit'}
-                </button>
-              </div>
-            </form>
-          </section>
-        </div>
-      )}
 
       {activeChatAppId && (
         <ChatWidget
           key={activeChatAppId}
           type="application"
           targetId={activeChatAppId}
+          peerLabel="Admin"
+          inFrame={true}
           userId={user?.userID || user?.userId}
           userName={user?.userName || user?.username}
           receiverId={1}

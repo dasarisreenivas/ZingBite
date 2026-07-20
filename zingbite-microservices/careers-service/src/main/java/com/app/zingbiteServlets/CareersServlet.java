@@ -225,8 +225,20 @@ public class CareersServlet extends HttpServlet {
             String city = !multipart && requestBody.has("city") && !requestBody.get("city").isJsonNull() ? SanitizationUtils.escapeHtml(requestBody.get("city").getAsString()) : null;
             String vehicleType = !multipart && requestBody.has("vehicle") && !requestBody.get("vehicle").isJsonNull() ? SanitizationUtils.escapeHtml(requestBody.get("vehicle").getAsString()) : null;
 
-            // Rate limit: check if already applied for this job
+            // Validate that the Job exists and is open, and rate limit: check if already applied
             try (Session checkSession = DBUtils.openSession()) {
+                Job checkJob = checkSession.get(Job.class, jobId);
+                if (checkJob == null) {
+                    resp.setStatus(HttpServletResponse.SC_NOT_FOUND);
+                    resp.getWriter().write("{\"error\":\"Job position not found\"}");
+                    return;
+                }
+                if (checkJob.isClosed()) {
+                    resp.setStatus(HttpServletResponse.SC_BAD_REQUEST);
+                    resp.getWriter().write("{\"error\":\"This position has been closed and is no longer accepting applications\"}");
+                    return;
+                }
+
                 String countHql = "select count(a) from Application a where a.userId = :userId and a.jobId = :jobId and a.status = :status";
                 Query<Long> countQuery = checkSession.createQuery(countHql, Long.class);
                 countQuery.setParameter("userId", user.getUserID());
@@ -240,6 +252,9 @@ public class CareersServlet extends HttpServlet {
                 }
             } catch (Exception rateEx) {
                 LOGGER.error("Unexpected servlet error", rateEx);
+                resp.setStatus(HttpServletResponse.SC_INTERNAL_SERVER_ERROR);
+                resp.getWriter().write("{\"error\":\"Failed to verify job application eligibility\"}");
+                return;
             }
 
             Application app = new Application();

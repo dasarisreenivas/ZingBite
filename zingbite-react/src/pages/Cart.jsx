@@ -1015,7 +1015,7 @@ const Cart = () => {
     };
   }, [itemSignature]);
 
-  const handleApplyPromo = () => {
+  const handleApplyPromo = async () => {
     const code = promoCode.trim();
     setCouponError('');
 
@@ -1024,7 +1024,7 @@ const Cart = () => {
       return;
     }
 
-    const res = applyCoupon(code);
+    const res = await applyCoupon(code);
     if (!res.success) {
       setCouponError(res.message);
       return;
@@ -1033,10 +1033,14 @@ const Cart = () => {
     setPromoCode('');
   };
 
-  const handleQuickApply = (code) => {
+  const handleQuickApply = async (code) => {
     setCouponError('');
-    const res = applyCoupon(code);
-    if (!res.success) setCouponError(res.message);
+    const res = await applyCoupon(code);
+    if (!res.success) {
+      setCouponError(res.message);
+      return false;
+    }
+    return true;
   };
 
   const handleSplitInput = (value) => {
@@ -1138,9 +1142,11 @@ const Cart = () => {
                 <button
                   type="button"
                   className="cart-ai-action"
-                  onClick={() => {
-                    applyCoupon('ZING50');
-                    setAiSuggestion(null);
+                  onClick={async () => {
+                    const success = await handleQuickApply('ZING50');
+                    if (success) {
+                      setAiSuggestion(null);
+                    }
                   }}
                 >
                   <BadgePercent size={15} />

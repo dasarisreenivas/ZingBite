@@ -1,6 +1,7 @@
 .track-portal,
 .track-live-shell,
 .tracking-portal-empty {
+  position: relative;
   --track-red: var(--brand-red);
   --track-red-hover: var(--brand-red-hover);
   --track-red-dark: #d91f37;
