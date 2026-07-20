@@ -105,4 +105,6 @@ zingbite-ml-service/scratch/
 # Codex generated skills
 .codex-generated-skills/
 
-
+# Local custom folders not pushed to GitHub
+.opencode/
+docs/superpowers/
