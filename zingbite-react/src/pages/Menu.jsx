@@ -7,17 +7,22 @@ import { useCart } from '../context/CartContext';
 import { AuthContext } from '../context/AuthContext';
 import {
   Minus, Plus, ArrowRight, AlertCircle,
-  Search, MapPin, Clock, Star, ShoppingBag, Flame, AlertTriangle, Heart
+  Search, MapPin, Clock, Star, ShoppingBag, Flame, AlertTriangle, Heart,
+  ChevronLeft, ChevronRight, RefreshCw
 } from 'lucide-react';
 import { useWishlist } from '../context/WishlistContext';
 import ReviewsSection from '../components/ReviewsSection';
 import { useSDUI } from '../hooks/useSDUI';
 import { getMenuItemDisplayText, isVegDish } from '../utils/menuDisplay';
+import {
+  getRecentOrderPopupPosition,
+  selectRecentOrderItems,
+  selectRecentRestaurantOrders
+} from '../utils/recentRestaurantOrders';
 
 const DEFAULT_RESTAURANT_IMAGE = 'https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?q=80&w=2070&auto=format&fit=crop';
 const DEFAULT_DISH_IMAGE = 'https://images.unsplash.com/photo-1546069901-ba9599a7e63c?q=80&w=1760&auto=format&fit=crop';
 const MENU_PAGE_SIZE = 8;
-const RECOMMENDATION_PAGE_SIZE = 4;
 
 const Menu = () => {
   const navigate = useNavigate();
@@ -49,16 +54,18 @@ const Menu = () => {
   const [filterType, setFilterType] = useState('All');
   const [sortBy, setSortBy] = useState('Default');
   const [currentSlide, setCurrentSlide] = useState(0);
-  const [recommendations, setRecommendations] = useState([]);
-  const [recommendationsLoading, setRecommendationsLoading] = useState(true);
+  const [recentOrders, setRecentOrders] = useState([]);
+  const [recentOrdersLoading, setRecentOrdersLoading] = useState(true);
+  const [recentOrderMenu, setRecentOrderMenu] = useState(null);
   const [visibleMenuCount, setVisibleMenuCount] = useState(MENU_PAGE_SIZE);
-  const [visibleRecommendationCount, setVisibleRecommendationCount] = useState(RECOMMENDATION_PAGE_SIZE);
 
   const { user } = useContext(AuthContext);
   const { cart, addToCart, updateQuantity, conflictPopup, clearAndAdd, setConflictPopup, cartError, setCartError } = useCart();
   const { wishlistIds, toggleWishlist } = useWishlist();
 
   const isFetchingMenuRef = useRef(false);
+  const isFetchingRecentOrdersRef = useRef(false);
+  const recentOrdersRailRef = useRef(null);
 
   const [groupRoom, setGroupRoom] = useState(null); // { roomId, roomCode, restaurantId, hostId, participants: [] }
   const [groupCartItems, setGroupCartItems] = useState([]); // [{ menuId, itemId, itemName, price, quantity, userId, userName }]
@@ -144,6 +151,15 @@ const Menu = () => {
       }
     };
   }, []);
+
+  useEffect(() => {
+    if (!recentOrderMenu) return undefined;
+    const closeOnEscape = (event) => {
+      if (event.key === 'Escape') setRecentOrderMenu(null);
+    };
+    document.addEventListener('keydown', closeOnEscape);
+    return () => document.removeEventListener('keydown', closeOnEscape);
+  }, [recentOrderMenu]);
 
   const handleCreateGroupRoom = async () => {
     if (!user) {
@@ -298,27 +314,38 @@ const Menu = () => {
     }
   }, { enabled: !!restaurantId });
 
-  const cartItemIds = useMemo(() => {
-    if (!cart || !cart.items) return '';
-    const itemsArray = Array.isArray(cart.items) ? cart.items : Object.values(cart.items);
-    return itemsArray.map(item => item.itemId).join(',');
-  }, [cart]);
+  const fetchRecentOrders = useCallback(async (isBackground = false) => {
+    if (!user || !restaurantId || isFetchingRecentOrdersRef.current) return;
+    isFetchingRecentOrdersRef.current = true;
+    if (!isBackground) setRecentOrdersLoading(true);
+    try {
+      const res = await axios.get('/api/orders');
+      setRecentOrders(selectRecentRestaurantOrders(res.data, restaurantId));
+    } catch (err) {
+      console.error('[ZingBite] Error fetching recent restaurant orders:', err);
+      setRecentOrders([]);
+    } finally {
+      if (!isBackground) setRecentOrdersLoading(false);
+      isFetchingRecentOrdersRef.current = false;
+    }
+  }, [restaurantId, user]);
 
   useEffect(() => {
-    const fetchRecommendations = async () => {
-      if (!restaurantId) return;
-      try {
-        setRecommendationsLoading(true);
-        const hour = new Date().getHours();
-        const timeOfDay = hour < 11 ? 'Morning' : hour > 18 ? 'Night' : 'Afternoon';
-        const res = await axios.get(`/api/ai/recommend?restaurantId=${restaurantId}&weather=Rain&timeOfDay=${timeOfDay}`);
-        setRecommendations(Array.isArray(res.data) ? res.data : []);
-      } catch (err) {
-        console.error("[ZingBite] Error fetching recommendations:", err);
-      } finally { setRecommendationsLoading(false); }
-    };
-    fetchRecommendations();
-  }, [restaurantId]);
+    if (user && restaurantId) {
+      fetchRecentOrders(false);
+    } else {
+      setRecentOrders([]);
+      setRecentOrdersLoading(false);
+    }
+  }, [fetchRecentOrders, restaurantId, user]);
+
+  const userOrdersSsePath = window.location.pathname.startsWith('/zingbite')
+    ? '/zingbite/api/stream?topic=user_orders'
+    : '/api/stream?topic=user_orders';
+
+  useSSE(user && restaurantId ? userOrdersSsePath : null, () => {
+    fetchRecentOrders(true);
+  }, { enabled: !!user && !!restaurantId });
 
   const getCartQuantity = (itemId) => {
     if (groupRoom) {
@@ -396,7 +423,6 @@ const Menu = () => {
   }, [slides.length]);
 
   useEffect(() => { setVisibleMenuCount(MENU_PAGE_SIZE); }, [restaurantId, searchTerm, filterType, sortBy]);
-  useEffect(() => { setVisibleRecommendationCount(RECOMMENDATION_PAGE_SIZE); }, [restaurantId, cartItemIds]);
 
   const visibleMenuList = restaurantId ? menuList : [];
   const isMenuLoading = Boolean(restaurantId) && loading;
@@ -446,16 +472,70 @@ const Menu = () => {
     return normalItems.slice(0, visibleMenuCount);
   }, [normalItems, visibleMenuCount]);
 
-  const visibleRecommendations = recommendations.slice(0, visibleRecommendationCount);
+  const recentOrderItems = useMemo(
+    () => selectRecentOrderItems(recentOrders, menuList),
+    [menuList, recentOrders]
+  );
+
+  const scrollRecentOrders = (direction) => {
+    const rail = recentOrdersRailRef.current;
+    if (!rail) return;
+    const distance = Math.max(280, Math.round(rail.clientWidth * 0.78));
+    rail.scrollBy({ left: direction === 'left' ? -distance : distance, behavior: 'smooth' });
+  };
+
+  const openRecentOrderMenu = (event, item) => {
+    const rect = event.currentTarget.getBoundingClientRect();
+    const x = event.detail === 0 ? rect.left + rect.width / 2 : event.clientX;
+    const y = event.detail === 0 ? rect.top + rect.height / 2 : event.clientY;
+    setRecentOrderMenu({
+      item,
+      ...getRecentOrderPopupPosition(x, y, window.innerWidth, window.innerHeight)
+    });
+  };
+
+  const handleRecentOrderAction = (action) => {
+    const item = recentOrderMenu?.item;
+    setRecentOrderMenu(null);
+    if (!item) return;
+
+    if (action === 'order') {
+      if (!item.isAvailable) {
+        setCartError('This item is currently sold out');
+      } else {
+        handleAddClick(item.menuId);
+      }
+      return;
+    }
+
+    if (action === 'wishlist') {
+      if (!wishlistIds.has(item.menuId)) toggleWishlist(item);
+      return;
+    }
+
+    setFilterType('All');
+    setSearchTerm(item.menuName || '');
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      const card = document.getElementById(`menu-item-${item.menuId}`);
+      card?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      card?.focus({ preventScroll: true });
+    }));
+  };
+
   const hasMoreMenuItems = visibleMenuCount < normalItems.length;
-  const hasMoreRecommendations = visibleRecommendationCount < recommendations.length;
 
   const renderDishCard = (item, idx, isCombo = false) => {
     const qty = getCartQuantity(item.menuId);
     const isVeg = isVegDish(item);
     const dishDisplay = getMenuItemDisplayText(item);
     return (
-      <div key={item.menuId} className={`menu-dish-card animate-card ${isCombo ? 'combo-dish-card' : ''} ${getTrailClass(item)}`} style={{ animationDelay: `${idx * 0.05}s` }}>
+      <div
+        key={item.menuId}
+        id={`menu-item-${item.menuId}`}
+        tabIndex="-1"
+        className={`menu-dish-card animate-card ${isCombo ? 'combo-dish-card' : ''} ${getTrailClass(item)}`}
+        style={{ animationDelay: `${idx * 0.05}s` }}
+      >
         <div className="dish-card-info">
           <div>
             <div className="dish-card-header-tags">
@@ -533,6 +613,42 @@ const Menu = () => {
           </div>
         </div>
       </div>
+    );
+  };
+
+  const renderRecentOrderCard = (item, idx) => {
+    const dishDisplay = getMenuItemDisplayText(item);
+    const rating = Number(item.rating ?? item.restaurant?.rating ?? dynRestaurant?.rating);
+    const ratingLabel = Number.isFinite(rating) && rating > 0 ? rating.toFixed(1) : 'New';
+    return (
+      <button
+        key={item.menuId}
+        type="button"
+        className="recent-order-card"
+        style={{ animationDelay: `${idx * 0.05}s` }}
+        onClick={(event) => openRecentOrderMenu(event, item)}
+        aria-haspopup="menu"
+        aria-expanded={recentOrderMenu?.item?.menuId === item.menuId}
+        aria-label={`${dishDisplay.title}, ${ratingLabel} rating, ₹${item.price}. Open actions`}
+      >
+        <img
+          src={item.imagePath || DEFAULT_DISH_IMAGE}
+          alt=""
+          loading="lazy"
+          onError={(event) => {
+            event.currentTarget.onerror = null;
+            event.currentTarget.src = DEFAULT_DISH_IMAGE;
+          }}
+        />
+        <span className="recent-order-card-overlay" aria-hidden="true"></span>
+        <span className="recent-order-card-content">
+          <span className="recent-order-card-name">{dishDisplay.title}</span>
+          <span className="recent-order-card-meta">
+            <span className="recent-order-card-rating"><Star size={12} fill="currentColor" aria-hidden="true" /> {ratingLabel}</span>
+            <span className="recent-order-card-price">₹{item.price}</span>
+          </span>
+        </span>
+      </button>
     );
   };
 
@@ -705,6 +821,163 @@ const Menu = () => {
           background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23ff4d6a' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") !important;
         }
         .menu-items-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(480px, 1fr)); gap: 24px; }
+        .recent-orders-rail-shell { position: relative; }
+        .recent-orders-rail {
+          display: flex;
+          gap: 16px;
+          overflow-x: auto;
+          padding: 8px 58px 20px;
+          scroll-padding-left: 58px;
+          scroll-snap-type: x proximity;
+          overscroll-behavior-x: contain;
+          scrollbar-width: none;
+          -webkit-overflow-scrolling: touch;
+        }
+        .recent-orders-rail::-webkit-scrollbar { display: none; }
+        .recent-order-card {
+          width: 130px;
+          height: 130px;
+          flex: 0 0 130px;
+          padding: 0;
+          border: 2px solid transparent;
+          border-radius: 20px;
+          position: relative;
+          overflow: hidden;
+          cursor: pointer;
+          color: #fff;
+          text-align: left;
+          background: var(--bg-surface);
+          box-shadow: 0 8px 22px rgba(20,20,24,0.13);
+          scroll-snap-align: start;
+          animation: cardFadeInUp 0.45s var(--ease-premium) both;
+          transition: transform 0.25s var(--ease-premium), box-shadow 0.25s var(--ease-premium), border-color 0.25s ease;
+        }
+        .recent-order-card:hover {
+          transform: translateY(-4px);
+          border-color: rgba(247,55,79,0.45);
+          box-shadow: 0 14px 30px rgba(20,20,24,0.2);
+        }
+        .recent-order-card:focus-visible {
+          outline: 3px solid var(--brand-red);
+          outline-offset: 3px;
+        }
+        .recent-order-card > img {
+          position: absolute;
+          inset: 0;
+          width: 100%;
+          height: 100%;
+          object-fit: cover;
+          transition: transform 0.45s var(--ease-premium);
+        }
+        .recent-order-card:hover > img { transform: scale(1.08); }
+        .recent-order-card-overlay {
+          position: absolute;
+          inset: 0;
+          background: linear-gradient(180deg, rgba(8,8,10,0.72) 0%, rgba(8,8,10,0.12) 46%, rgba(8,8,10,0.82) 100%);
+        }
+        .recent-order-card-content {
+          position: absolute;
+          inset: 0;
+          z-index: 1;
+          padding: 11px;
+          display: flex;
+          flex-direction: column;
+          justify-content: space-between;
+        }
+        .recent-order-card-name {
+          font: 800 0.86rem/1.15 'Outfit', sans-serif;
+          text-shadow: 0 2px 5px rgba(0,0,0,0.65);
+          display: -webkit-box;
+          -webkit-box-orient: vertical;
+          -webkit-line-clamp: 2;
+          overflow: hidden;
+        }
+        .recent-order-card-meta {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 6px;
+          font-size: 0.72rem;
+          font-weight: 800;
+          text-shadow: 0 2px 5px rgba(0,0,0,0.75);
+        }
+        .recent-order-card-rating {
+          display: inline-flex;
+          align-items: center;
+          gap: 3px;
+          color: #ffe082;
+        }
+        .recent-order-card-price { color: #fff; }
+        .recent-order-popup-layer {
+          position: fixed;
+          inset: 0;
+          z-index: 5000;
+        }
+        .recent-order-popup {
+          position: fixed;
+          width: min(220px, calc(100vw - 16px));
+          max-height: calc(100vh - 16px);
+          overflow-y: auto;
+          background: #fff;
+          border: 1px solid #e6e7eb;
+          border-radius: 14px;
+          box-shadow: 0 18px 48px rgba(22,24,29,0.2);
+          animation: recentOrderPopupIn 0.16s ease-out both;
+        }
+        .recent-order-popup button {
+          width: 100%;
+          min-height: 48px;
+          padding: 0 14px;
+          border: 0;
+          background: #fff;
+          color: #24262c;
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 16px;
+          font: 700 0.86rem/1.2 inherit;
+          text-align: left;
+          cursor: pointer;
+          transition: background 0.18s ease, color 0.18s ease;
+        }
+        .recent-order-popup button:not(:last-child) { border-bottom: 1px solid #eceef1; }
+        .recent-order-popup button:hover,
+        .recent-order-popup button:focus-visible {
+          background: #fff4f5;
+          color: var(--brand-red);
+          outline: none;
+        }
+        .recent-order-popup button svg { flex-shrink: 0; }
+        @keyframes recentOrderPopupIn {
+          from { opacity: 0; transform: translateY(5px) scale(0.98); }
+          to { opacity: 1; transform: translateY(0) scale(1); }
+        }
+        .recent-orders-rail-btn {
+          position: absolute;
+          top: 50%;
+          z-index: 3;
+          width: 44px;
+          height: 44px;
+          border-radius: 999px;
+          border: 1px solid rgba(247,55,79,0.18);
+          background: var(--bg-card);
+          color: var(--brand-red);
+          display: grid;
+          place-items: center;
+          cursor: pointer;
+          box-shadow: 0 14px 34px rgba(28,28,28,0.14);
+          transform: translateY(-50%);
+          transition: transform 0.22s var(--ease-premium), box-shadow 0.22s var(--ease-premium);
+        }
+        .recent-orders-rail-btn:hover,
+        .recent-orders-rail-btn:focus-visible {
+          box-shadow: 0 18px 40px rgba(247,55,79,0.22);
+          transform: translateY(-50%) scale(1.06);
+          outline: 2px solid var(--brand-red);
+          outline-offset: 2px;
+        }
+        .recent-orders-rail-btn.left { left: 8px; }
+        .recent-orders-rail-btn.right { right: 8px; }
         .menu-dish-card { background: var(--bg-card); border: 1px solid var(--border-light); border-radius: 20px; padding: 20px; display: flex; justify-content: space-between; gap: 20px; box-shadow: var(--shadow-sm); transition: all 0.35s var(--ease-premium); opacity: 0; transform: translateY(20px); position: relative; overflow: visible; }
         .menu-dish-card:hover { transform: translateY(-4px); box-shadow: 0 12px 36px rgba(247,55,79,0.06); border-color: rgba(247,55,79,0.12); }
         .dish-card-info { flex: 1; display: flex; flex-direction: column; justify-content: space-between; min-width: 0; }
@@ -1034,6 +1307,14 @@ const Menu = () => {
           .dish-card-media { width: 105px; height: 105px; }
           .dish-card-title { font-size: 1.1rem; }
           .hero-glass-card h1 { font-size: 1.5rem; }
+          .recent-orders-rail { padding: 8px 50px 16px; scroll-padding-left: 50px; }
+          .recent-order-card { width: 118px; height: 118px; flex-basis: 118px; border-radius: 18px; }
+          .recent-orders-rail-btn { width: 38px; height: 38px; }
+        }
+        @media (prefers-reduced-motion: reduce) {
+          .recent-order-card,
+          .recent-order-card > img,
+          .recent-order-popup { animation: none; transition: none; }
         }
 
         .heart-toggle-btn {
@@ -1162,83 +1443,31 @@ const Menu = () => {
               </div>
             )}
 
-            {!recommendationsLoading && recommendations.length > 0 && (
+            {!recentOrdersLoading && recentOrderItems.length > 0 && (
               <div className="animate-card" style={{ marginTop: '56px' }}>
-                <div style={{ marginBottom: '24px' }}>
-                  <span className="promise-subtitle">PAIRED PERFECTION</span>
-                  <h2 className="promise-title" style={{ fontSize: '1.8rem', marginTop: '4px' }}>Frequently Ordered Together</h2>
+                <div style={{ marginBottom: '16px' }}>
+                  <h2 className="promise-title" style={{ fontSize: '1.8rem', margin: 0 }}>Recently Ordered</h2>
                 </div>
-                <div className="menu-items-grid">
-                  {visibleRecommendations.map((item, idx) => {
-                    const qty = getCartQuantity(item.menuId);
-                    const isVeg = isVegDish(item);
-                    const dishDisplay = getMenuItemDisplayText(item);
-                    return (
-                      <div key={`rec-${item.menuId}`} className={`menu-dish-card ${getTrailClass(item)}`} style={{ animationDelay: `${idx * 0.05}s`, borderLeft: '4px solid var(--brand-red)' }}>
-                        <div className="dish-card-info">
-                          <div>
-                            <div className="dish-card-header-tags">
-                              <div className={isVeg ? "dish-type-badge veg" : "dish-type-badge nonveg"}><span className="dot"></span><span>{isVeg ? 'VEG' : 'NON-VEG'}</span></div>
-                              <span className="dish-featured-tag" style={{ color: 'var(--brand-red)', background: 'rgba(247,55,79,0.05)', borderColor: 'rgba(247,55,79,0.1)' }}><ShoppingBag size={12} /> {item.tag || 'Recommended'}</span>
-                            </div>
-                            <h3 className="dish-card-title">{dishDisplay.title}</h3>
-                            <div className="dish-card-price-row"><span className="price-symbol">&#8377;</span><span className="price-value">{item.price}</span></div>
-                            {dishDisplay.subtitle && <p className="dish-card-desc">{dishDisplay.subtitle}</p>}
-                            {item.reason && (
-                              <p style={{ fontSize: '0.78rem', color: 'var(--brand-red)', marginTop: '4px', fontStyle: 'italic', display: 'flex', alignItems: 'center', gap: '4px' }}>
-                                <span>✨</span> <span>{item.reason}</span>
-                              </p>
-                            )}
-                          </div>
-                        </div>
-                        <div className="dish-card-media">
-                          <div className="dish-card-img-container">
-                            <img src={item.imagePath || DEFAULT_DISH_IMAGE} alt={dishDisplay.title} className="dish-card-img" loading="lazy"
-                              onError={(e) => { e.currentTarget.onerror = null; e.currentTarget.src = DEFAULT_DISH_IMAGE; }}
-                            />
-                          </div>
-                          <div className="dish-card-action">
-                            {qty === 0 ? (
-                              <button type="button" className="add-btn" disabled={!item.isAvailable || (dynRestaurant && !dynRestaurant.isOpen)} onClick={() => handleAddClick(item.menuId)}>{(!item.isAvailable) ? 'SOLD OUT' : (dynRestaurant && !dynRestaurant.isOpen) ? 'CLOSED' : 'ADD'}</button>
-                            ) : (
-                              <div className="qty-stepper" style={{ opacity: (dynRestaurant && !dynRestaurant.isOpen) ? 0.6 : 1, borderColor: (dynRestaurant && !dynRestaurant.isOpen) ? 'var(--border-medium)' : 'var(--success)' }}>
-                                <button
-                                  type="button"
-                                  className="step-btn"
-                                  disabled={dynRestaurant && !dynRestaurant.isOpen}
-                                  onClick={() => handleUpdateQuantity(item.menuId, qty - 1)}
-                                  style={{ cursor: (dynRestaurant && !dynRestaurant.isOpen) ? 'not-allowed' : 'pointer', color: (dynRestaurant && !dynRestaurant.isOpen) ? 'var(--text-muted)' : 'var(--success)' }}
-                                >
-                                  <Minus size={12} />
-                                </button>
-                                <span className="step-val">{qty}</span>
-                                <button
-                                  type="button"
-                                  className="step-btn"
-                                  disabled={!item.isAvailable || (dynRestaurant && !dynRestaurant.isOpen)}
-                                  onClick={() => handleUpdateQuantity(item.menuId, qty + 1)}
-                                  style={{ cursor: (!item.isAvailable || (dynRestaurant && !dynRestaurant.isOpen)) ? 'not-allowed' : 'pointer', opacity: (!item.isAvailable || (dynRestaurant && !dynRestaurant.isOpen)) ? 0.5 : 1, color: (dynRestaurant && !dynRestaurant.isOpen) ? 'var(--text-muted)' : 'var(--success)' }}
-                                >
-                                  <Plus size={12} />
-                                </button>
-                              </div>
-                            )}
-                          </div>
-                        </div>
-                      </div>
-                    );
-                  })}
-                  {hasMoreRecommendations && (
-                    <div className="load-more-wrap" style={{ gridColumn: '1 / -1', margin: '4px auto 0' }}>
-                      <button type="button" className="load-more-btn" onClick={() => setVisibleRecommendationCount(count => count + RECOMMENDATION_PAGE_SIZE)}
-                        style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', padding: '10px 24px', background: 'var(--bg-surface)', border: '1px solid var(--border-medium)', borderRadius: '12px', fontWeight: 600, fontSize: '0.9rem', color: 'var(--text-secondary)', cursor: 'pointer', transition: 'all 0.25s var(--ease-premium)' }}
-                        onMouseEnter={e => { e.target.style.borderColor = 'var(--brand-red)'; e.target.style.color = 'var(--brand-red)'; e.target.style.background = 'rgba(247,55,79,0.03)'; }}
-                        onMouseLeave={e => { e.target.style.borderColor = ''; e.target.style.color = ''; e.target.style.background = ''; }}
-                      >
-                        More recommendations ({recommendations.length - visibleRecommendationCount} left) <ArrowRight size={14} />
-                      </button>
-                    </div>
-                  )}
+                <div className="recent-orders-rail-shell">
+                  <button
+                    type="button"
+                    className="recent-orders-rail-btn left"
+                    onClick={() => scrollRecentOrders('left')}
+                    aria-label="Scroll recently ordered items left"
+                  >
+                    <ChevronLeft size={20} />
+                  </button>
+                  <div ref={recentOrdersRailRef} className="recent-orders-rail" aria-label="Recently ordered items">
+                    {recentOrderItems.map((item, idx) => renderRecentOrderCard(item, idx))}
+                  </div>
+                  <button
+                    type="button"
+                    className="recent-orders-rail-btn right"
+                    onClick={() => scrollRecentOrders('right')}
+                    aria-label="Scroll recently ordered items right"
+                  >
+                    <ChevronRight size={20} />
+                  </button>
                 </div>
               </div>
             )}
@@ -1402,6 +1631,32 @@ const Menu = () => {
           </div>
         </div>
       </div>
+
+      {recentOrderMenu && createPortal(
+        <div className="recent-order-popup-layer" onClick={() => setRecentOrderMenu(null)}>
+          <div
+            className="recent-order-popup"
+            role="menu"
+            aria-label={`Actions for ${recentOrderMenu.item.menuName}`}
+            style={{ left: recentOrderMenu.left, top: recentOrderMenu.top }}
+            onClick={(event) => event.stopPropagation()}
+          >
+            <button type="button" role="menuitem" autoFocus onClick={() => handleRecentOrderAction('order')}>
+              <span>Order Again</span>
+              <RefreshCw size={17} aria-hidden="true" />
+            </button>
+            <button type="button" role="menuitem" onClick={() => handleRecentOrderAction('wishlist')}>
+              <span>Add to Wishlist</span>
+              <Heart size={17} aria-hidden="true" />
+            </button>
+            <button type="button" role="menuitem" onClick={() => handleRecentOrderAction('details')}>
+              <span>View Details</span>
+              <ChevronRight size={17} aria-hidden="true" />
+            </button>
+          </div>
+        </div>,
+        document.body
+      )}
 
       {cartError && createPortal(
         <div style={{

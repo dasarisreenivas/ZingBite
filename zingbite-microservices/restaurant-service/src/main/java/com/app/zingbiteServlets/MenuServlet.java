@@ -3,6 +3,8 @@ package com.app.zingbiteServlets;
 import java.io.IOException;
 import java.util.List;
 import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.Map;
 
 import com.app.zingbitemodels.Menu;
 import com.app.zingbitemodels.Restaurant;
@@ -139,13 +141,34 @@ public class MenuServlet extends HttpServlet {
     }
 
     private void hydrateComboConstituents(Session hibernateSession, List<Menu> menuList) {
+        List<Integer> comboIds = new ArrayList<>();
         for (Menu item : menuList) {
             if (item != null && "COMBO".equals(item.getType())) {
-                String hql = "select constituentMenuId from ComboMapping where comboMenuId = :comboId";
-                List<Integer> constituents = hibernateSession.createQuery(hql, Integer.class)
-                    .setParameter("comboId", item.getMenuId())
-                    .list();
-                item.setConstituentItems(constituents != null ? constituents : new ArrayList<Integer>());
+                comboIds.add(item.getMenuId());
+            }
+        }
+        if (comboIds.isEmpty()) {
+            return;
+        }
+
+        List<Object[]> rows = hibernateSession.createQuery(
+                "select comboMenuId, constituentMenuId from ComboMapping where comboMenuId in :comboIds",
+                Object[].class)
+            .setParameter("comboIds", comboIds)
+            .list();
+        applyComboConstituents(menuList, rows);
+    }
+
+    static void applyComboConstituents(List<Menu> menuList, List<Object[]> rows) {
+        Map<Integer, List<Integer>> byComboId = new HashMap<>();
+        for (Object[] row : rows) {
+            int comboId = ((Number) row[0]).intValue();
+            int constituentId = ((Number) row[1]).intValue();
+            byComboId.computeIfAbsent(comboId, key -> new ArrayList<>()).add(constituentId);
+        }
+        for (Menu item : menuList) {
+            if (item != null && "COMBO".equals(item.getType())) {
+                item.setConstituentItems(byComboId.getOrDefault(item.getMenuId(), new ArrayList<>()));
             }
         }
     }

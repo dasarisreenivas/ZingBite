@@ -9,8 +9,12 @@ import java.io.InputStream;
 import java.io.OutputStream;
 import java.text.SimpleDateFormat;
 import java.util.Date;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
 
 import jakarta.servlet.ServletException;
 import jakarta.servlet.annotation.MultipartConfig;
@@ -121,21 +125,22 @@ public class CareersServlet extends HttpServlet {
                 Query<Application> query = hibernateSession.createQuery(hql, Application.class);
                 query.setParameter("userId", user.getUserID());
                 List<Application> appList = query.list();
+                Set<Integer> jobIds = new HashSet<>();
+                for (Application app : appList) {
+                    jobIds.add(app.getJobId());
+                }
+                Map<Integer, Job> jobsById = new HashMap<>();
+                if (!jobIds.isEmpty()) {
+                    List<Job> jobs = hibernateSession.createQuery("from Job where id in :jobIds", Job.class)
+                        .setParameter("jobIds", jobIds)
+                        .list();
+                    for (Job job : jobs) {
+                        jobsById.put(job.getId(), job);
+                    }
+                }
 
                 for (Application app : appList) {
-                    JsonObject aJson = new JsonObject();
-                    aJson.addProperty("id", app.getId());
-                    aJson.addProperty("candidateName", app.getCandidateName());
-                    aJson.addProperty("status", app.getStatus());
-                    aJson.addProperty("appliedDate", app.getAppliedDate());
-                    aJson.addProperty("resumeUrl", app.getResumeUrl());
-                    
-                    Job job = hibernateSession.get(Job.class, app.getJobId());
-                    aJson.addProperty("jobTitle", job != null ? job.getTitle() : "Position");
-                    aJson.addProperty("department", job != null ? job.getDepartment() : "");
-                    aJson.addProperty("location", job != null ? job.getLocation() : "");
-
-                    responseArray.add(aJson);
+                    responseArray.add(toApplicationJson(app, jobsById.get(app.getJobId())));
                 }
 
                 resp.getWriter().write(responseArray.toString());
@@ -316,6 +321,19 @@ public class CareersServlet extends HttpServlet {
     private static boolean isMultipart(HttpServletRequest req) {
         String contentType = req.getContentType();
         return contentType != null && contentType.toLowerCase(Locale.ROOT).startsWith("multipart/");
+    }
+
+    static JsonObject toApplicationJson(Application app, Job job) {
+        JsonObject aJson = new JsonObject();
+        aJson.addProperty("id", app.getId());
+        aJson.addProperty("candidateName", app.getCandidateName());
+        aJson.addProperty("status", app.getStatus());
+        aJson.addProperty("appliedDate", app.getAppliedDate());
+        aJson.addProperty("resumeUrl", app.getResumeUrl());
+        aJson.addProperty("jobTitle", job != null ? job.getTitle() : "Position");
+        aJson.addProperty("department", job != null ? job.getDepartment() : "");
+        aJson.addProperty("location", job != null ? job.getLocation() : "");
+        return aJson;
     }
 
     private static String getFormValue(HttpServletRequest req, String name) {

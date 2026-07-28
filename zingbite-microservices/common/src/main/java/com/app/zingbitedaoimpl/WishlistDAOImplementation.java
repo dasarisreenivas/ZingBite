@@ -103,7 +103,8 @@ public class WishlistDAOImplementation implements WishlistDAO {
     public List<Menu> getWishlistMenusByUser(int userId) {
         try (Session session = DBUtils.openSession()) {
             // Join-based HQL query to load Menu details of all favorited items
-            String hql = "SELECT m FROM Menu m, WishlistItem w WHERE w.menuId = m.menuId AND w.userId = :userId";
+            String hql = "SELECT distinct m FROM Menu m left join fetch m.restaurant "
+                    + "WHERE m.menuId in (SELECT w.menuId FROM WishlistItem w WHERE w.userId = :userId)";
             Query<Menu> query = session.createQuery(hql, Menu.class);
             query.setParameter("userId", userId);
             return query.list();

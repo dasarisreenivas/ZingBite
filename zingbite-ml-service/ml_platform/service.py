@@ -69,6 +69,10 @@ def _sample_coordinates(coordinates: list[list[float]]) -> list[list[float]]:
     return sampled
 
 
+def _shortest_osrm_route(routes: list[dict[str, object]]) -> dict[str, object]:
+    return min(routes, key=lambda route: _finite_float(route.get('distance'), float('inf')))
+
+
 def _route_nodes(coordinates: list[list[float]], start_id: int, label_prefix: str) -> list[dict[str, object]]:
     nodes = []
     for index, coordinate in enumerate(_sample_coordinates(coordinates)):
@@ -98,7 +102,7 @@ def _fetch_osrm_leg(start_lat: float, start_lon: float, end_lat: float, end_lon:
     route_url = (
         f'{base_url}/route/v1/driving/'
         f'{start_lon:.6f},{start_lat:.6f};{end_lon:.6f},{end_lat:.6f}'
-        '?overview=full&geometries=geojson&alternatives=false&steps=false'
+        '?overview=full&geometries=geojson&alternatives=true&steps=false'
     )
     route_request = Request(route_url, headers={'Accept': 'application/json', 'User-Agent': 'ZingBite/1.0'})
     with urlopen(route_request, timeout=4) as response:
@@ -107,7 +111,7 @@ def _fetch_osrm_leg(start_lat: float, start_lon: float, end_lat: float, end_lon:
     if payload.get('code') != 'Ok' or not payload.get('routes'):
         raise ValueError('OSRM did not return a route')
 
-    route = payload['routes'][0]
+    route = _shortest_osrm_route(payload['routes'])
     coordinates = route.get('geometry', {}).get('coordinates') or []
     nodes = _route_nodes(coordinates, start_id, label_prefix)
     if len(nodes) < 2:
@@ -116,6 +120,29 @@ def _fetch_osrm_leg(start_lat: float, start_lon: float, end_lat: float, end_lon:
     if distance_km <= 0:
         distance_km = _path_distance_km(nodes)
     return nodes, distance_km
+
+
+def _local_shortest_leg(start_lat: float, start_lon: float, end_lat: float, end_lon: float,
+                        start_id: int, label_prefix: str) -> tuple[list[dict[str, object]], float]:
+    if not _is_valid_coordinate(start_lat, start_lon) or not _is_valid_coordinate(end_lat, end_lon):
+        raise ValueError('Invalid route coordinates')
+
+    mid_lat = (start_lat + end_lat) / 2
+    mid_lon = (start_lon + end_lon) / 2
+    candidates = [
+        [[start_lon, start_lat], [end_lon, start_lat], [end_lon, end_lat]],
+        [[start_lon, start_lat], [start_lon, end_lat], [end_lon, end_lat]],
+        [[start_lon, start_lat], [mid_lon, start_lat], [mid_lon, end_lat], [end_lon, end_lat]],
+        [[start_lon, start_lat], [start_lon, mid_lat], [end_lon, mid_lat], [end_lon, end_lat]],
+    ]
+    options = []
+    for coordinates in candidates:
+        nodes = _route_nodes(coordinates, start_id, label_prefix)
+        if len(nodes) > 1:
+            options.append((nodes, _path_distance_km(nodes)))
+    if not options:
+        raise ValueError('Local route did not include usable geometry')
+    return min(options, key=lambda option: option[1])
 
 
 def _traffic_level_for_distance(distance_km: float) -> str:
@@ -198,6 +225,13 @@ def create_app(config: MlConfig | None = None) -> Flask:
         prep_time = _finite_float(payload.get('prepTimeA', payload.get('prepTime')), 10.0)
         is_high_rise = bool(payload.get('isHighRise', payload.get('is_high_rise', False)))
 
+        if not all((
+            _is_valid_coordinate(rider_lat, rider_lon),
+            _is_valid_coordinate(rest_lat, rest_lon),
+            _is_valid_coordinate(cust_lat, cust_lon),
+        )):
+            return jsonify({'error': 'Invalid route coordinates'}), 400
+
         try:
             path_fm, distance_fm = _fetch_osrm_leg(
                 rider_lat, rider_lon,
@@ -209,8 +243,22 @@ def create_app(config: MlConfig | None = None) -> Flask:
                 cust_lat, cust_lon,
                 100, 'Last Mile'
             )
+            route_source = 'ml_osrm'
         except (OSError, URLError, ValueError, TimeoutError) as exc:
-            return jsonify({'error': str(exc), 'source': 'unavailable'}), 503
+            path_fm, distance_fm = _local_shortest_leg(
+                rider_lat, rider_lon,
+                rest_lat, rest_lon,
+                0, 'First Mile'
+            )
+            path_lm1, distance_lm1 = _local_shortest_leg(
+                rest_lat, rest_lon,
+                cust_lat, cust_lon,
+                100, 'Last Mile'
+            )
+            route_source = 'ml_local_shortest'
+            route_warning = str(exc)
+        else:
+            route_warning = None
 
         total_distance = distance_fm + distance_lm1
         traffic_level = _traffic_level_for_distance(total_distance)
@@ -231,12 +279,14 @@ def create_app(config: MlConfig | None = None) -> Flask:
 
         return jsonify({
             'source': 'ml',
-            'routeSource': 'ml_osrm',
+            'routeSource': route_source,
+            'routeStrategy': 'shortest',
             'pathFM': path_fm,
             'pathLM1': path_lm1,
             'routeDistanceKm': round(total_distance, 3),
             'estimatedEtaMinutes': eta_minutes,
             'trafficLevel': traffic_level,
+            **({'routeWarning': route_warning} if route_warning else {}),
         })
 
     return app

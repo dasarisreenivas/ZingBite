@@ -135,7 +135,7 @@ const Profile = () => {
 
   const userName = profileData.username;
   const firstName = userName.split(' ')[0] || 'there';
-  const commandTitle = capitalizeWordStarts(`${firstName}'s command center`);
+  const customerTitle = capitalizeWordStarts(`${firstName}'s customer profile`);
   const deliveredOrders = useMemo(() => (
     pastOrders.filter(order => normalizeStatus(order.status) === 'DELIVERED').length
   ), [pastOrders]);
@@ -426,7 +426,7 @@ const Profile = () => {
       <div className="profile-shell">
         <aside className="profile-rail" aria-label="Profile account summary">
           <section className="profile-persona">
-            <span className="profile-eyebrow"><ShieldCheck size={15} /> ZingBite profile</span>
+            <span className="profile-eyebrow"><ShieldCheck size={15} /> Customer account</span>
             <div className="profile-avatar-wrap">
               <div className="profile-avatar">{getInitials(userName)}</div>
               <span className="profile-online-dot" aria-hidden="true" />
@@ -480,11 +480,11 @@ const Profile = () => {
           <section className="profile-hero">
             <div className="profile-hero-copy">
               <span className="profile-eyebrow"><ActiveIcon size={15} /> {activeTabMeta.description}</span>
-              <h1>Profile workspace</h1>
-              <p>{commandTitle} keeps orders, saved places, partner access, and delivery details tidy before checkout.</p>
+              <h1>Customer profile</h1>
+              <p>{customerTitle} is set for {preferredCity}. Last activity: {lastOrderSummary}.</p>
             </div>
             <div className="profile-pulse">
-              <span>Account pulse</span>
+              <span>Profile progress</span>
               <strong>{profileCompletion}%</strong>
               <div className="profile-progress" aria-label={`Profile completion ${profileCompletion}%`}>
                 <i style={{ width: `${profileCompletion}%` }} />

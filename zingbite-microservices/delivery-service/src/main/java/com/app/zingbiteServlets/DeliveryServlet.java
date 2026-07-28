@@ -7,7 +7,10 @@ import java.io.IOException;
 import java.io.BufferedReader;
 import java.util.List;
 import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
 import jakarta.servlet.ServletException;
@@ -112,14 +115,29 @@ public class DeliveryServlet extends HttpServlet {
             countQuery.setParameter("pendingStatus", OrderStatus.PENDING_PAYMENT);
             long totalOrders = countQuery.uniqueResult();
 
-            String hql = "from Orders o where o.orderStatus != :pendingStatus order by o.orderId desc";
+            String hql = "select distinct o from Orders o left join fetch o.restaurantId "
+                    + "where o.orderStatus != :pendingStatus order by o.orderId desc";
             Query<Orders> query = hibernateSession.createQuery(hql, Orders.class);
             query.setParameter("pendingStatus", OrderStatus.PENDING_PAYMENT);
             query.setFirstResult(offset);
             query.setMaxResults(pageSize);
             List<Orders> ordersList = query.list();
 
-            Map<Integer, User> userCache = new ConcurrentHashMap<>();
+            Set<Integer> customerIds = new HashSet<>();
+            for (Orders order : ordersList) {
+                if (order.getRiderId() != null && order.getRiderId() == riderId) {
+                    customerIds.add(order.getUserId());
+                }
+            }
+            Map<Integer, User> usersById = new HashMap<>();
+            if (!customerIds.isEmpty()) {
+                List<User> users = hibernateSession.createQuery("from User where userID in :userIds", User.class)
+                    .setParameter("userIds", customerIds)
+                    .list();
+                for (User row : users) {
+                    usersById.put(row.getUserID(), row);
+                }
+            }
 
             for (Orders o : ordersList) {
                 JsonObject oJson = new JsonObject();
@@ -153,8 +171,7 @@ public class DeliveryServlet extends HttpServlet {
                         availableList.add(oJson);
                     }
                 } else if (o.getRiderId() == riderId) {
-                    User customer = userCache.computeIfAbsent(
-                            o.getUserId(), id -> hibernateSession.get(User.class, id));
+                    User customer = usersById.get(o.getUserId());
                     oJson.addProperty("customerId", o.getUserId());
                     oJson.addProperty("customerName", customer != null ? customer.getUserName() : "Customer");
                     oJson.addProperty("customerAddress", customer != null ? customer.getAddress() : "ZingBite Hub");

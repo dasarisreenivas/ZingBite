@@ -4,8 +4,12 @@ import java.io.IOException;
 import java.io.BufferedReader;
 import java.text.SimpleDateFormat;
 import java.util.Date;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
 
 import jakarta.servlet.ServletException;
 import jakarta.servlet.annotation.WebServlet;
@@ -105,39 +109,34 @@ public class RestaurantAdminServlet extends HttpServlet {
             List<Menu> menuList = mQuery.list();
 
             // Fetch orders
-            String oHql = "from Orders where orderStatus != :pendingStatus order by orderId desc";
+            String oHql = "select distinct o from Orders o left join fetch o.restaurantId "
+                    + "where o.restaurantId.restaurantId = :restaurantId "
+                    + "and o.orderStatus != :pendingStatus order by o.orderId desc";
             Query<Orders> oQuery = hibernateSession.createQuery(oHql, Orders.class);
+            oQuery.setParameter("restaurantId", restaurant.getRestaurantId());
             oQuery.setParameter("pendingStatus", OrderStatus.PENDING_PAYMENT);
-            List<Orders> allOrders = oQuery.list();
+            List<Orders> ordersList = oQuery.list();
+
+            Set<Integer> userIds = new HashSet<>();
+            for (Orders order : ordersList) {
+                userIds.add(order.getUserId());
+                if (order.getRiderId() != null) {
+                    userIds.add(order.getRiderId());
+                }
+            }
+            Map<Integer, User> usersById = new HashMap<>();
+            if (!userIds.isEmpty()) {
+                List<User> users = hibernateSession.createQuery("from User where userID in :userIds", User.class)
+                    .setParameter("userIds", userIds)
+                    .list();
+                for (User row : users) {
+                    usersById.put(row.getUserID(), row);
+                }
+            }
             
             JsonArray matchingOrders = new JsonArray();
-            int targetRestaurantId = restaurant.getRestaurantId();
-
-            for (Orders o : allOrders) {
-                if (o.getRestaurantId() != null && o.getRestaurantId().getRestaurantId() == targetRestaurantId) {
-                    JsonObject oJson = new JsonObject();
-                    oJson.addProperty("orderId", o.getOrderId());
-                    oJson.addProperty("formattedId", "ZB-" + o.getOrderId());
-                    oJson.addProperty("status", o.getOrderStatus() != null ? o.getOrderStatus().name() : "PREPARING");
-                    oJson.addProperty("total", o.getTotalAmount());
-                    oJson.addProperty("time", o.getOrderTime() != null ? o.getOrderTime() : "Today");
-                    
-                    // User check
-                    User orderUser = hibernateSession.get(User.class, o.getUserId());
-                    oJson.addProperty("userName", orderUser != null ? orderUser.getUserName() : "Customer");
-                    oJson.addProperty("userPhone", orderUser != null ? String.valueOf(orderUser.getPhoneNumber()) : "");
-                    oJson.addProperty("userAddress", orderUser != null ? orderUser.getAddress() : "");
-                    
-                    // Rider check
-                    if (o.getRiderId() != null) {
-                        User rider = hibernateSession.get(User.class, o.getRiderId());
-                        oJson.addProperty("riderName", rider != null ? rider.getUserName() : "Rider");
-                    } else {
-                        oJson.addProperty("riderName", (String) null);
-                    }
-                    
-                    matchingOrders.add(oJson);
-                }
+            for (Orders o : ordersList) {
+                matchingOrders.add(toOrderJson(o, usersById));
             }
 
             JsonObject analyticsJson = new JsonObject();
@@ -681,5 +680,27 @@ public class RestaurantAdminServlet extends HttpServlet {
             resp.setStatus(HttpServletResponse.SC_INTERNAL_SERVER_ERROR);
             resp.getWriter().write("{\"error\":\"Operation failed\"}");
         }
+    }
+
+    static JsonObject toOrderJson(Orders order, Map<Integer, User> usersById) {
+        JsonObject oJson = new JsonObject();
+        oJson.addProperty("orderId", order.getOrderId());
+        oJson.addProperty("formattedId", "ZB-" + order.getOrderId());
+        oJson.addProperty("status", order.getOrderStatus() != null ? order.getOrderStatus().name() : "PREPARING");
+        oJson.addProperty("total", order.getTotalAmount());
+        oJson.addProperty("time", order.getOrderTime() != null ? order.getOrderTime() : "Today");
+
+        User orderUser = usersById.get(order.getUserId());
+        oJson.addProperty("userName", orderUser != null ? orderUser.getUserName() : "Customer");
+        oJson.addProperty("userPhone", orderUser != null ? String.valueOf(orderUser.getPhoneNumber()) : "");
+        oJson.addProperty("userAddress", orderUser != null ? orderUser.getAddress() : "");
+
+        if (order.getRiderId() != null) {
+            User rider = usersById.get(order.getRiderId());
+            oJson.addProperty("riderName", rider != null ? rider.getUserName() : "Rider");
+        } else {
+            oJson.addProperty("riderName", (String) null);
+        }
+        return oJson;
     }
 }

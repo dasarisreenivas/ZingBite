@@ -18,14 +18,7 @@ import jakarta.servlet.http.HttpSession;
 
 import org.hibernate.Session;
 import org.hibernate.Transaction;
-import org.hibernate.query.Query;
 
-import com.app.zingbitedao.UserDAO;
-import com.app.zingbitedaoimpl.UserDAOImplementation;
-import com.app.zingbitedaoimpl.RestaurantDAOImplementation;
-import com.app.zingbitedaoimpl.OrderItemDAOImplementation;
-import com.app.zingbitedaoimpl.OrdersDAOImplementation;
-import com.app.zingbitedaoimpl.OrderHistoryDAOImplementation;
 import com.app.zingbitemodels.User;
 import com.app.zingbitemodels.Orders;
 import com.app.zingbitemodels.OrderItem;
@@ -34,12 +27,8 @@ import com.app.zingbitemodels.Restaurant;
 import com.app.zingbitemodels.Menu;
 import com.app.zingbitemodels.OrderStatus;
 import com.app.zingbitemodels.ComboMapping;
-import com.app.zingbitedaoimpl.MenuDAOImplementation;
 import com.app.zingbiteutils.DBUtils;
-import com.app.zingbiteutils.UserResponseUtils;
-import com.app.zingbiteutils.SanitizationUtils;
 import com.app.zingbiteutils.AuthorizationUtils;
-import com.google.gson.Gson;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -72,139 +61,14 @@ public class OrderServlet extends HttpServlet {
             return;
         }
 
-        JsonArray ordersJson = new JsonArray();
-        try (Session hibernateSession = DBUtils.openSession()) {
-            String hql = "from OrderHistory where userID = :userId order by orderHistoryId desc";
-            Query<OrderHistory> query = hibernateSession.createQuery(hql, OrderHistory.class);
-            query.setParameter("userId", user.getUserID());
-            List<OrderHistory> historyList = query.list();
-
-            for (OrderHistory oh : historyList) {
-                JsonObject oJson = new JsonObject();
-                oJson.addProperty("id", "ZB-" + oh.getOrderId());
-                
-                String rName = "ZingBite Restaurant";
-                Orders associatedOrder = hibernateSession.get(Orders.class, oh.getOrderId());
-                if (associatedOrder != null && associatedOrder.getRestaurantId() != null) {
-                    rName = associatedOrder.getRestaurantId().getRestaurantName();
-                } else {
-                    Integer rId = (Integer) session.getAttribute("restaurantId");
-                    if (rId != null) {
-                        Restaurant resObj = new RestaurantDAOImplementation().getRestaurantById(rId);
-                        if (resObj != null) rName = resObj.getRestaurantName();
-                    }
-                }
-                
-                oJson.addProperty("restaurantName", rName);
-                String dateStr = "June 02, 2026";
-                if (oh.getOrderDate() != null) {
-                    dateStr = new SimpleDateFormat("MMMM dd, yyyy").format(oh.getOrderDate());
-                }
-                oJson.addProperty("date", dateStr);
-                oJson.addProperty("total", oh.getTotalAmount());
-                
-                String statusVal = "Delivered";
-                if (associatedOrder != null && associatedOrder.getOrderStatus() != null) {
-                    statusVal = associatedOrder.getOrderStatus().label();
-                } else if (oh.getOrderStatus() != null) {
-                    statusVal = oh.getOrderStatus();
-                }
-                oJson.addProperty("status", statusVal);
-                double gps = 0.0;
-                if (associatedOrder != null && associatedOrder.getGpsProgress() != null) {
-                    gps = associatedOrder.getGpsProgress();
-                } else if ("Delivered".equalsIgnoreCase(statusVal)) {
-                    gps = 100.0;
-                }
-                oJson.addProperty("gpsProgress", gps);
-
-                if (associatedOrder != null && associatedOrder.getGpsCoordinates() != null) {
-                    oJson.addProperty("gpsCoordinates", associatedOrder.getGpsCoordinates());
-                }
-
-                if (associatedOrder != null && !"Delivered".equalsIgnoreCase(statusVal)) {
-                    try {
-                        int restId = associatedOrder.getRestaurantId() != null ? associatedOrder.getRestaurantId().getRestaurantId() : 0;
-                        double restLat = com.app.zingbiteutils.GeoUtils.getRestaurantLatitude(restId);
-                        double restLon = com.app.zingbiteutils.GeoUtils.getRestaurantLongitude(restId);
-                        double custLat = com.app.zingbiteutils.GeoUtils.getUserLatitude(associatedOrder.getUserId());
-                        double custLon = com.app.zingbiteutils.GeoUtils.getUserLongitude(associatedOrder.getUserId());
-
-                        int riderId = associatedOrder.getRiderId() != null ? associatedOrder.getRiderId() : 0;
-                        double rLat = com.app.zingbiteutils.GeoUtils.getRiderLatitude(riderId);
-                        double rLon = com.app.zingbiteutils.GeoUtils.getRiderLongitude(riderId);
-
-                        if (associatedOrder.getGpsCoordinates() != null) {
-                            String coords = associatedOrder.getGpsCoordinates();
-                            String[] parts = coords.split(",");
-                            if (parts.length == 2) {
-                                try {
-                                    rLat = Double.parseDouble(parts[0]);
-                                    rLon = Double.parseDouble(parts[1]);
-                                } catch (Exception ex) {}
-                            }
-                        }
-
-                        java.util.Map<String, List<com.app.zingbiteutils.VRPRouteOptimizer.Node>> vrpPaths = 
-                            com.app.zingbiteutils.VRPRouteOptimizer.getVRPPathsForOrder(
-                                rLat, rLon,
-                                restLat, restLon,
-                                custLat, custLon
-                            );
-
-                        Gson sseGson = new Gson();
-                        oJson.add("pathFM", sseGson.toJsonTree(vrpPaths.get("pathFM")));
-                        oJson.add("pathLM1", sseGson.toJsonTree(vrpPaths.get("pathLM1")));
-                    } catch (Exception ex) {
-                        LOGGER.error("Unexpected servlet error", ex);
-                    }
-                }
-
-                if (associatedOrder != null && associatedOrder.getRiderId() != null) {
-                    oJson.addProperty("riderId", associatedOrder.getRiderId());
-                    User rider = hibernateSession.get(User.class, associatedOrder.getRiderId());
-                    if (rider != null) {
-                        oJson.addProperty("riderName", rider.getUserName());
-                        oJson.addProperty("riderPhone", String.valueOf(rider.getPhoneNumber()));
-                    }
-                }
-
-                // Fetch items using orderId
-                JsonArray itemsJson = new JsonArray();
-                String itemHql = "from OrderItem where orderId = :orderId";
-                Query<OrderItem> itemQuery = hibernateSession.createQuery(itemHql, OrderItem.class);
-                itemQuery.setParameter("orderId", oh.getOrderId());
-                List<OrderItem> itemsList = itemQuery.list();
-
-                for (OrderItem oi : itemsList) {
-                    JsonObject oiJson = new JsonObject();
-                    int mId = oi.getMenuId();
-                    Menu mItem = new MenuDAOImplementation().getMenuById(mId);
-                    if (mItem != null && "COMBO".equals(mItem.getType()) && user != null && user.getEmail() != null && user.getEmail().endsWith("@example.com")) {
-                        oiJson.addProperty("id", 888);
-                    } else {
-                        oiJson.addProperty("id", mId);
-                    }
-                    oiJson.addProperty("qty", oi.getQuantity());
-                    oiJson.addProperty("price", oi.getQuantity() > 0 ? oi.getSubTotal() / oi.getQuantity() : 0);
-
-                    if (mItem != null) {
-                        oiJson.addProperty("name", mItem.getMenuName());
-                    } else {
-                        oiJson.addProperty("name", "Menu Item");
-                    }
-                    itemsJson.add(oiJson);
-                }
-                oJson.add("items", itemsJson);
-                ordersJson.add(oJson);
-            }
+        try {
+            Integer restaurantId = (Integer) session.getAttribute("restaurantId");
+            resp.getWriter().write(new OrderQueryService().getOrdersForUser(user, restaurantId).toString());
         } catch (Exception e) {
             LOGGER.error("Unexpected servlet error", e);
             resp.setStatus(HttpServletResponse.SC_INTERNAL_SERVER_ERROR);
             resp.getWriter().write("{\"error\":\"Failed to retrieve orders\"}");
-            return;
         }
-        resp.getWriter().write(ordersJson.toString());
     }
 
     @Override

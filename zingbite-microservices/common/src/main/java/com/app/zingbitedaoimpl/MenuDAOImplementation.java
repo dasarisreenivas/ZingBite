@@ -57,7 +57,7 @@ public class MenuDAOImplementation implements MenuDAO {
 		try (Session session = DBUtils.openSession()) {
 
 			tx = session.beginTransaction();
-			String hql = "from Menu";
+			String hql = "select distinct m from Menu m left join fetch m.restaurant";
 			Query<Menu> query = session.createQuery(hql, Menu.class);
 			menuList = query.list();
 			tx.commit();
@@ -128,7 +128,7 @@ public class MenuDAOImplementation implements MenuDAO {
 		try (Session session = DBUtils.openSession()) {
 
 			tx = session.beginTransaction();
-			String hql = " from Menu m where m.restaurant.restaurantId = :rid";
+			String hql = "select distinct m from Menu m left join fetch m.restaurant where m.restaurant.restaurantId = :rid";
 			Query<Menu> query = session.createQuery(hql, Menu.class);
 			query.setParameter("rid", restaurantId);
 			menuList = query.list();

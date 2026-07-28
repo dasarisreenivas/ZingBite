@@ -78,7 +78,7 @@ const renderProfile = () => {
   return { logout, updateUser };
 };
 
-describe('Profile redesigned workspace', () => {
+describe('Customer profile account hub', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     localStorage.clear();
@@ -92,9 +92,9 @@ describe('Profile redesigned workspace', () => {
   test('renders the profile workspace shell with account summary and quick actions', async () => {
     renderProfile();
 
-    expect(await screen.findByText('Profile workspace')).toBeInTheDocument();
+    expect(await screen.findByText('Customer profile')).toBeInTheDocument();
     expect(screen.getByText('Asha Rao')).toBeInTheDocument();
-    expect(screen.getByText('Account pulse')).toBeInTheDocument();
+    expect(screen.getByText('Profile progress')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /switch to dark mode/i })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /manage delivery addresses/i })).toBeInTheDocument();
   });

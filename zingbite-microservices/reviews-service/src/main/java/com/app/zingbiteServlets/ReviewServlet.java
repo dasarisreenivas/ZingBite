@@ -6,7 +6,10 @@ import org.slf4j.LoggerFactory;
 import java.io.IOException;
 import java.io.BufferedReader;
 import java.util.List;
-import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.Map;
+import java.util.Set;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.annotation.WebServlet;
 import jakarta.servlet.http.HttpServlet;
@@ -20,7 +23,6 @@ import com.app.zingbitedaoimpl.ReviewDAOImplementation;
 import com.app.zingbitemodels.Review;
 import com.app.zingbitemodels.User;
 import com.app.zingbiteutils.DBUtils;
-import com.google.gson.Gson;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
@@ -61,28 +63,21 @@ public class ReviewServlet extends HttpServlet {
             // Construct rich reviews JSON array with user names
             JsonArray reviewsArray = new JsonArray();
             try (Session session = DBUtils.openSession()) {
+                Set<Integer> userIds = new HashSet<>();
+                for (Review review : reviews) {
+                    userIds.add(review.getUserId());
+                }
+                Map<Integer, User> usersById = new HashMap<>();
+                if (!userIds.isEmpty()) {
+                    List<User> users = session.createQuery("from User where userID in :userIds", User.class)
+                        .setParameter("userIds", userIds)
+                        .list();
+                    for (User user : users) {
+                        usersById.put(user.getUserID(), user);
+                    }
+                }
                 for (Review r : reviews) {
-                    JsonObject obj = new JsonObject();
-                    obj.addProperty("id", r.getId());
-                    obj.addProperty("userId", r.getUserId());
-                    obj.addProperty("rating", r.getRating());
-                    obj.addProperty("reviewText", r.getReviewText());
-                    obj.addProperty("createdAt", r.getCreatedAt().toString());
-                    if (r.getRestaurantReply() != null) {
-                        obj.addProperty("restaurantReply", r.getRestaurantReply());
-                    }
-                    if (r.getRestaurantReplyAt() != null) {
-                        obj.addProperty("restaurantReplyAt", r.getRestaurantReplyAt().toString());
-                    }
-
-                    // Get user details
-                    User u = session.get(User.class, r.getUserId());
-                    if (u != null) {
-                        obj.addProperty("userName", u.getUserName());
-                    } else {
-                        obj.addProperty("userName", "Anonymous");
-                    }
-                    reviewsArray.add(obj);
+                    reviewsArray.add(toReviewJson(r, usersById.get(r.getUserId())));
                 }
             }
 
@@ -177,5 +172,22 @@ public class ReviewServlet extends HttpServlet {
             jsonResponse.addProperty("error", "An error occurred: " + e.getMessage());
             response.getWriter().write(jsonResponse.toString());
         }
+    }
+
+    static JsonObject toReviewJson(Review review, User user) {
+        JsonObject obj = new JsonObject();
+        obj.addProperty("id", review.getId());
+        obj.addProperty("userId", review.getUserId());
+        obj.addProperty("rating", review.getRating());
+        obj.addProperty("reviewText", review.getReviewText());
+        obj.addProperty("createdAt", review.getCreatedAt().toString());
+        if (review.getRestaurantReply() != null) {
+            obj.addProperty("restaurantReply", review.getRestaurantReply());
+        }
+        if (review.getRestaurantReplyAt() != null) {
+            obj.addProperty("restaurantReplyAt", review.getRestaurantReplyAt().toString());
+        }
+        obj.addProperty("userName", user != null ? user.getUserName() : "Anonymous");
+        return obj;
     }
 }

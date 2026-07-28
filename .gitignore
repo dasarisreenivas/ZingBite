@@ -108,3 +108,4 @@ zingbite-ml-service/scratch/
 # Local custom folders not pushed to GitHub
 .opencode/
 docs/superpowers/
+.superdesign/

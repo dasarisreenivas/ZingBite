@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import pandas as pd
+from urllib.error import URLError
 
 from ml_platform.config import MlConfig
 from ml_platform.data import DataRepository
@@ -130,3 +131,50 @@ def test_flask_route_prediction_endpoint_returns_path_geometry(tmp_path, monkeyp
     assert len(data['pathLM1']) == 2
     assert data['routeDistanceKm'] == 5.0
     assert data['estimatedEtaMinutes'] > 0
+
+
+def test_route_prediction_uses_local_shortest_fallback_when_osrm_fails(tmp_path, monkeypatch):
+    config = MlConfig(
+        root_dir=tmp_path,
+        models_dir=tmp_path / 'models',
+        imports_dir=tmp_path / 'imports',
+        route_csv=tmp_path / 'missing.csv',
+        db_url=None,
+    )
+
+    import ml_platform.service as service
+
+    def fail_osrm(*_args, **_kwargs):
+        raise URLError('offline')
+
+    monkeypatch.setattr(service, '_fetch_osrm_leg', fail_osrm)
+
+    client = service.create_app(config).test_client()
+    response = client.post('/predict/route', json={
+        'riderLat': 12.9580,
+        'riderLon': 77.5890,
+        'restLat': 12.9716,
+        'restLon': 77.5946,
+        'custLat': 12.9821,
+        'custLon': 77.6085,
+    })
+
+    data = response.get_json()
+    assert response.status_code == 200
+    assert data['routeSource'] == 'ml_local_shortest'
+    assert data['routeStrategy'] == 'shortest'
+    assert len(data['pathFM']) > 1
+    assert len(data['pathLM1']) > 1
+    assert data['routeDistanceKm'] > 0
+
+
+def test_shortest_osrm_route_picks_lowest_distance():
+    import ml_platform.service as service
+
+    route = service._shortest_osrm_route([
+        {'distance': 900.0},
+        {'distance': 500.0},
+        {'distance': 700.0},
+    ])
+
+    assert route['distance'] == 500.0
