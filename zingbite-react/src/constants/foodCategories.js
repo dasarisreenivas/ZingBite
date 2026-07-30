@@ -1,18 +1,63 @@
+const CATEGORY_IMAGE_BASE = `${import.meta.env.BASE_URL || '/'}images/mood-3d`;
+const INGREDIENT_IMAGE_BASE = `${import.meta.env.BASE_URL || '/'}images/ingredients`;
+
 export const FOOD_CATEGORIES = [
-  { name: 'Biryani', image: 'https://images.unsplash.com/photo-1563379091339-03b21ab4a4f8?q=80&w=600&auto=format&fit=crop' },
-  { name: 'Burger', image: 'https://images.unsplash.com/photo-1568901346375-23c9450c58cd?q=80&w=600&auto=format&fit=crop' },
-  { name: 'Pizza', image: 'https://images.unsplash.com/photo-1513104890138-7c749659a591?q=80&w=600&auto=format&fit=crop' },
-  { name: 'Chinese', image: 'https://images.unsplash.com/photo-1525755662778-989d0524087e?q=80&w=600&auto=format&fit=crop' },
-  { name: 'Indian', image: 'https://images.unsplash.com/photo-1589301760014-d929f3979dbc?q=80&w=600&auto=format&fit=crop' },
-  { name: 'Desserts', image: 'https://images.unsplash.com/photo-1551024601-bec78aea704b?q=80&w=600&auto=format&fit=crop' },
-  { name: 'Healthy', image: 'https://images.unsplash.com/photo-1512621776951-a57141f2eefd?q=80&w=600&auto=format&fit=crop' },
-  { name: 'Pasta', image: 'https://images.unsplash.com/photo-1551183053-bf91a1d81141?q=80&w=600&auto=format&fit=crop' },
-  { name: 'Sandwich', image: 'https://images.unsplash.com/photo-1528735602780-2552fd46c7af?q=80&w=600&auto=format&fit=crop' },
-  { name: 'Sushi', image: 'https://images.unsplash.com/photo-1579871494447-9811cf80d66c?q=80&w=600&auto=format&fit=crop' },
-  { name: 'Cafe', image: 'https://images.unsplash.com/photo-1495474472287-4d71bcdd2085?q=80&w=600&auto=format&fit=crop' },
-  { name: 'Breakfast', image: 'https://images.unsplash.com/photo-1533089860892-a7c6f0a88666?q=80&w=600&auto=format&fit=crop' },
-  { name: 'Mexican', image: 'https://images.unsplash.com/photo-1613514785940-daed07799d9b?q=80&w=600&auto=format&fit=crop' },
-  { name: 'Thai', image: 'https://images.unsplash.com/photo-1559314809-0d155014e29e?q=80&w=600&auto=format&fit=crop' }
+  { name: 'Biryani', image: `${CATEGORY_IMAGE_BASE}/biryani.png` },
+  { name: 'Burger', image: `${CATEGORY_IMAGE_BASE}/burger.png` },
+  { name: 'Pizza', image: `${CATEGORY_IMAGE_BASE}/pizza.png` },
+  { name: 'Chinese', image: `${CATEGORY_IMAGE_BASE}/chinese.png` },
+  { name: 'Indian', image: `${CATEGORY_IMAGE_BASE}/indian.png` },
+  { name: 'Desserts', image: `${CATEGORY_IMAGE_BASE}/desserts.png` },
+  { name: 'Healthy', image: `${CATEGORY_IMAGE_BASE}/healthy.png` },
+  { name: 'Pasta', image: `${CATEGORY_IMAGE_BASE}/pasta.png` },
+  {
+    name: 'Sandwich',
+    image: `${CATEGORY_IMAGE_BASE}/sandwich.png`,
+    ingredients: [
+      { image: `${INGREDIENT_IMAGE_BASE}/sandwich-fresh.webp`, left: '10%', top: '30%', size: 50, rotate: -13, hoverX: -6, hoverY: -4, hoverRotate: -5, layer: 'back' },
+      { image: `${INGREDIENT_IMAGE_BASE}/sandwich-crumbs.webp`, left: '90%', top: '50%', size: 38, rotate: 17, hoverX: 7, hoverY: 2, hoverRotate: 6, layer: 'front' }
+    ]
+  },
+  {
+    name: 'Sushi',
+    image: `${CATEGORY_IMAGE_BASE}/sushi.png`,
+    ingredients: [
+      { image: `${INGREDIENT_IMAGE_BASE}/sushi-condiments.webp`, left: '90%', top: '29%', size: 48, rotate: 12, hoverX: 6, hoverY: -4, hoverRotate: 5, layer: 'back' },
+      { image: `${INGREDIENT_IMAGE_BASE}/sushi-grains.webp`, left: '10%', top: '51%', size: 37, rotate: -18, hoverX: -7, hoverY: 2, hoverRotate: -6, layer: 'front' }
+    ]
+  },
+  {
+    name: 'Cafe',
+    image: `${CATEGORY_IMAGE_BASE}/cafe.png`,
+    ingredients: [
+      { image: `${INGREDIENT_IMAGE_BASE}/cafe-beans-chocolate.webp`, left: '9%', top: '33%', size: 47, rotate: -15, hoverX: -6, hoverY: -3, hoverRotate: -5, layer: 'back' },
+      { image: `${INGREDIENT_IMAGE_BASE}/cafe-powder-crumbs.webp`, left: '91%', top: '51%', size: 37, rotate: 15, hoverX: 7, hoverY: 2, hoverRotate: 6, layer: 'front' }
+    ]
+  },
+  {
+    name: 'Breakfast',
+    image: `${CATEGORY_IMAGE_BASE}/breakfast.png`,
+    ingredients: [
+      { image: `${INGREDIENT_IMAGE_BASE}/breakfast-fresh.webp`, left: '90%', top: '30%', size: 49, rotate: 12, hoverX: 6, hoverY: -4, hoverRotate: 5, layer: 'back' },
+      { image: `${INGREDIENT_IMAGE_BASE}/breakfast-crumbs.webp`, left: '10%', top: '50%', size: 37, rotate: -16, hoverX: -7, hoverY: 2, hoverRotate: -6, layer: 'front' }
+    ]
+  },
+  {
+    name: 'Mexican',
+    image: `${CATEGORY_IMAGE_BASE}/mexican.png`,
+    ingredients: [
+      { image: `${INGREDIENT_IMAGE_BASE}/mexican-fresh.webp`, left: '9%', top: '29%', size: 49, rotate: -14, hoverX: -6, hoverY: -4, hoverRotate: -5, layer: 'back' },
+      { image: `${INGREDIENT_IMAGE_BASE}/mexican-crumbs.webp`, left: '91%', top: '50%', size: 38, rotate: 18, hoverX: 7, hoverY: 2, hoverRotate: 6, layer: 'front' }
+    ]
+  },
+  {
+    name: 'Thai',
+    image: `${CATEGORY_IMAGE_BASE}/thai.png`,
+    ingredients: [
+      { image: `${INGREDIENT_IMAGE_BASE}/thai-fresh.webp`, left: '90%', top: '29%', size: 49, rotate: 12, hoverX: 6, hoverY: -4, hoverRotate: 5, layer: 'back' },
+      { image: `${INGREDIENT_IMAGE_BASE}/thai-crumbs.webp`, left: '10%', top: '51%', size: 38, rotate: -16, hoverX: -7, hoverY: 2, hoverRotate: -6, layer: 'front' }
+    ]
+  }
 ];
 
 export const CUISINE_FILTERS = ['All', ...FOOD_CATEGORIES.map(category => category.name)];

@@ -4,13 +4,19 @@ import { describe, expect, test, vi } from 'vitest';
 import { CategoryRail } from './CategoryRail';
 
 const categories = [
-  { name: 'Biryani', image: '/biryani.jpg' },
+  {
+    name: 'Biryani',
+    image: '/biryani.jpg',
+    ingredients: [
+      { image: '/ingredients/herb.webp', left: '10%', top: '30%', size: 50, rotate: -13, hoverX: -6, hoverY: -4, hoverRotate: -5, layer: 'back' }
+    ]
+  },
   { name: 'Burger', image: '/burger.jpg' }
 ];
 
 describe('CategoryRail', () => {
   test('renders category buttons and marks the active category', () => {
-    render(
+    const { container } = render(
       <CategoryRail
         title="Browse by craving"
         categories={categories}
@@ -24,6 +30,8 @@ describe('CategoryRail', () => {
     expect(screen.getByRole('heading', { name: 'Browse by craving' })).toBeInTheDocument();
     expect(screen.getByText('Biryani')).toBeInTheDocument();
     expect(screen.getByText('Burger').closest('button')).toHaveClass('active');
+    expect(container.querySelector('.category-ingredient')).toHaveAttribute('src', '/ingredients/herb.webp');
+    expect(container.querySelector('.category-ingredient-layer')).toHaveAttribute('aria-hidden', 'true');
   });
 
   test('calls rail and category handlers', () => {

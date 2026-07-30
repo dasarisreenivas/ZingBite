@@ -3584,6 +3584,7 @@ const Home = () => {
           width: 100%;
           max-width: none;
           margin: 0;
+          gap: 10px;
           justify-content: flex-start;
           padding: 8px 58px 16px;
           scroll-padding-left: 58px;
@@ -3626,66 +3627,128 @@ const Home = () => {
           right: 8px;
         }
         .category-card {
-          width: 130px;
-          height: 130px;
-          border-radius: 20px;
-          overflow: hidden;
+          --category-image-height: 124px;
+          --ingredient-scale: 1;
           position: relative;
+          isolation: isolate;
+          width: fit-content;
+          min-width: var(--category-image-height);
+          height: 158px;
+          overflow: visible;
+          display: flex;
+          flex-direction: column;
+          align-items: center;
+          justify-content: flex-start;
           cursor: pointer;
           border: 2px solid transparent;
-          box-shadow: 0 4px 15px rgba(0,0,0,0.05);
+          background: transparent;
           transition: all 0.4s var(--ease-premium);
           flex-shrink: 0;
           outline: none;
           scroll-snap-align: start;
         }
-        .category-card-img {
+        .category-ingredient-layer {
           position: absolute;
-          inset: 0;
-          width: 100%;
-          height: 100%;
-          object-fit: cover;
-          transition: transform 0.6s var(--ease-premium);
+          inset: -10px;
+          display: block;
+          pointer-events: none;
+        }
+        .category-ingredient {
+          position: absolute;
+          left: var(--ingredient-left);
+          top: var(--ingredient-top);
+          z-index: 1;
+          width: var(--ingredient-size);
+          height: auto;
+          opacity: 0.82;
+          object-fit: contain;
+          filter: drop-shadow(0 4px 5px rgba(28,28,28,0.12));
+          transform: translate(-50%, -50%) rotate(var(--ingredient-rotate)) scale(var(--ingredient-scale));
+          transition: transform 0.35s var(--ease-premium), filter 0.35s var(--ease-premium), opacity 0.35s var(--ease-premium);
+        }
+        .category-ingredient.front {
+          z-index: 3;
+        }
+        .category-card:hover .category-ingredient {
+          opacity: 0.92;
+          filter: drop-shadow(0 6px 8px rgba(28,28,28,0.18));
+          transform:
+            translate(
+              calc(-50% + var(--ingredient-hover-x)),
+              calc(-50% + var(--ingredient-hover-y))
+            )
+            rotate(calc(var(--ingredient-rotate) + var(--ingredient-hover-rotate)))
+            scale(var(--ingredient-scale));
+        }
+        .category-card-img {
+          position: relative;
+          z-index: 2;
+          width: auto;
+          max-width: 186px;
+          height: var(--category-image-height);
+          flex: 0 0 var(--category-image-height);
+          object-fit: contain;
+          filter: drop-shadow(0 14px 12px rgba(28,28,28,0.2));
+          transform-origin: center bottom;
+          transition: transform 0.35s var(--ease-premium), filter 0.35s var(--ease-premium);
         }
         .category-card:hover .category-card-img {
-          transform: scale(1.12);
+          transform: translateY(-5px) scale(1.05);
+          filter: drop-shadow(0 18px 14px rgba(28,28,28,0.26));
         }
         .category-card-overlay {
-          position: absolute;
-          inset: 0;
-          background: linear-gradient(180deg, rgba(0,0,0,0.2) 0%, rgba(0,0,0,0.7) 100%);
+          position: relative;
           display: flex;
-          align-items: flex-end;
+          align-items: center;
           justify-content: center;
-          padding: 12px;
-          transition: background 0.3s;
-          z-index: 1;
+          padding: 0;
+          margin-top: -18px;
+          z-index: 4;
         }
         .category-card:hover .category-card-overlay {
-          background: linear-gradient(180deg, rgba(0,0,0,0.1) 0%, rgba(0,0,0,0.85) 100%);
+          background: transparent;
         }
         .category-card-name {
           font-family: 'Outfit', sans-serif;
-          color: #fff;
+          color: #18181b;
+          background: rgba(255,255,255,0.74);
           font-weight: 800;
-          font-size: 0.95rem;
+          font-size: 0.88rem;
+          line-height: 1;
           text-align: center;
           margin: 0;
+          min-width: 76px;
+          padding: 8px 12px;
+          border: 1px solid rgba(255,255,255,0.82);
+          border-radius: 14px;
           letter-spacing: -0.2px;
-          text-shadow: 0 2px 4px rgba(0,0,0,0.4);
+          box-shadow: 0 8px 22px rgba(24,24,27,0.14), inset 0 1px 0 rgba(255,255,255,0.82);
+          backdrop-filter: blur(14px) saturate(145%);
+          -webkit-backdrop-filter: blur(14px) saturate(145%);
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          gap: 7px;
           z-index: 2;
+          transition: transform 0.3s var(--ease-premium), box-shadow 0.3s var(--ease-premium);
+        }
+        .category-card-icon {
+          flex: 0 0 auto;
+          color: var(--category-accent);
           transition: transform 0.3s var(--ease-premium);
         }
         .category-card:hover .category-card-name {
-          transform: translateY(-2px);
+          transform: translateY(-4px);
+          box-shadow: 0 12px 30px rgba(24,24,27,0.2), inset 0 1px 0 rgba(255,255,255,0.9);
+        }
+        .category-card:hover .category-card-icon {
+          transform: scale(1.1);
         }
         .category-card.active {
-          border-color: var(--brand-red);
-          box-shadow: 0 8px 24px rgba(247,55,79,0.3);
-          transform: translateY(-2px);
+          border-color: transparent;
         }
-        .category-card.active .category-card-overlay {
-          background: linear-gradient(180deg, rgba(247,55,79,0.15) 0%, rgba(247,55,79,0.75) 100%);
+        .category-card.active .category-card-name {
+          box-shadow: 0 0 0 2px rgba(247,55,79,0.28), 0 10px 26px rgba(24,24,27,0.18);
         }
         .category-sheet-backdrop {
           position: fixed;
@@ -4149,6 +4212,20 @@ const Home = () => {
             transform: none;
             opacity: 1;
           }
+          .category-card-img,
+          .category-ingredient,
+          .category-card-name,
+          .category-card-icon {
+            transition: none;
+          }
+          .category-card:hover .category-card-img,
+          .category-card:hover .category-card-name,
+          .category-card:hover .category-card-icon {
+            transform: none;
+          }
+          .category-card:hover .category-ingredient {
+            transform: translate(-50%, -50%) rotate(var(--ingredient-rotate)) scale(var(--ingredient-scale));
+          }
         }
 
         @media (max-width: 768px) {
@@ -4180,7 +4257,8 @@ const Home = () => {
           .category-rail-btn { width: 38px; height: 38px; box-shadow: 0 12px 24px rgba(28,28,28,0.16); }
           .category-rail-btn.left { left: 8px; }
           .category-rail-btn.right { right: 8px; }
-          .category-card { width: 118px; height: 118px; border-radius: 18px; }
+          .category-card { --category-image-height: 104px; --ingredient-scale: 0.84; width: fit-content; min-width: var(--category-image-height); height: 138px; }
+          .category-card-img { max-width: 156px; }
           .category-sheet-backdrop { padding: 12px 0 0; }
           .category-menu-sheet { width: 100%; max-height: 86vh; border-radius: 22px 22px 0 0; }
           .category-sheet-header { padding: 4px 18px 16px; }
