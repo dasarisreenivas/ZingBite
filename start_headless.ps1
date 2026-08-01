@@ -1,6 +1,6 @@
 param(
     [ValidateRange(15, 600)]
-    [int]$ReadinessTimeoutSeconds = 120
+    [int]$ReadinessTimeoutSeconds = 300
 )
 
 $repoRoot = Split-Path -Parent $MyInvocation.MyCommand.Path
