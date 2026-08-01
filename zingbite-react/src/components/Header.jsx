@@ -110,9 +110,7 @@ const Header = () => {
           position: sticky;
           top: 0;
           z-index: 1000;
-          background: var(--surface-glass);
-          backdrop-filter: blur(24px) saturate(200%);
-          -webkit-backdrop-filter: blur(24px) saturate(200%);
+          background: var(--bg-card);
           border-bottom: 1px solid var(--border-light);
           transition: all 0.35s var(--ease-premium);
           padding: 0 20px;
@@ -387,9 +385,7 @@ const Header = () => {
           width: 320px;
           max-width: 85%;
           height: 100vh;
-          background: var(--surface-overlay);
-          backdrop-filter: blur(24px);
-          -webkit-backdrop-filter: blur(24px);
+          background: var(--bg-card);
           box-shadow: -10px 0 40px rgba(0, 0, 0, 0.3);
           display: flex;
           flex-direction: column;
@@ -418,8 +414,6 @@ const Header = () => {
           position: fixed;
           inset: 0;
           background: rgba(0, 0, 0, 0.6);
-          backdrop-filter: blur(6px);
-          -webkit-backdrop-filter: blur(6px);
           z-index: 999;
           animation: fadeIn 0.35s ease-out;
           border: 0;

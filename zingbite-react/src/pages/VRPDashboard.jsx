@@ -268,7 +268,6 @@ const VRPDashboard = () => {
           border: '1px solid rgba(255, 255, 255, 0.08)',
           padding: '40px',
           borderRadius: '16px',
-          backdropFilter: 'blur(16px)',
           maxWidth: '480px',
           width: '100%',
           boxShadow: '0 8px 32px rgba(0, 0, 0, 0.24)'
@@ -356,7 +355,6 @@ const VRPDashboard = () => {
         }
         .panel-card {
           background: rgba(20, 20, 30, 0.6);
-          backdrop-filter: blur(12px);
           border: 1px solid rgba(255,255,255,0.06);
           border-radius: 12px;
           padding: 20px;
@@ -568,7 +566,7 @@ const VRPDashboard = () => {
                 </div>
               )}
               {updating && (
-                <div style={{ position: 'absolute', top: '16px', right: '16px', zIndex: 10, background: 'rgba(10, 10, 15, 0.85)', backdropFilter: 'blur(4px)', padding: '6px 12px', borderRadius: '20px', fontSize: '0.72rem', fontWeight: 700, border: '1px solid #38bdf8', color: '#38bdf8', display: 'flex', alignItems: 'center', gap: '6px' }}>
+                <div style={{ position: 'absolute', top: '16px', right: '16px', zIndex: 10, background: 'rgba(10, 10, 15, 0.85)', padding: '6px 12px', borderRadius: '20px', fontSize: '0.72rem', fontWeight: 700, border: '1px solid #38bdf8', color: '#38bdf8', display: 'flex', alignItems: 'center', gap: '6px' }}>
                   <Activity size={12} className="spin" /> RE-ROUTING LIVE EXECUTION...
                 </div>
               )}

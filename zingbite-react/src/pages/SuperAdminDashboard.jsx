@@ -32,6 +32,7 @@ import {
 } from 'lucide-react';
 import ChatWidget from '../components/ChatWidget';
 import RiderApplicationRow from '../components/RiderApplicationRow';
+import SortDropdown from '../components/SortDropdown';
 import { AuthContext } from '../context/AuthContext';
 import { useModal } from '../context/ModalContext';
 import useSSE from '../hooks/useSSE';
@@ -48,17 +49,17 @@ const ADMIN_TABS = [
 ];
 
 const ROLE_OPTIONS = [
-  { value: 'customer', label: 'Customer' },
-  { value: 'delivery_partner', label: 'Delivery Partner' },
-  { value: 'restaurant_admin', label: 'Restaurant Admin' },
-  { value: 'super_admin', label: 'Super Admin' }
+  { value: 'customer', label: 'Customer', description: 'Standard ordering account', icon: Users },
+  { value: 'delivery_partner', label: 'Delivery Partner', description: 'Rider and delivery access', icon: UserCheck },
+  { value: 'restaurant_admin', label: 'Restaurant Admin', description: 'Restaurant management access', icon: Store },
+  { value: 'super_admin', label: 'Super Admin', description: 'Full system access', icon: Shield }
 ];
 
 const APPLICATION_STATUS_OPTIONS = [
-  'Applied',
-  'Interview Scheduled',
-  'Offer Extended',
-  'Rejected'
+  { value: 'Applied', label: 'Applied', description: 'Application received', icon: FileText },
+  { value: 'Interview Scheduled', label: 'Interview Scheduled', description: 'Interview is arranged', icon: Clock3 },
+  { value: 'Offer Extended', label: 'Offer Extended', description: 'Offer sent to candidate', icon: CheckCircle },
+  { value: 'Rejected', label: 'Rejected', description: 'Application declined', icon: X }
 ];
 
 const normalizeText = (value) => String(value ?? '').toLowerCase();
@@ -1135,26 +1136,25 @@ const SuperAdminDashboard = () => {
                   </td>
                   <td>
                     <div className="admin-role-control">
-                      <select
-                        className="role-selector"
+                      <SortDropdown
+                        fullWidth
                         value={targetUser.role || 'customer'}
                         disabled={actionLoading === `role-${targetUserId}`}
-                        onChange={(e) => {
-                          const newRole = e.target.value;
+                        onChange={(newRole) => {
                           if (
                             newRole === 'super_admin'
                             && !window.confirm(`WARNING: Are you sure you want to promote user "${targetUser.userName || targetUser.email || targetUserId}" to Super Admin? This grants full system access.`)
                           ) {
-                            e.target.value = targetUser.role || 'customer';
                             return;
                           }
                           handleChangeRole(targetUserId, newRole);
                         }}
-                      >
-                        {ROLE_OPTIONS.map((role) => (
-                          <option key={role.value} value={role.value}>{role.label}</option>
-                        ))}
-                      </select>
+                        options={ROLE_OPTIONS}
+                        label="Role"
+                        ariaLabel="Choose user role"
+                        triggerAriaLabel={`Role for ${targetUser.userName || targetUser.email || targetUserId}`}
+                        icon={Users}
+                      />
                       {actionLoading === `role-${targetUserId}` && (
                         <Loader className="spin" size={15} aria-hidden="true" />
                       )}
@@ -1309,16 +1309,17 @@ const SuperAdminDashboard = () => {
                     </td>
                     <td>
                       <div className="admin-role-control">
-                        <select
-                          className="role-selector"
+                        <SortDropdown
+                          fullWidth
                           value={app.status || 'Applied'}
                           disabled={actionLoading === `app-${app.id}`}
-                          onChange={(e) => handleUpdateAppStatus(app.id, e.target.value)}
-                        >
-                          {APPLICATION_STATUS_OPTIONS.map((status) => (
-                            <option key={status} value={status}>{status}</option>
-                          ))}
-                        </select>
+                          onChange={(status) => handleUpdateAppStatus(app.id, status)}
+                          options={APPLICATION_STATUS_OPTIONS}
+                          label="Status"
+                          ariaLabel="Choose application status"
+                          triggerAriaLabel={`Application status for ${app.candidateName || app.email || app.id}`}
+                          icon={Briefcase}
+                        />
                         {actionLoading === `app-${app.id}` && (
                           <Loader className="spin" size={15} aria-hidden="true" />
                         )}

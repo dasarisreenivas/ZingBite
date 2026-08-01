@@ -65,6 +65,7 @@ const EMPTY_ONBOARD_FORM = {
 const EMPTY_DISH_FORM = {
   name: '',
   price: '',
+  preparationTime: '30',
   description: '',
   imagePath: ''
 };
@@ -72,6 +73,7 @@ const EMPTY_DISH_FORM = {
 const EMPTY_COMBO_FORM = {
   name: '',
   price: '',
+  preparationTime: '30',
   description: '',
   imagePath: '',
   menuIds: []
@@ -627,8 +629,9 @@ const RestaurantDashboard = () => {
   const handleAddDish = async (event) => {
     event.preventDefault();
     const price = Number(newDish.price);
-    if (!newDish.name.trim() || !newDish.description.trim() || !Number.isFinite(price) || price <= 0) {
-      showAlert('Enter a dish name, description, and valid price.', 'warning');
+    const preparationTime = Number(newDish.preparationTime);
+    if (!newDish.name.trim() || !newDish.description.trim() || !Number.isFinite(price) || price <= 0 || !Number.isInteger(preparationTime) || preparationTime < 5 || preparationTime > 180) {
+      showAlert('Enter valid dish details and a preparation time from 5 to 180 minutes.', 'warning');
       return;
     }
 
@@ -638,6 +641,7 @@ const RestaurantDashboard = () => {
         action: 'addMenuItem',
         name: newDish.name,
         price,
+        preparationTime,
         description: newDish.description,
         imagePath: newDish.imagePath || undefined,
         restaurantId
@@ -658,6 +662,7 @@ const RestaurantDashboard = () => {
     setEditDish({
       name: getMenuName(item),
       price: String(item.price ?? ''),
+      preparationTime: String(item.preparationTime ?? 30),
       description: item.description || '',
       imagePath: item.imagePath || ''
     });
@@ -666,8 +671,9 @@ const RestaurantDashboard = () => {
   const handleEditDish = async (event, item) => {
     event.preventDefault();
     const price = Number(editDish.price);
-    if (!editDish.name.trim() || !editDish.description.trim() || !Number.isFinite(price) || price <= 0) {
-      showAlert('Enter a dish name, description, and valid price.', 'warning');
+    const preparationTime = Number(editDish.preparationTime);
+    if (!editDish.name.trim() || !editDish.description.trim() || !Number.isFinite(price) || price <= 0 || !Number.isInteger(preparationTime) || preparationTime < 5 || preparationTime > 180) {
+      showAlert('Enter valid dish details and a preparation time from 5 to 180 minutes.', 'warning');
       return;
     }
 
@@ -678,6 +684,7 @@ const RestaurantDashboard = () => {
         menuId: item.menuId,
         name: editDish.name,
         price,
+        preparationTime,
         description: editDish.description,
         imagePath: editDish.imagePath || undefined
       }, { timeout: 15000 });
@@ -695,8 +702,9 @@ const RestaurantDashboard = () => {
   const handleCreateCombo = async (event) => {
     event.preventDefault();
     const price = Number(comboForm.price);
-    if (!comboForm.name.trim() || !comboForm.description.trim() || !Number.isFinite(price) || price <= 0 || comboForm.menuIds.length === 0) {
-      showAlert('Enter combo details and select at least one item.', 'warning');
+    const preparationTime = Number(comboForm.preparationTime);
+    if (!comboForm.name.trim() || !comboForm.description.trim() || !Number.isFinite(price) || price <= 0 || !Number.isInteger(preparationTime) || preparationTime < 5 || preparationTime > 180 || comboForm.menuIds.length === 0) {
+      showAlert('Enter valid combo details, preparation time, and at least one item.', 'warning');
       return;
     }
 
@@ -706,6 +714,7 @@ const RestaurantDashboard = () => {
         action: 'createCombo',
         name: comboForm.name,
         price,
+        preparationTime,
         description: comboForm.description,
         imagePath: comboForm.imagePath || undefined,
         restaurantId,
@@ -1159,10 +1168,12 @@ const RestaurantDashboard = () => {
                     <h2>Orders Manager</h2>
                     <p>{filteredOrders.length} orders in view</p>
                   </div>
-                  <div className="ra-filter-row">
+                  <div className="ra-filter-row filter-chip-group" aria-label="Order status filters">
                     {ORDER_FILTERS.map(status => (
                       <button
-                        className={orderFilter === status ? 'is-active' : ''}
+                        type="button"
+                        className={`filter-chip ${orderFilter === status ? 'is-active' : ''}`}
+                        aria-pressed={orderFilter === status}
                         key={status}
                         onClick={() => setOrderFilter(status)}
                       >
@@ -1312,10 +1323,12 @@ const RestaurantDashboard = () => {
                   </div>
                 </header>
 
-                <div className="ra-filter-row">
+                <div className="ra-filter-row filter-chip-group" aria-label="Menu availability filters">
                   {MENU_FILTERS.map(filter => (
                     <button
-                      className={menuFilter === filter ? 'is-active' : ''}
+                      type="button"
+                      className={`filter-chip ${menuFilter === filter ? 'is-active' : ''}`}
+                      aria-pressed={menuFilter === filter}
                       key={filter}
                       onClick={() => setMenuFilter(filter)}
                     >
@@ -1354,6 +1367,14 @@ const RestaurantDashboard = () => {
                                 step="0.01"
                                 value={editDish.price}
                                 onChange={event => setEditDish(prev => ({ ...prev, price: event.target.value }))}
+                              />
+                              <input
+                                type="number"
+                                min="5"
+                                max="180"
+                                value={editDish.preparationTime}
+                                aria-label="Preparation time in minutes"
+                                onChange={event => setEditDish(prev => ({ ...prev, preparationTime: event.target.value }))}
                               />
                               <textarea
                                 rows="3"
@@ -1590,6 +1611,10 @@ const RestaurantDashboard = () => {
                   <input type="number" required step="0.01" value={newDish.price} onChange={event => setNewDish(prev => ({ ...prev, price: event.target.value }))} />
                 </label>
                 <label>
+                  Preparation Time (minutes)
+                  <input type="number" required min="5" max="180" value={newDish.preparationTime} onChange={event => setNewDish(prev => ({ ...prev, preparationTime: event.target.value }))} />
+                </label>
+                <label>
                   Description
                   <textarea rows="3" required value={newDish.description} onChange={event => setNewDish(prev => ({ ...prev, description: event.target.value }))} />
                 </label>
@@ -1626,6 +1651,10 @@ const RestaurantDashboard = () => {
                 <label>
                   Price
                   <input type="number" required step="0.01" value={comboForm.price} onChange={event => setComboForm(prev => ({ ...prev, price: event.target.value }))} />
+                </label>
+                <label>
+                  Preparation Time (minutes)
+                  <input type="number" required min="5" max="180" value={comboForm.preparationTime} onChange={event => setComboForm(prev => ({ ...prev, preparationTime: event.target.value }))} />
                 </label>
                 <label>
                   Description
@@ -2092,6 +2121,7 @@ const restaurantAdminStyles = `
   .ra-filter-row button {
     min-height: 34px;
     padding: 7px 11px;
+    border-radius: 999px;
     white-space: nowrap;
     font-size: 0.8rem;
   }

@@ -83,7 +83,6 @@ const SDUIRenderer = ({ sduiConfig, viewport, context, refreshPage }) => {
           right: 0;
           bottom: 0;
           background: rgba(15, 12, 30, 0.5);
-          backdrop-filter: blur(8px);
           display: flex;
           align-items: center;
           justify-content: center;

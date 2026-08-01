@@ -1,6 +1,7 @@
 package com.app.zingbitemodels;
 
 import java.io.Serializable;
+import java.util.Date;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -9,7 +10,10 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
+import jakarta.persistence.PrePersist;
 import jakarta.persistence.Table;
+import jakarta.persistence.Temporal;
+import jakarta.persistence.TemporalType;
 import jakarta.persistence.Transient;
 import jakarta.persistence.PostLoad;
 
@@ -47,6 +51,14 @@ public class Menu implements Serializable {
 	@Column(name = "ITEMTYPE", nullable = true)
 	private String type = "ITEM";
 
+	@Column(name = "PREPARATIONTIME", nullable = false, columnDefinition = "int default 30")
+	private int preparationTime = 30;
+
+	@Temporal(TemporalType.TIMESTAMP)
+	@Column(name = "CREATEDAT", nullable = false, updatable = false,
+			columnDefinition = "timestamp default CURRENT_TIMESTAMP")
+	private Date createdAt = new Date();
+
 	@Transient
 	private String itemType = "ITEM";
 
@@ -56,6 +68,12 @@ public class Menu implements Serializable {
 	@PostLoad
 	public void postLoad() {
 		this.itemType = this.type;
+	}
+
+	@PrePersist
+	public void prePersist() {
+		if (createdAt == null) createdAt = new Date();
+		if (preparationTime <= 0) preparationTime = 30;
 	}
 
 	public Menu() {
@@ -156,6 +174,22 @@ public class Menu implements Serializable {
 
 	public void setImagePath(String imagePath) {
 		this.imagePath = imagePath;
+	}
+
+	public int getPreparationTime() {
+		return preparationTime;
+	}
+
+	public void setPreparationTime(int preparationTime) {
+		this.preparationTime = preparationTime;
+	}
+
+	public Date getCreatedAt() {
+		return createdAt;
+	}
+
+	public void setCreatedAt(Date createdAt) {
+		this.createdAt = createdAt;
 	}
 
 	@Override

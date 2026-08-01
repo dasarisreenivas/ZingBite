@@ -190,6 +190,7 @@ const DynamicForm = ({ props, context, refreshPage }) => {
                 <select
                   value={formData[field.name] || ''}
                   onChange={(e) => handleInputChange(field.name, e.target.value)}
+                  aria-invalid={hasError}
                   style={{
                     padding: '12px 16px',
                     borderRadius: '12px',

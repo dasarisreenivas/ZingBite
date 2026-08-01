@@ -48,22 +48,6 @@
   gap: 8px;
 }
 
-.reviews-filter-sort select {
-  padding: 8px 16px;
-  border-radius: 12px;
-  border: 1px solid var(--border-medium);
-  font-family: inherit;
-  font-size: 0.88rem;
-  outline: none;
-  cursor: pointer;
-  background: #fff;
-  transition: border-color 0.2s;
-}
-
-.reviews-filter-sort select:hover {
-  border-color: var(--brand-red);
-}
-
 /* Reviews Grid & Card */
 .reviews-list {
   display: flex;
@@ -288,8 +272,5 @@
   }
   .reviews-filter-sort {
     width: 100%;
-  }
-  .reviews-filter-sort select {
-    flex: 1;
   }
 }

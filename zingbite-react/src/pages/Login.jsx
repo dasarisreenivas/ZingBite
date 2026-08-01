@@ -116,7 +116,6 @@ const Login = () => {
           padding: 8px 20px;
           border-radius: 30px;
           background: rgba(255,255,255,0.1);
-          backdrop-filter: blur(8px);
           border: 1px solid rgba(255,255,255,0.15);
           color: #fff;
           font-size: 0.85rem;
@@ -151,7 +150,6 @@ const Login = () => {
           box-shadow: 0 18px 50px rgba(28,28,28,0.08);
           animation: fadeInScale 0.5s ease-out both;
           position: relative;
-          backdrop-filter: blur(12px);
         }
         .login-form-container::before {
           content: '';

@@ -450,7 +450,6 @@ const CareerPortal = () => {
           color: #171717;
           border: 1px solid rgba(255,255,255,0.44);
           box-shadow: 0 18px 42px rgba(0,0,0,0.18);
-          backdrop-filter: blur(16px);
         }
 
         .careers-pulse-panel strong {
@@ -560,7 +559,6 @@ const CareerPortal = () => {
           position: sticky;
           top: 72px;
           z-index: 40;
-          backdrop-filter: blur(16px) saturate(160%);
         }
 
         .career-tab {
@@ -845,28 +843,11 @@ const CareerPortal = () => {
         }
 
         .career-department-pills {
-          display: flex;
-          flex-wrap: wrap;
-          gap: 8px;
           margin-top: 14px;
         }
 
         .career-dept-pill {
-          min-height: 34px;
-          border-radius: 999px;
-          padding: 0 12px;
-          border: 1px solid var(--border-medium);
-          background: var(--bg-card);
-          color: var(--text-secondary);
           font-size: 0.8rem;
-          font-weight: 800;
-          cursor: pointer;
-        }
-
-        .career-dept-pill.active {
-          color: var(--brand-red);
-          background: rgba(247,55,79,0.08);
-          border-color: rgba(247,55,79,0.25);
         }
 
         .career-process-list {
@@ -1193,7 +1174,6 @@ const CareerPortal = () => {
           justify-content: center;
           padding: 18px;
           background: rgba(0,0,0,0.56);
-          backdrop-filter: blur(6px);
         }
 
         .career-modal-content {
@@ -1341,7 +1321,6 @@ const CareerPortal = () => {
         }
 
         [data-theme="dark"] .career-search-box,
-        [data-theme="dark"] .career-dept-pill,
         [data-theme="dark"] .career-ghost-btn,
         [data-theme="dark"] .career-modal-close,
         [data-theme="dark"] .career-form-input {
@@ -1421,7 +1400,6 @@ const CareerPortal = () => {
         }
 
         .career-secondary-action {
-          backdrop-filter: blur(12px);
           background: rgba(255, 255, 255, 0.08);
           border-color: rgba(255, 255, 255, 0.13);
         }
@@ -1549,7 +1527,6 @@ const CareerPortal = () => {
         }
 
         .career-search-box,
-        .career-dept-pill,
         .career-ghost-btn,
         .career-modal-close,
         .career-form-input,
@@ -1565,7 +1542,6 @@ const CareerPortal = () => {
           box-shadow: 0 0 0 4px rgba(247, 55, 79, 0.08);
         }
 
-        .career-dept-pill.active,
         .careers-panel-eyebrow,
         .career-badge.dept {
           background: var(--career-accent-soft);
@@ -1993,12 +1969,13 @@ const CareerPortal = () => {
                     onChange={(e) => setSearchTerm(e.target.value)}
                   />
                 </label>
-                <div className="career-department-pills" aria-label="Department filters">
+                <div className="career-department-pills filter-chip-group" aria-label="Department filters">
                   {departments.map((department) => (
                     <button
                       key={department}
                       type="button"
-                      className={`career-dept-pill ${departmentFilter === department ? 'active' : ''}`}
+                      className={`career-dept-pill filter-chip ${departmentFilter === department ? 'active' : ''}`}
+                      aria-pressed={departmentFilter === department}
                       onClick={() => setDepartmentFilter(department)}
                     >
                       {department}

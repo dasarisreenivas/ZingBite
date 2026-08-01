@@ -161,7 +161,6 @@
 
 #rider-ops .rider-status-pill {
   align-items: center;
-  backdrop-filter: blur(12px);
   background: rgba(255, 255, 255, 0.075);
   border: 1px solid rgba(255, 255, 255, 0.12);
   border-radius: 15px;
@@ -732,7 +731,6 @@
 
 #rider-ops .map-overlay-text {
   align-items: center;
-  backdrop-filter: blur(10px);
   background: rgba(33, 26, 28, 0.88);
   border: 1px solid rgba(255, 255, 255, 0.12);
   border-radius: 99px;
@@ -1402,7 +1400,6 @@
 }
 
 #rider-ops .rider-earnings-hero-stats {
-  backdrop-filter: blur(10px);
   background: rgba(255, 255, 255, 0.08);
   border: 1px solid rgba(255, 255, 255, 0.11);
   border-radius: 18px;
@@ -2672,7 +2669,6 @@
   border-radius: 8px;
   background: rgba(255, 255, 255, 0.92);
   box-shadow: var(--dp-shadow-soft);
-  backdrop-filter: blur(12px);
 }
 
 [data-theme="dark"] .dp-map-overlay-label,

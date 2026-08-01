@@ -12,6 +12,8 @@ import {
 } from 'lucide-react';
 import { useWishlist } from '../context/WishlistContext';
 import ReviewsSection from '../components/ReviewsSection';
+import SortDropdown, { sortMenuItems } from '../components/SortDropdown';
+import { MENU_SORT_OPTIONS } from '../constants/sortOptions';
 import { useSDUI } from '../hooks/useSDUI';
 import { getMenuItemDisplayText, isVegDish } from '../utils/menuDisplay';
 import {
@@ -52,7 +54,7 @@ const Menu = () => {
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
   const [filterType, setFilterType] = useState('All');
-  const [sortBy, setSortBy] = useState('Default');
+  const [sortBy, setSortBy] = useState('recommended');
   const [currentSlide, setCurrentSlide] = useState(0);
   const [recentOrders, setRecentOrders] = useState([]);
   const [recentOrdersLoading, setRecentOrdersLoading] = useState(true);
@@ -400,7 +402,6 @@ const Menu = () => {
     return isVegDish(item) ? 'veg-trail' : 'nonveg-trail';
   };
 
-
   const hasItems = menuList.length > 0;
   const dynRestaurant = hasItems && menuList[0].restaurant ? menuList[0].restaurant : null;
   const restName = dynRestaurant ? dynRestaurant.restaurantName : restaurantNameParam;
@@ -427,20 +428,16 @@ const Menu = () => {
   const visibleMenuList = restaurantId ? menuList : [];
   const isMenuLoading = Boolean(restaurantId) && loading;
 
-  const filteredList = visibleMenuList.filter(item => {
+  const filteredList = useMemo(() => visibleMenuList.filter(item => {
     const matchesSearch = (item.menuName || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
                           (item.description || '').toLowerCase().includes(searchTerm.toLowerCase());
     if (!matchesSearch) return false;
     if (filterType === 'Veg') return isVegDish(item);
     if (filterType === 'NonVeg') return !isVegDish(item);
     return true;
-  });
+  }), [filterType, searchTerm, visibleMenuList]);
 
-  const sortedList = [...filteredList].sort((a, b) => {
-    if (sortBy === 'PriceLowHigh') return a.price - b.price;
-    if (sortBy === 'PriceHighLow') return b.price - a.price;
-    return 0;
-  });
+  const sortedList = useMemo(() => sortMenuItems(filteredList, sortBy), [filteredList, sortBy]);
 
   const isDrink = useCallback((item) => {
     const category = (item.menuName || '').toLowerCase();
@@ -787,39 +784,22 @@ const Menu = () => {
         .hero-bg { width: 100%; height: 100%; object-fit: cover; }
         .hero-overlay { position: absolute; inset: 0; background: linear-gradient(to top, rgba(0,0,0,0.85) 15%, rgba(0,0,0,0.35) 100%); display: flex; flex-direction: column; justify-content: center; align-items: center; padding: 24px 32px; color: white; z-index: 3; text-align: center; }
         .hero-overlay::before { content: ''; position: absolute; inset: 0; background: radial-gradient(ellipse at 50% 80%, rgba(247,55,79,0.12) 0%, transparent 60%); }
-        .hero-glass-card { position: relative; max-width: 720px; width: 100%; }
-        .hero-glass-card h1 { font-family: 'Outfit', sans-serif; font-size: 2.5rem; font-weight: 800; margin: 0 0 8px; color: #fff; text-shadow: 0 2px 8px rgba(0,0,0,0.5); letter-spacing: -0.5px; }
+        .hero-content-card { position: relative; max-width: 720px; width: 100%; }
+        .hero-content-card h1 { font-family: 'Outfit', sans-serif; font-size: 2.5rem; font-weight: 800; margin: 0 0 8px; color: #fff; text-shadow: 0 2px 8px rgba(0,0,0,0.5); letter-spacing: -0.5px; }
         .hero-info-row { display: flex; align-items: center; justify-content: center; gap: 16px; font-size: 0.9rem; color: rgba(255,255,255,0.95); flex-wrap: wrap; margin-bottom: 12px; }
         .hero-info-item { display: flex; align-items: center; gap: 5px; }
         .hero-separator { color: rgba(255,255,255,0.45); }
         .cuisine-tag { font-size: 0.88rem; color: rgba(255,255,255,0.7); margin-bottom: 14px; }
-        .promo-tag { display: inline-flex; align-items: center; gap: 6px; background: rgba(247,55,79,0.2); border: 1px solid rgba(247,55,79,0.35); padding: 6px 18px; border-radius: 20px; font-size: 0.82rem; font-weight: 700; color: #ffcbd1; backdrop-filter: blur(4px); }
+        .promo-tag { display: inline-flex; align-items: center; gap: 6px; background: rgba(247,55,79,0.2); border: 1px solid rgba(247,55,79,0.35); padding: 6px 18px; border-radius: 20px; font-size: 0.82rem; font-weight: 700; color: #ffcbd1; }
         .slideshow-dots { position: absolute; bottom: 16px; left: 50%; transform: translateX(-50%); display: flex; gap: 8px; z-index: 10; }
         .slideshow-dot { width: 8px; height: 8px; border-radius: 50%; background: rgba(255,255,255,0.4); border: none; cursor: pointer; transition: all 0.3s ease; }
         .slideshow-dot.active { background: #fff; transform: scale(1.3); box-shadow: 0 0 8px rgba(255,255,255,0.5); }
-        .menu-controls-bar { display: flex; justify-content: space-between; align-items: center; gap: 16px; margin-bottom: 32px; flex-wrap: wrap; }
+        .menu-controls-bar { position: relative; z-index: 200; display: flex; justify-content: space-between; align-items: center; gap: 16px; margin-bottom: 32px; flex-wrap: wrap; }
         .search-menu-wrapper { position: relative; flex: 1; min-width: 280px; }
         .search-menu-wrapper input { width: 100%; padding: 14px 16px 14px 46px; border: 1.5px solid var(--border-medium); border-radius: 14px; font-size: 0.95rem; outline: none; color: var(--text-primary); background: var(--bg-card); box-shadow: 0 2px 12px rgba(0,0,0,0.03); transition: all 0.25s var(--ease-premium); }
         .search-menu-wrapper input:focus { border-color: var(--brand-red); box-shadow: 0 0 0 4px rgba(247,55,79,0.08); }
         .search-icon-pos { position: absolute; left: 16px; top: 50%; transform: translateY(-50%); color: var(--text-muted); pointer-events: none; }
         .filter-sort-wrapper { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
-        .filter-pills { display: flex; background: var(--bg-surface); border-radius: 30px; padding: 4px; border: 1px solid var(--border-light); }
-        .filter-pill { background: transparent; border: none; padding: 7px 16px; font-size: 0.85rem; font-weight: 700; color: var(--text-secondary); cursor: pointer; border-radius: 26px; transition: all 0.25s var(--ease-premium); display: flex; align-items: center; gap: 4px; }
-        .filter-pill.active { background: var(--bg-card); color: var(--brand-red); box-shadow: 0 2px 8px rgba(0,0,0,0.06); }
-        .sort-select { padding: 10px 36px 10px 14px; border-radius: 12px; border: 1.5px solid var(--border-medium); font-size: 0.85rem; font-weight: 600; color: var(--text-primary); outline: none; cursor: pointer; background-color: var(--bg-card); transition: all 0.25s var(--ease-premium); appearance: none; -webkit-appearance: none; -moz-appearance: none; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%239e9e9e' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 12px center; background-size: 14px; }
-        .sort-select:hover { border-color: var(--brand-red); background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23F7374F' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E"); }
-        .sort-select:focus { border-color: var(--brand-red); box-shadow: 0 0 0 3px rgba(247,55,79,0.1); }
-        [data-theme="dark"] .sort-select {
-          background-color: var(--bg-card) !important;
-          background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23a0a0b0' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") !important;
-          background-repeat: no-repeat !important;
-          background-position: right 12px center !important;
-          background-size: 14px !important;
-        }
-        [data-theme="dark"] .sort-select:hover,
-        [data-theme="dark"] .sort-select:focus {
-          background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23ff4d6a' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") !important;
-        }
         .menu-items-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(480px, 1fr)); gap: 24px; }
         .recent-orders-rail-shell { position: relative; }
         .recent-orders-rail {
@@ -918,10 +898,10 @@ const Menu = () => {
           width: min(220px, calc(100vw - 16px));
           max-height: calc(100vh - 16px);
           overflow-y: auto;
-          background: #fff;
-          border: 1px solid #e6e7eb;
-          border-radius: 14px;
-          box-shadow: 0 18px 48px rgba(22,24,29,0.2);
+          background: var(--bg-card);
+          border: 1px solid var(--border-light);
+          border-radius: var(--radius-lg);
+          box-shadow: var(--shadow-lg);
           animation: recentOrderPopupIn 0.16s ease-out both;
         }
         .recent-order-popup button {
@@ -929,8 +909,8 @@ const Menu = () => {
           min-height: 48px;
           padding: 0 14px;
           border: 0;
-          background: #fff;
-          color: #24262c;
+          background: var(--bg-card);
+          color: var(--text-primary);
           display: flex;
           align-items: center;
           justify-content: space-between;
@@ -940,10 +920,10 @@ const Menu = () => {
           cursor: pointer;
           transition: background 0.18s ease, color 0.18s ease;
         }
-        .recent-order-popup button:not(:last-child) { border-bottom: 1px solid #eceef1; }
+        .recent-order-popup button:not(:last-child) { border-bottom: 1px solid var(--border-light); }
         .recent-order-popup button:hover,
         .recent-order-popup button:focus-visible {
-          background: #fff4f5;
+          background: var(--brand-tint-soft);
           color: var(--brand-red);
           outline: none;
         }
@@ -1022,7 +1002,7 @@ const Menu = () => {
         @keyframes cardFadeInUp { from { opacity: 0; transform: translateY(24px); } to { opacity: 1; transform: translateY(0); } }
         @keyframes slideIn { from { opacity: 0; transform: translateX(40px); } to { opacity: 1; transform: translateX(0); } }
         .animate-card { animation: cardFadeInUp 0.55s var(--ease-premium) both; }
-        .modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.45); backdrop-filter: blur(6px); display: flex; align-items: center; justify-content: center; z-index: 2000; animation: fadeIn 0.25s ease-out both; }
+        .modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.45); display: flex; align-items: center; justify-content: center; z-index: 2000; animation: fadeIn 0.25s ease-out both; }
         .modal-content { background: var(--bg-card); border: 1px solid var(--border-light); padding: 36px; border-radius: 24px; max-width: 420px; width: 90%; box-shadow: 0 25px 60px rgba(0,0,0,0.2); text-align: center; }
         .modal-icon { width: 64px; height: 64px; border-radius: 50%; background: rgba(247,55,79,0.08); display: flex; align-items: center; justify-content: center; margin: 0 auto 20px; }
         .modal-title { font-size: 1.3rem; font-family: 'Outfit', sans-serif; font-weight: 700; margin: 0 0 10px; color: var(--text-primary); }
@@ -1295,21 +1275,23 @@ const Menu = () => {
         @media (max-width: 992px) { .menu-items-grid { grid-template-columns: 1fr; gap: 20px; } }
         @media (max-width: 768px) {
           .restaurant-hero { height: auto; min-height: 280px; }
-          .hero-glass-card h1 { font-size: 1.8rem; }
+          .hero-content-card h1 { font-size: 1.8rem; }
           .menu-controls-bar { flex-direction: column; align-items: stretch; }
           .search-menu-wrapper { width: 100%; }
           .filter-sort-wrapper { justify-content: space-between; width: 100%; }
           .filter-pills { flex: 1; justify-content: center; }
-          .filter-pill { flex: 1; justify-content: center; padding: 6px 10px; font-size: 0.8rem; }
+          .filter-pill { flex: 1; }
+          .sort-dropdown { margin-left: auto; }
         }
         @media (max-width: 576px) {
           .menu-dish-card { padding: 16px; gap: 16px; border-radius: 16px; }
           .dish-card-media { width: 105px; height: 105px; }
           .dish-card-title { font-size: 1.1rem; }
-          .hero-glass-card h1 { font-size: 1.5rem; }
+          .hero-content-card h1 { font-size: 1.5rem; }
           .recent-orders-rail { padding: 8px 50px 16px; scroll-padding-left: 50px; }
           .recent-order-card { width: 118px; height: 118px; flex-basis: 118px; border-radius: 18px; }
           .recent-orders-rail-btn { width: 38px; height: 38px; }
+          .filter-sort-wrapper { align-items: stretch; }
         }
         @media (prefers-reduced-motion: reduce) {
           .recent-order-card,
@@ -1357,7 +1339,7 @@ const Menu = () => {
             ))}
           </div>
           <div className="hero-overlay">
-            <div className="hero-glass-card">
+            <div className="hero-content-card">
               <h1 style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '12px' }}>
                 {restName}
                 {dynRestaurant && !dynRestaurant.isOpen && (
@@ -1399,16 +1381,12 @@ const Menu = () => {
             <input type="text" placeholder="Search dishes..." value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} />
           </div>
           <div className="filter-sort-wrapper">
-            <div className="filter-pills">
-              <button className={`filter-pill ${filterType === 'All' ? 'active' : ''}`} onClick={() => setFilterType('All')}>All</button>
-              <button className={`filter-pill ${filterType === 'Veg' ? 'active' : ''}`} onClick={() => setFilterType('Veg')}>Veg</button>
-              <button className={`filter-pill ${filterType === 'NonVeg' ? 'active' : ''}`} onClick={() => setFilterType('NonVeg')}>Non-Veg</button>
+            <div className="filter-pills filter-chip-group" aria-label="Diet filters">
+              <button type="button" className={`filter-pill filter-chip ${filterType === 'All' ? 'active' : ''}`} aria-pressed={filterType === 'All'} onClick={() => setFilterType('All')}>All</button>
+              <button type="button" className={`filter-pill filter-chip ${filterType === 'Veg' ? 'active' : ''}`} aria-pressed={filterType === 'Veg'} onClick={() => setFilterType('Veg')}>Veg</button>
+              <button type="button" className={`filter-pill filter-chip ${filterType === 'NonVeg' ? 'active' : ''}`} aria-pressed={filterType === 'NonVeg'} onClick={() => setFilterType('NonVeg')}>Non-Veg</button>
             </div>
-            <select className="sort-select" value={sortBy} onChange={(e) => setSortBy(e.target.value)}>
-              <option value="Default">Sort: Default</option>
-              <option value="PriceLowHigh">Price: Low to High</option>
-              <option value="PriceHighLow">Price: High to Low</option>
-            </select>
+            <SortDropdown value={sortBy} onChange={setSortBy} options={MENU_SORT_OPTIONS} ariaLabel="Sort menu items" />
           </div>
         </div>
 

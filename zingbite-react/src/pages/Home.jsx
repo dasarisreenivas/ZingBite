@@ -19,9 +19,12 @@ import {
 } from '../utils/restaurantMeta';
 import { AuthContext } from '../context/AuthContext';
 import { useCart } from '../context/CartContext';
+import { useWishlist } from '../context/WishlistContext';
 import ScrollReveal from '../components/ScrollReveal';
+import SortDropdown from '../components/SortDropdown';
 import { CategoryRail } from '../components/home/CategoryRail';
 import { CategoryCartOverlays, CategoryMenuSheet } from '../components/home/CategoryMenuSheet';
+import { RESTAURANT_SORT_OPTIONS } from '../constants/sortOptions';
 
 const HERO_IMAGE = 'https://images.unsplash.com/photo-1543353071-10c8ba85a904?q=80&w=2200&auto=format&fit=crop';
 const RESTAURANT_FALLBACK_IMAGE = 'https://images.unsplash.com/photo-1504674900247-0877df9cc836?q=80&w=2070&auto=format&fit=crop';
@@ -139,15 +142,14 @@ const Home = () => {
   const navigate = useNavigate();
   const { user } = useContext(AuthContext);
   const {
-    cart,
     addToCart,
-    updateQuantity,
     conflictPopup,
     clearAndAdd,
     setConflictPopup,
     cartError,
     setCartError
   } = useCart();
+  const { wishlistIds, toggleWishlist } = useWishlist();
   const [restaurants, setRestaurants] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -424,13 +426,6 @@ const Home = () => {
     setCategorySheet(current => ({ ...current, open: false }));
   };
 
-  const getCategoryCartQuantity = (itemId) => {
-    if (!cart || !cart.items) return 0;
-    const itemsArray = Array.isArray(cart.items) ? cart.items : Object.values(cart.items);
-    const cartItem = itemsArray.find(item => Number(item.itemId) === Number(itemId));
-    return cartItem ? cartItem.quantity : 0;
-  };
-
   const redirectToLoginFromCategory = () => {
     closeCategoryMenu();
     navigate('/login?redirect=/');
@@ -453,16 +448,17 @@ const Home = () => {
     await addToCart(item.menuId, 1);
   };
 
-  const handleCategoryUpdateQuantity = async (item, nextQuantity) => {
-    if (!user) {
-      redirectToLoginFromCategory();
-      return;
-    }
-    if (item.restaurant && item.restaurant.isOpen === false) {
-      showCategoryCartError('Restaurant is currently closed');
-      return;
-    }
-    await updateQuantity(item.menuId, nextQuantity);
+  const handleCategoryWishlistClick = (item) => {
+    if (!wishlistIds.has(item.menuId)) toggleWishlist(item);
+  };
+
+  const handleCategoryViewDetails = (item) => {
+    const restaurant = item.restaurant || {};
+    const restaurantId = restaurant.restaurantId || item.restaurantId;
+    const restaurantName = restaurant.restaurantName || item.restaurantName || 'Restaurant';
+    if (!restaurantId) return;
+    closeCategoryMenu();
+    navigate(`/menu?restaurantId=${restaurantId}&restaurantName=${encodeURIComponent(restaurantName)}`);
   };
 
   const sortedSections = useMemo(() => {
@@ -529,7 +525,6 @@ const Home = () => {
         margin: '24px auto 0',
         padding: '16px 24px',
         background: 'linear-gradient(135deg, rgba(247,55,79,0.06) 0%, rgba(255,184,0,0.06) 100%)',
-        backdropFilter: 'blur(12px)',
         border: '1px solid rgba(247,55,79,0.15)',
         borderRadius: '16px',
         display: 'flex',
@@ -1205,14 +1200,12 @@ const Home = () => {
                 </div>
               )}
             </div>
-            <div className="sort-box">
-              <label>Sort By:</label>
-              <select value={sortBy} onChange={e => setSortBy(e.target.value)}>
-                <option value="default">Relevance</option>
-                <option value="rating">Rating: High to Low</option>
-                <option value="time">Delivery Time: Fastest</option>
-              </select>
-            </div>
+            <SortDropdown
+              value={sortBy}
+              onChange={setSortBy}
+              options={RESTAURANT_SORT_OPTIONS}
+              ariaLabel="Sort nearby restaurants"
+            />
           </div>
         )}
 
@@ -1518,7 +1511,6 @@ const Home = () => {
           align-items: center;
           gap: 6px;
           background: rgba(255,255,255,0.1);
-          backdrop-filter: blur(8px);
           color: #fff;
           border: 1px solid rgba(255,255,255,0.15);
           padding: 6px 16px;
@@ -1596,7 +1588,6 @@ const Home = () => {
         }
         .hero-btn.secondary {
           background: rgba(255,255,255,0.08);
-          backdrop-filter: blur(8px);
           color: #fff;
           border: 1px solid rgba(255,255,255,0.2);
         }
@@ -1618,7 +1609,6 @@ const Home = () => {
           align-items: center;
           gap: 6px;
           background: rgba(255,255,255,0.06);
-          backdrop-filter: blur(8px);
           border: 1px solid rgba(255,255,255,0.1);
           padding: 8px 16px;
           border-radius: 30px;
@@ -1644,7 +1634,6 @@ const Home = () => {
           margin: -32px auto 32px;
           padding: 24px 32px;
           background: rgba(255,255,255,0.95);
-          backdrop-filter: blur(16px);
           border: 1px solid rgba(247,55,79,0.08);
           border-radius: var(--radius-lg);
           box-shadow: 0 8px 30px rgba(28,28,28,0.06);
@@ -1790,7 +1779,6 @@ const Home = () => {
           background: rgba(26,26,26,0.92);
           border: 1px solid rgba(255,255,255,0.12);
           box-shadow: 0 10px 20px rgba(0,0,0,0.18);
-          backdrop-filter: blur(10px);
           font-size: 0.72rem;
           font-weight: 900;
           text-transform: uppercase;
@@ -1960,7 +1948,6 @@ const Home = () => {
           color: #fff7ed;
           background: rgba(255,255,255,0.14);
           border: 1px solid rgba(255,255,255,0.2);
-          backdrop-filter: blur(14px);
           font-size: 0.72rem;
           font-weight: 950;
           text-transform: uppercase;
@@ -2008,7 +1995,6 @@ const Home = () => {
           background: rgba(255,255,255,0.15);
           border: 1px solid rgba(255,255,255,0.2);
           color: #fff;
-          backdrop-filter: blur(14px);
           font-size: 0.8rem;
           font-weight: 900;
           position: relative;
@@ -2026,7 +2012,6 @@ const Home = () => {
           border-radius: 999px;
           background: rgba(0,0,0,0.22);
           border: 1px solid rgba(255,255,255,0.16);
-          backdrop-filter: blur(14px);
         }
         .promo-cinema-dot {
           width: 26px;
@@ -2253,7 +2238,6 @@ const Home = () => {
           position: absolute;
           inset: 0;
           background: rgba(0,0,0,0.65);
-          backdrop-filter: blur(3px);
           display: flex;
           align-items: center;
           justify-content: center;
@@ -2270,7 +2254,6 @@ const Home = () => {
           left: 12px;
           z-index: 2;
           background: rgba(247, 55, 79, 0.9);
-          backdrop-filter: blur(8px);
           color: #fff;
           padding: 4px 10px;
           font-size: 0.72rem;
@@ -2295,7 +2278,6 @@ const Home = () => {
           font-weight: 800;
           font-size: 0.8rem;
           color: #fff;
-          backdrop-filter: blur(8px);
           box-shadow: 0 4px 12px rgba(0,0,0,0.15);
         }
         .rest-card-rating.excellent {
@@ -2673,7 +2655,6 @@ const Home = () => {
           border-radius: 999px;
           font-size: 0.74rem;
           font-weight: 900;
-          backdrop-filter: blur(14px);
           box-shadow: 0 10px 26px rgba(0,0,0,0.18);
         }
         .ai-combo-discount {
@@ -2696,7 +2677,6 @@ const Home = () => {
           border: 1px solid rgba(255,255,255,0.22);
           background: rgba(255,255,255,0.12);
           color: #fff7e8;
-          backdrop-filter: blur(12px);
           display: inline-flex;
           align-items: center;
           justify-content: center;
@@ -2734,7 +2714,6 @@ const Home = () => {
           border: 1px solid rgba(255,226,185,0.14);
           background:
             linear-gradient(180deg, rgba(22,15,12,0.72), rgba(15,10,9,0.86));
-          backdrop-filter: blur(8px);
           color: #fff9ed;
           text-shadow: 0 1px 16px rgba(0,0,0,0.32);
         }
@@ -3452,6 +3431,7 @@ const Home = () => {
           .category-sheet-backdrop,
           .category-menu-sheet,
           .category-menu-item,
+          .category-action-popup,
           .vibe-carousel,
           .vibe-live-dot {
             animation: none;
@@ -3532,36 +3512,6 @@ const Home = () => {
         .suggestion-btn:hover {
           color: var(--brand-red-hover);
         }
-        .sort-box {
-          display: flex;
-          align-items: center;
-          gap: 8px;
-        }
-        .sort-box label {
-          font-size: 0.9rem;
-          color: var(--text-secondary);
-          font-weight: 500;
-        }
-        .sort-box select {
-          padding: 8px 36px 8px 16px;
-          border-radius: 30px;
-          border: 1px solid rgba(247,55,79,0.12);
-          background: #fff;
-          font-size: 0.9rem;
-          font-family: inherit;
-          color: var(--text-primary);
-          outline: none;
-          cursor: pointer;
-          transition: all 0.25s var(--ease-premium);
-        }
-        .sort-box select:hover {
-          border-color: var(--brand-red);
-        }
-        .sort-box select:focus {
-          border-color: var(--brand-red);
-          box-shadow: 0 0 0 3px rgba(247,55,79,0.1);
-        }
-
         /* ===== REDESIGNED CUISINE CATEGORIES ===== */
         .category-rail-shell {
           position: relative;
@@ -3609,7 +3559,6 @@ const Home = () => {
           place-items: center;
           cursor: pointer;
           box-shadow: 0 14px 34px rgba(28,28,28,0.14);
-          backdrop-filter: blur(14px);
           transform: translateY(-50%);
           transition: transform 0.22s var(--ease-premium), box-shadow 0.22s var(--ease-premium), background 0.22s var(--ease-premium);
         }
@@ -3723,8 +3672,6 @@ const Home = () => {
           border-radius: 14px;
           letter-spacing: -0.2px;
           box-shadow: 0 8px 22px rgba(24,24,27,0.14), inset 0 1px 0 rgba(255,255,255,0.82);
-          backdrop-filter: blur(14px) saturate(145%);
-          -webkit-backdrop-filter: blur(14px) saturate(145%);
           display: inline-flex;
           align-items: center;
           justify-content: center;
@@ -3847,219 +3794,178 @@ const Home = () => {
         }
         .category-menu-grid {
           display: grid;
-          grid-template-columns: repeat(auto-fit, minmax(480px, 1fr));
-          gap: 18px;
+          grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+          gap: 14px;
         }
         .category-menu-item {
-          min-height: 196px;
-          display: flex;
-          justify-content: space-between;
-          gap: 16px;
-          padding: 20px;
-          border-radius: 8px;
-          background: var(--bg-card);
-          border: 1px solid var(--card-border);
+          position: relative;
+          height: 170px;
+          padding: 0;
+          overflow: hidden;
+          border: 1px solid rgba(255,255,255,0.16);
+          border-radius: 18px;
+          background: #171719;
+          color: #fff;
           box-shadow: var(--shadow-md);
           opacity: 0;
           transform: translateY(16px);
-          position: relative;
-          overflow: visible;
+          cursor: pointer;
+          font: inherit;
+          text-align: left;
           animation: categoryItemIn 0.34s var(--ease-premium) both;
+          transition: transform 0.24s var(--ease-premium), box-shadow 0.24s var(--ease-premium);
         }
-        [data-theme="dark"] .category-menu-item {
-          background: var(--surface-card);
-          border-color: var(--card-border);
-          box-shadow: 0 14px 34px rgba(0,0,0,0.28);
+        .category-menu-item:hover,
+        .category-menu-item:focus-visible {
+          transform: translateY(-3px);
+          box-shadow: 0 18px 38px rgba(0,0,0,0.22);
+          outline: none;
         }
-        .category-menu-item-copy {
-          flex: 1 1 auto;
-          min-width: 0;
-          display: flex;
-          flex-direction: column;
-          justify-content: flex-start;
-        }
-        .category-menu-item-tags {
-          display: flex;
-          align-items: center;
-          flex-wrap: wrap;
-          gap: 8px;
-          margin-bottom: 12px;
-        }
-        .category-menu-item-tags span {
-          min-height: 28px;
-          display: inline-flex;
-          align-items: center;
-          gap: 6px;
-          padding: 0 10px;
-          border-radius: 6px;
-          font-size: 0.76rem;
-          font-weight: 900;
-          text-transform: uppercase;
-          letter-spacing: 0;
-        }
-        .category-menu-item-tags .dot {
-          width: 7px;
-          height: 7px;
-          border-radius: 50%;
-          padding: 0;
-          min-height: 0;
-          border: none;
-          background: currentColor;
-        }
-        .category-menu-item-tags .veg {
-          color: #66d66d;
-          background: rgba(96,178,70,0.14);
-          border: 1px solid rgba(96,178,70,0.28);
-        }
-        .category-menu-item-tags .nonveg {
-          color: #ff6975;
-          background: rgba(226,55,68,0.13);
-          border: 1px solid rgba(226,55,68,0.28);
-        }
-        .category-menu-item h4 {
-          margin: 0 0 10px;
-          color: var(--text-primary);
-          font-family: 'Outfit', sans-serif;
-          font-size: 1.35rem;
-          font-weight: 900;
-          line-height: 1.18;
-          overflow-wrap: anywhere;
-        }
-        .category-menu-price {
-          display: flex;
-          align-items: baseline;
-          gap: 1px;
-          margin-bottom: 14px;
-          color: var(--brand-red);
-          font-size: 1.55rem;
-          font-weight: 900;
-          line-height: 1;
-        }
-        .category-menu-price span {
-          font-size: 1.12rem;
-          font-weight: 900;
-        }
-        .category-menu-item p {
-          margin: 0;
-          color: var(--text-secondary);
-          font-size: 1rem;
-          line-height: 1.45;
-          overflow: hidden;
-          display: -webkit-box;
-          -webkit-line-clamp: 2;
-          -webkit-box-orient: vertical;
-        }
-        .category-menu-source {
-          margin-top: auto;
-          padding-top: 14px;
-          color: var(--text-primary);
-          font-size: 0.92rem;
-          font-weight: 900;
-          overflow: hidden;
-          text-overflow: ellipsis;
-          white-space: nowrap;
-        }
-        .category-menu-item-media {
-          position: relative;
-          flex: 0 0 130px;
-          width: 130px;
-          height: 130px;
-          align-self: flex-start;
-          display: flex;
-          flex-direction: column;
-          align-items: center;
-        }
-        .category-menu-img-container {
-          width: 100%;
-          height: 100%;
-          border-radius: 16px;
-          overflow: hidden;
-          background: var(--bg-surface);
-          border: 1px solid var(--border-light);
-          box-shadow: var(--shadow-sm);
-        }
-        .category-menu-img-container img {
+        .category-menu-item > img {
           width: 100%;
           height: 100%;
           display: block;
           object-fit: cover;
           transition: transform 0.5s var(--ease-premium);
         }
-        .category-menu-item:hover .category-menu-img-container img {
-          transform: scale(1.08);
+        .category-menu-item:hover > img,
+        .category-menu-item:focus-visible > img {
+          transform: scale(1.05);
         }
-        .category-dish-action {
+        .category-menu-item-overlay {
           position: absolute;
-          bottom: -16px;
-          left: 50%;
-          transform: translateX(-50%);
-          z-index: 2;
+          inset: 0;
+          background: linear-gradient(180deg, rgba(8,8,10,0.76) 0%, rgba(8,8,10,0.08) 42%, rgba(8,8,10,0.92) 100%);
+          pointer-events: none;
         }
-        .category-add-btn {
-          min-width: 90px;
-          min-height: 42px;
-          padding: 0 22px;
-          border-radius: 12px;
-          border: 1.5px solid var(--success);
-          background: var(--bg-card);
-          color: var(--success);
-          font-size: 0.9rem;
-          font-weight: 900;
-          cursor: pointer;
-          box-shadow: 0 8px 18px rgba(96,178,70,0.18);
-          transition: transform 0.22s var(--ease-premium), background 0.22s var(--ease-premium), color 0.22s var(--ease-premium), box-shadow 0.22s var(--ease-premium);
+        .category-menu-item-content {
+          position: absolute;
+          inset: 0;
+          display: flex;
+          flex-direction: column;
+          justify-content: space-between;
+          min-width: 0;
+          padding: 14px;
+          pointer-events: none;
         }
-        .category-add-btn:hover:not(:disabled),
-        .category-add-btn:focus-visible:not(:disabled) {
-          transform: scale(1.04);
-          background: var(--success);
-          color: #fff;
-          box-shadow: 0 10px 24px rgba(96,178,70,0.28);
-          outline: none;
-        }
-        .category-add-btn:disabled {
-          border-color: var(--border-medium);
-          color: var(--text-muted);
-          background: var(--bg-surface);
-          cursor: not-allowed;
-          box-shadow: none;
-        }
-        .category-qty-stepper {
-          width: 96px;
-          height: 38px;
+        .category-menu-top {
           display: flex;
           align-items: center;
           justify-content: space-between;
-          overflow: hidden;
-          border-radius: 12px;
-          border: 1.5px solid var(--success);
-          background: var(--bg-card);
-          box-shadow: 0 8px 18px rgba(96,178,70,0.16);
+          gap: 8px;
+          min-width: 0;
         }
-        .category-qty-stepper button {
-          width: 30px;
-          height: 100%;
-          border: none;
-          background: transparent;
-          color: var(--success);
+        .category-menu-source {
+          min-width: 0;
+          overflow: hidden;
+          color: #fff;
+          font: 900 0.84rem/1.2 'Outfit', sans-serif;
+          text-overflow: ellipsis;
+          text-shadow: 0 2px 6px rgba(0,0,0,0.75);
+          white-space: nowrap;
+        }
+        .category-menu-diet {
+          flex: 0 0 auto;
           display: inline-flex;
           align-items: center;
-          justify-content: center;
+          gap: 4px;
+          min-height: 22px;
+          padding: 0 6px;
+          border-radius: 7px;
+          background: rgba(10,10,12,0.72);
+          font-size: 0.58rem;
+          font-weight: 900;
+        }
+        .category-menu-diet.veg { color: #7ce083; }
+        .category-menu-diet.nonveg { color: #ff7a84; }
+        .category-menu-diet-symbol {
+          width: 13px;
+          height: 13px;
+          display: grid;
+          place-items: center;
+          border: 1.5px solid currentColor;
+        }
+        .category-menu-diet-symbol span {
+          width: 5px;
+          height: 5px;
+          border-radius: 50%;
+          background: currentColor;
+        }
+        .category-menu-bottom {
+          display: grid;
+          grid-template-columns: minmax(0, 1fr) auto;
+          align-items: end;
+          gap: 12px;
+        }
+        .category-menu-copy {
+          display: grid;
+          min-width: 0;
+          gap: 6px;
+        }
+        .category-menu-title {
+          display: -webkit-box;
+          overflow: hidden;
+          color: #fff;
+          font: 900 0.94rem/1.15 'Outfit', sans-serif;
+          text-shadow: 0 2px 6px rgba(0,0,0,0.78);
+          -webkit-box-orient: vertical;
+          -webkit-line-clamp: 2;
+        }
+        .category-menu-rating {
+          display: inline-flex;
+          align-items: center;
+          gap: 4px;
+          color: #ffe082;
+          font-size: 0.74rem;
+          font-weight: 800;
+        }
+        .category-menu-price {
+          color: #fff;
+          font: 900 0.9rem/1 'Outfit', sans-serif;
+          text-shadow: 0 2px 6px rgba(0,0,0,0.8);
+        }
+        .category-action-popup-layer {
+          position: fixed;
+          inset: 0;
+          z-index: 3000;
+        }
+        .category-action-popup {
+          position: fixed;
+          width: min(220px, calc(100vw - 16px));
+          max-height: calc(100vh - 16px);
+          overflow-y: auto;
+          border: 1px solid var(--border-light);
+          border-radius: var(--radius-lg);
+          background: var(--bg-card);
+          box-shadow: var(--shadow-lg);
+          animation: categoryActionPopupIn 0.16s ease-out both;
+        }
+        .category-action-popup button {
+          width: 100%;
+          min-height: 48px;
+          padding: 0 14px;
+          border: 0;
+          background: var(--bg-card);
+          color: var(--text-primary);
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 16px;
+          font: 700 0.86rem/1.2 inherit;
+          text-align: left;
           cursor: pointer;
         }
-        .category-qty-stepper button:hover:not(:disabled),
-        .category-qty-stepper button:focus-visible:not(:disabled) {
-          background: rgba(96,178,70,0.08);
+        .category-action-popup button:not(:last-child) { border-bottom: 1px solid var(--border-light); }
+        .category-action-popup button:hover,
+        .category-action-popup button:focus-visible {
+          background: var(--brand-tint-soft);
+          color: var(--brand-red);
           outline: none;
         }
-        .category-qty-stepper button:disabled {
-          color: var(--text-muted);
-          cursor: not-allowed;
-        }
-        .category-qty-stepper span {
-          color: var(--text-primary);
-          font-size: 0.95rem;
-          font-weight: 900;
+        .category-action-popup button svg { flex-shrink: 0; }
+        @keyframes categoryActionPopupIn {
+          from { opacity: 0; transform: translateY(5px) scale(0.98); }
+          to { opacity: 1; transform: translateY(0) scale(1); }
         }
         .category-menu-loading,
         .category-menu-empty {
@@ -4125,7 +4031,6 @@ const Home = () => {
           justify-content: center;
           padding: 20px;
           background: rgba(0,0,0,0.48);
-          backdrop-filter: blur(8px);
         }
         .category-conflict-modal {
           width: min(92vw, 420px);
@@ -4204,7 +4109,8 @@ const Home = () => {
         @media (prefers-reduced-motion: reduce) {
           .category-sheet-backdrop,
           .category-menu-sheet,
-          .category-menu-item {
+          .category-menu-item,
+          .category-action-popup {
             animation: none;
           }
           .category-menu-sheet,
@@ -4250,8 +4156,6 @@ const Home = () => {
           .restaurant-load-card { flex-basis: min(70vw, 250px); min-height: 300px; }
           .control-bar { flex-direction: column; align-items: stretch; gap: 12px; }
           .search-container { max-width: 100%; }
-          .sort-box { justify-content: space-between; }
-          .sort-box select { flex: 1; max-width: 200px; }
           .category-rail-shell { width: 100%; margin-bottom: 24px; }
           .category-rail-shell .cuisine-filters { padding: 8px 50px 12px; scroll-padding-left: 50px; }
           .category-rail-btn { width: 38px; height: 38px; box-shadow: 0 12px 24px rgba(28,28,28,0.16); }
@@ -4263,14 +4167,9 @@ const Home = () => {
           .category-menu-sheet { width: 100%; max-height: 86vh; border-radius: 22px 22px 0 0; }
           .category-sheet-header { padding: 4px 18px 16px; }
           .category-menu-content { max-height: calc(86vh - 122px); padding: 18px 16px 24px; }
-          .category-menu-grid { grid-template-columns: 1fr; gap: 12px; }
-          .category-menu-item { min-height: 178px; padding: 16px; gap: 12px; border-radius: 8px; }
-          .category-menu-item h4 { font-size: 1.18rem; }
-          .category-menu-price { font-size: 1.38rem; margin-bottom: 10px; }
-          .category-menu-item p { font-size: 0.9rem; }
-          .category-menu-source { font-size: 0.84rem; }
-          .category-menu-item-media { flex-basis: 112px; width: 112px; height: 112px; }
-          .category-add-btn { min-width: 82px; min-height: 38px; padding: 0 18px; }
+          .category-menu-grid { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; }
+          .category-menu-item { height: 160px; border-radius: 16px; }
+          .category-menu-item-content { padding: 12px; }
           .vibe-section { padding: 18px 14px; margin-top: 28px; border-radius: 20px; }
           .vibe-header { flex-direction: column; align-items: stretch; gap: 12px; }
           .vibe-controls { justify-content: space-between; }
@@ -4287,12 +4186,7 @@ const Home = () => {
         @media (max-width: 460px) {
           .category-sheet-header { gap: 12px; }
           .category-sheet-close { width: 38px; height: 38px; }
-          .category-menu-item { min-height: 168px; padding: 14px; gap: 10px; }
-          .category-menu-item-tags span { min-height: 24px; padding: 0 8px; font-size: 0.68rem; }
-          .category-menu-item-media { flex-basis: 96px; width: 96px; height: 96px; }
-          .category-menu-img-container { border-radius: 14px; }
-          .category-add-btn { min-width: 74px; min-height: 34px; padding: 0 14px; font-size: 0.78rem; }
-          .category-qty-stepper { width: 82px; height: 34px; }
+          .category-menu-item { height: 155px; }
         }
       `}</style>
 
@@ -4310,9 +4204,9 @@ const Home = () => {
         categoryMenuError={categoryMenuError}
         fallbackImage={CATEGORY_DISH_FALLBACK_IMAGE}
         closeCategoryMenu={closeCategoryMenu}
-        getCategoryCartQuantity={getCategoryCartQuantity}
         handleCategoryAddClick={handleCategoryAddClick}
-        handleCategoryUpdateQuantity={handleCategoryUpdateQuantity}
+        handleCategoryWishlistClick={handleCategoryWishlistClick}
+        handleCategoryViewDetails={handleCategoryViewDetails}
       />
       <CategoryCartOverlays
         cartError={cartError}

@@ -3,6 +3,8 @@ import axios from 'axios';
 import { AuthContext } from '../context/AuthContext';
 import StarRating from './ui/StarRating';
 import { AlertCircle, CheckCircle2, MessageSquare, Award } from 'lucide-react';
+import SortDropdown from './SortDropdown';
+import { REVIEW_SORT_OPTIONS } from '../constants/sortOptions';
 import '../styles/reviews.css';
 
 export default function ReviewsSection({ restaurantId }) {
@@ -127,11 +129,12 @@ export default function ReviewsSection({ restaurantId }) {
 
         {reviews.length > 0 && (
           <div className="reviews-filter-sort">
-            <select value={sortBy} onChange={(e) => setSortBy(e.target.value)}>
-              <option value="newest">Newest First</option>
-              <option value="highest">Highest Rating</option>
-              <option value="lowest">Lowest Rating</option>
-            </select>
+            <SortDropdown
+              value={sortBy}
+              onChange={setSortBy}
+              options={REVIEW_SORT_OPTIONS}
+              ariaLabel="Sort customer reviews"
+            />
           </div>
         )}
       </div>

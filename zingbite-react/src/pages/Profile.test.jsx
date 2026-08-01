@@ -1,4 +1,5 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import axios from 'axios';
@@ -7,8 +8,7 @@ import Profile from './Profile';
 
 const mocks = vi.hoisted(() => ({
   addToCart: vi.fn(),
-  showAlert: vi.fn(),
-  toggleTheme: vi.fn()
+  showAlert: vi.fn()
 }));
 
 vi.mock('../context/CartContext', () => ({
@@ -17,10 +17,6 @@ vi.mock('../context/CartContext', () => ({
 
 vi.mock('../context/ModalContext', () => ({
   useModal: () => ({ showAlert: mocks.showAlert })
-}));
-
-vi.mock('../context/ThemeContext', () => ({
-  useTheme: () => ({ darkMode: false, toggleTheme: mocks.toggleTheme })
 }));
 
 vi.mock('../hooks/useLeaflet', () => ({
@@ -78,7 +74,7 @@ const renderProfile = () => {
   return { logout, updateUser };
 };
 
-describe('Customer profile account hub', () => {
+describe('Customer profile', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     localStorage.clear();
@@ -89,14 +85,15 @@ describe('Customer profile account hub', () => {
     cleanup();
   });
 
-  test('renders the profile workspace shell with account summary and quick actions', async () => {
+  test('renders one minimal navigation and no duplicate global controls', async () => {
     renderProfile();
 
-    expect(await screen.findByText('Customer profile')).toBeInTheDocument();
-    expect(screen.getByText('Asha Rao')).toBeInTheDocument();
-    expect(screen.getByText('Profile progress')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /switch to dark mode/i })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /manage delivery addresses/i })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Asha Rao', level: 1 })).toBeInTheDocument();
+    expect(screen.getByText('Customer profile')).toBeInTheDocument();
+    expect(screen.getAllByRole('button', { name: /open (profile|orders|addresses) section/i })).toHaveLength(3);
+    expect(screen.getAllByRole('button', { name: 'Edit profile' })).toHaveLength(1);
+    expect(screen.queryByRole('button', { name: /switch to dark mode/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /logout/i })).not.toBeInTheDocument();
   });
 
   test('shows the redesigned order timeline when the orders tab is selected', async () => {
@@ -108,5 +105,17 @@ describe('Customer profile account hub', () => {
     expect(screen.getByText('Order timeline')).toBeInTheDocument();
     expect(screen.getByText('Masala House')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /reorder/i })).toBeInTheDocument();
+  });
+
+  test('changes the label when adding an address', async () => {
+    const pageUser = userEvent.setup();
+    renderProfile();
+
+    await pageUser.click(screen.getByRole('button', { name: /open addresses section/i }));
+    await pageUser.click(await screen.findByRole('button', { name: /add address/i }));
+    await pageUser.click(await screen.findByRole('button', { name: /address label: other/i }));
+    await pageUser.click(await screen.findByRole('option', { name: /work/i }));
+
+    expect(screen.getByRole('button', { name: /address label: work/i })).toBeInTheDocument();
   });
 });

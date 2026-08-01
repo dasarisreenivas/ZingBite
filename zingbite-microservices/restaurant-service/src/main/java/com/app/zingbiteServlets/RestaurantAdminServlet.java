@@ -431,6 +431,7 @@ public class RestaurantAdminServlet extends HttpServlet {
                 String description = SanitizationUtils.escapeHtml(requestBody.get("description").getAsString());
                 String imagePath = requestBody.has("imagePath") ? requestBody.get("imagePath").getAsString() : "https://images.unsplash.com/photo-1546069901-ba9599a7e63c?q=80&w=2080&auto=format&fit=crop";
                 int restaurantId = requestBody.get("restaurantId").getAsInt();
+                int preparationTime = readPreparationTime(requestBody);
 
                 Restaurant restaurant = new RestaurantDAOImplementation().getRestaurantById(restaurantId);
                 if (restaurant != null) {
@@ -442,6 +443,7 @@ public class RestaurantAdminServlet extends HttpServlet {
                     }
 
                     Menu menu = new Menu(restaurant, name, price, description, true, imagePath);
+                    menu.setPreparationTime(preparationTime);
                     
                     try (Session hibernateSession = DBUtils.openSession()) {
                         tx = hibernateSession.beginTransaction();
@@ -469,6 +471,7 @@ public class RestaurantAdminServlet extends HttpServlet {
                 double price = requestBody.get("price").getAsDouble();
                 String description = SanitizationUtils.escapeHtml(requestBody.get("description").getAsString());
                 String imagePath = requestBody.has("imagePath") && !requestBody.get("imagePath").isJsonNull() ? requestBody.get("imagePath").getAsString() : null;
+                int preparationTime = readPreparationTime(requestBody);
 
                 try (Session hibernateSession = DBUtils.openSession()) {
                     tx = hibernateSession.beginTransaction();
@@ -484,6 +487,7 @@ public class RestaurantAdminServlet extends HttpServlet {
                         menu.setMenuName(name);
                         menu.setPrice(price);
                         menu.setDescription(description);
+                        menu.setPreparationTime(preparationTime);
                         if (imagePath != null && !imagePath.trim().isEmpty()) {
                             menu.setImagePath(imagePath);
                         }
@@ -512,6 +516,7 @@ public class RestaurantAdminServlet extends HttpServlet {
                 String description = requestBody.has("description") && !requestBody.get("description").isJsonNull() ? SanitizationUtils.escapeHtml(requestBody.get("description").getAsString()) : "Special combo pack";
                 String imagePath = requestBody.has("imagePath") && !requestBody.get("imagePath").isJsonNull() ? requestBody.get("imagePath").getAsString() : "https://images.unsplash.com/photo-1546069901-ba9599a7e63c?q=80&w=2080&auto=format&fit=crop";
                 int restaurantId = requestBody.has("restaurantId") && !requestBody.get("restaurantId").isJsonNull() ? requestBody.get("restaurantId").getAsInt() : 0;
+                int preparationTime = readPreparationTime(requestBody);
                 
                 JsonArray menuIdsArray = null;
                 if (requestBody.has("menuIds")) {
@@ -553,6 +558,7 @@ public class RestaurantAdminServlet extends HttpServlet {
 
                     Menu menu = new Menu(restaurant, name, price, description, true, imagePath);
                     menu.setType("COMBO");
+                    menu.setPreparationTime(preparationTime);
                     
                     try (Session hibernateSession = DBUtils.openSession()) {
                         tx = hibernateSession.beginTransaction();
@@ -671,7 +677,7 @@ public class RestaurantAdminServlet extends HttpServlet {
                 resp.getWriter().write("{\"error\":\"Invalid action\"}");
             }
 
-        } catch (com.google.gson.JsonParseException | IllegalStateException e) {
+        } catch (com.google.gson.JsonParseException | IllegalStateException | IllegalArgumentException e) {
             LOGGER.warn("Invalid restaurant admin JSON request body", e);
             resp.setStatus(HttpServletResponse.SC_BAD_REQUEST);
             resp.getWriter().write("{\"error\":\"Invalid JSON request body\"}");
@@ -680,6 +686,16 @@ public class RestaurantAdminServlet extends HttpServlet {
             resp.setStatus(HttpServletResponse.SC_INTERNAL_SERVER_ERROR);
             resp.getWriter().write("{\"error\":\"Operation failed\"}");
         }
+    }
+
+    static int readPreparationTime(JsonObject requestBody) {
+        int preparationTime = requestBody.has("preparationTime") && !requestBody.get("preparationTime").isJsonNull()
+                ? requestBody.get("preparationTime").getAsInt()
+                : 30;
+        if (preparationTime < 5 || preparationTime > 180) {
+            throw new IllegalArgumentException("Preparation time must be between 5 and 180 minutes");
+        }
+        return preparationTime;
     }
 
     static JsonObject toOrderJson(Orders order, Map<Integer, User> usersById) {

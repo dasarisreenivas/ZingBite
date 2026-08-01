@@ -1,14 +1,18 @@
+import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
   AlertTriangle,
+  ChevronRight,
+  Heart,
   Loader2,
-  Minus,
-  Plus,
+  RefreshCw,
   ShoppingBag,
+  Star,
   UtensilsCrossed,
   X
 } from 'lucide-react';
 import { getMenuItemDisplayText, isVegDish } from '../../utils/menuDisplay';
+import { getRecentOrderPopupPosition } from '../../utils/recentRestaurantOrders';
 
 export function CategoryCartOverlays({ cartError, conflictPopup, setConflictPopup, clearAndAdd }) {
   return (
@@ -51,13 +55,33 @@ export function CategoryMenuSheet({
   categoryMenuError,
   fallbackImage,
   closeCategoryMenu,
-  getCategoryCartQuantity,
   handleCategoryAddClick,
-  handleCategoryUpdateQuantity
+  handleCategoryWishlistClick,
+  handleCategoryViewDetails
 }) {
+  const [actionMenu, setActionMenu] = useState(null);
+
+  useEffect(() => {
+    if (!categorySheet.open) setActionMenu(null);
+  }, [categorySheet.open]);
+
   if (!categorySheet.open) return null;
 
   const categoryName = categorySheet.category || 'Category';
+  const openActionMenu = (event, item) => {
+    const rect = event.currentTarget.getBoundingClientRect();
+    const x = event.detail === 0 ? rect.left + rect.width / 2 : event.clientX;
+    const y = event.detail === 0 ? rect.top + rect.height / 2 : event.clientY;
+    setActionMenu({ item, ...getRecentOrderPopupPosition(x, y, window.innerWidth, window.innerHeight) });
+  };
+  const handleAction = (action) => {
+    const item = actionMenu?.item;
+    setActionMenu(null);
+    if (!item) return;
+    if (action === 'order') handleCategoryAddClick(item);
+    if (action === 'wishlist') handleCategoryWishlistClick(item);
+    if (action === 'details') handleCategoryViewDetails(item);
+  };
 
   const sheetMarkup = (
     <div
@@ -115,82 +139,49 @@ export function CategoryMenuSheet({
                 const restaurantName = restaurant.restaurantName || item.restaurantName || 'Restaurant';
                 const restaurantId = restaurant.restaurantId || item.restaurantId;
                 const itemPrice = Number(item.price || 0);
-                const qty = getCategoryCartQuantity(item.menuId);
-                const isVeg = isVegDish(item);
-                const isAvailable = item.isAvailable !== false;
-                const isRestaurantOpen = restaurant.isOpen !== false;
                 const dishDisplay = getMenuItemDisplayText(item);
+                const rating = Number(item.rating ?? restaurant.rating);
+                const ratingLabel = Number.isFinite(rating) && rating > 0 ? rating.toFixed(1) : 'New';
+                const isVeg = isVegDish(item);
 
                 return (
-                  <article
+                  <button
                     key={`${item.menuId}-${restaurantId || index}`}
+                    type="button"
                     className="category-menu-item"
                     style={{ animationDelay: `${Math.min(index, 12) * 0.04}s` }}
+                    onClick={(event) => openActionMenu(event, item)}
+                    aria-haspopup="menu"
+                    aria-expanded={actionMenu?.item?.menuId === item.menuId}
+                    aria-label={`${restaurantName}, ${dishDisplay.title}, ${isVeg ? 'vegetarian' : 'non-vegetarian'}, ${ratingLabel} rating, Rupees ${itemPrice}. Open actions`}
                   >
-                    <div className="category-menu-item-copy">
-                      <div className="category-menu-item-tags">
-                        <span className={isVeg ? 'veg' : 'nonveg'}>
-                          <span className="dot" />
+                    <img
+                      src={item.imagePath || fallbackImage}
+                      alt=""
+                      loading="lazy"
+                      onError={(event) => {
+                        event.currentTarget.onerror = null;
+                        event.currentTarget.src = fallbackImage;
+                      }}
+                    />
+                    <span className="category-menu-item-overlay" aria-hidden="true" />
+                    <span className="category-menu-item-content">
+                      <span className="category-menu-top">
+                        <span className="category-menu-source" title={restaurantName}>{restaurantName}</span>
+                        <span className={`category-menu-diet ${isVeg ? 'veg' : 'nonveg'}`}>
+                          <span className="category-menu-diet-symbol" aria-hidden="true"><span /></span>
                           {isVeg ? 'VEG' : 'NON-VEG'}
                         </span>
-                      </div>
-                      <h4>{dishDisplay.title}</h4>
-                      {itemPrice > 0 && (
-                        <strong className="category-menu-price">
-                          <span>&#8377;</span>
-                          {itemPrice}
-                        </strong>
-                      )}
-                      {dishDisplay.subtitle && <p>{dishDisplay.subtitle}</p>}
-                      <span className="category-menu-source" title={restaurantName}>
-                        {restaurantName}
                       </span>
-                    </div>
-                    <div className="category-menu-item-media">
-                      <div className="category-menu-img-container">
-                        <img
-                          src={item.imagePath || fallbackImage}
-                          alt={dishDisplay.title || categoryName}
-                          loading="lazy"
-                          onError={(event) => {
-                            event.currentTarget.onerror = null;
-                            event.currentTarget.src = fallbackImage;
-                          }}
-                        />
-                      </div>
-                      <div className="category-dish-action">
-                        {qty === 0 ? (
-                          <button
-                            type="button"
-                            className="category-add-btn"
-                            disabled={!isAvailable || !isRestaurantOpen}
-                            onClick={() => handleCategoryAddClick(item)}
-                          >
-                            {!isAvailable ? 'SOLD OUT' : !isRestaurantOpen ? 'CLOSED' : 'ADD'}
-                          </button>
-                        ) : (
-                          <div className="category-qty-stepper">
-                            <button
-                              type="button"
-                              aria-label={`Decrease ${dishDisplay.title} quantity`}
-                              onClick={() => handleCategoryUpdateQuantity(item, qty - 1)}
-                            >
-                              <Minus size={12} />
-                            </button>
-                            <span>{qty}</span>
-                            <button
-                              type="button"
-                              aria-label={`Increase ${dishDisplay.title} quantity`}
-                              disabled={!isAvailable || !isRestaurantOpen}
-                              onClick={() => handleCategoryUpdateQuantity(item, qty + 1)}
-                            >
-                              <Plus size={12} />
-                            </button>
-                          </div>
-                        )}
-                      </div>
-                    </div>
-                  </article>
+                      <span className="category-menu-bottom">
+                        <span className="category-menu-copy">
+                          <span className="category-menu-title">{dishDisplay.title}</span>
+                          <span className="category-menu-rating"><Star size={13} fill="currentColor" aria-hidden="true" /> {ratingLabel}</span>
+                        </span>
+                        <span className="category-menu-price">&#8377;{itemPrice}</span>
+                      </span>
+                    </span>
+                  </button>
                 );
               })}
             </div>
@@ -203,6 +194,36 @@ export function CategoryMenuSheet({
           )}
         </div>
       </section>
+      {actionMenu && (
+        <div
+          className="category-action-popup-layer"
+          onClick={(event) => {
+            event.stopPropagation();
+            setActionMenu(null);
+          }}
+        >
+          <div
+            className="category-action-popup"
+            role="menu"
+            aria-label={`Actions for ${getMenuItemDisplayText(actionMenu.item).title}`}
+            style={{ left: actionMenu.left, top: actionMenu.top }}
+            onClick={(event) => event.stopPropagation()}
+          >
+            <button type="button" role="menuitem" autoFocus onClick={() => handleAction('order')}>
+              <span>Order Again</span>
+              <RefreshCw size={17} aria-hidden="true" />
+            </button>
+            <button type="button" role="menuitem" onClick={() => handleAction('wishlist')}>
+              <span>Add to Wishlist</span>
+              <Heart size={17} aria-hidden="true" />
+            </button>
+            <button type="button" role="menuitem" onClick={() => handleAction('details')}>
+              <span>View Details</span>
+              <ChevronRight size={17} aria-hidden="true" />
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   );
 

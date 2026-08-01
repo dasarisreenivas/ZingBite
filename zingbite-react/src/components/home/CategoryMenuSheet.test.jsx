@@ -12,9 +12,9 @@ const buildProps = (overrides = {}) => ({
   categoryMenuError: '',
   fallbackImage,
   closeCategoryMenu: vi.fn(),
-  getCategoryCartQuantity: vi.fn(() => 0),
   handleCategoryAddClick: vi.fn(),
-  handleCategoryUpdateQuantity: vi.fn(),
+  handleCategoryWishlistClick: vi.fn(),
+  handleCategoryViewDetails: vi.fn(),
   ...overrides
 });
 
@@ -57,14 +57,20 @@ describe('CategoryMenuSheet', () => {
       />
     );
 
-    fireEvent.click(screen.getByRole('button', { name: 'ADD' }));
+    fireEvent.click(screen.getByRole('button', { name: /Biryani House, Chicken Biryani/ }));
 
     expect(screen.getByText('Chicken Biryani')).toBeInTheDocument();
     expect(screen.getByText('Biryani House')).toBeInTheDocument();
+    expect(screen.getByText('NON-VEG')).toBeInTheDocument();
+    expect(screen.getByRole('menuitem', { name: 'Add to Wishlist' })).toBeInTheDocument();
+    expect(screen.getByRole('menuitem', { name: 'View Details' })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Order Again' }));
+
     expect(handleCategoryAddClick).toHaveBeenCalledWith(item);
   });
 
-  test('updates quantity when item is already in cart', () => {
+  test('keeps wishlist and details actions on category cards', () => {
     const item = {
       menuId: 12,
       menuName: 'Paneer Roll',
@@ -72,23 +78,28 @@ describe('CategoryMenuSheet', () => {
       restaurant: { restaurantId: 8, restaurantName: 'Roll Point', isOpen: true },
       isAvailable: true
     };
-    const handleCategoryUpdateQuantity = vi.fn();
+    const handleCategoryWishlistClick = vi.fn();
+    const handleCategoryViewDetails = vi.fn();
 
     render(
       <CategoryMenuSheet
         {...buildProps({
           categoryMenuItems: [item],
-          getCategoryCartQuantity: vi.fn(() => 2),
-          handleCategoryUpdateQuantity
+          handleCategoryWishlistClick,
+          handleCategoryViewDetails
         })}
       />
     );
 
-    fireEvent.click(screen.getByRole('button', { name: 'Decrease Paneer Roll quantity' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Increase Paneer Roll quantity' }));
+    const card = screen.getByRole('button', { name: /Roll Point, Paneer Roll/ });
+    expect(screen.getByText('VEG')).toBeInTheDocument();
+    fireEvent.click(card);
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Add to Wishlist' }));
+    fireEvent.click(card);
+    fireEvent.click(screen.getByRole('menuitem', { name: 'View Details' }));
 
-    expect(handleCategoryUpdateQuantity).toHaveBeenNthCalledWith(1, item, 1);
-    expect(handleCategoryUpdateQuantity).toHaveBeenNthCalledWith(2, item, 3);
+    expect(handleCategoryWishlistClick).toHaveBeenCalledWith(item);
+    expect(handleCategoryViewDetails).toHaveBeenCalledWith(item);
   });
 });
 

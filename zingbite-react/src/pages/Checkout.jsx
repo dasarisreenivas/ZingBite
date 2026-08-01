@@ -572,7 +572,7 @@ const Checkout = () => {
       </div>
 
       {verifying && (
-        <div style={{ position: 'fixed', inset: 0, background: 'rgba(10, 10, 15, 0.85)', backdropFilter: 'blur(8px)', display: 'flex', flexDirection: 'column', justifyContent: 'center', alignItems: 'center', zIndex: 9999, color: '#fff' }}>
+        <div style={{ position: 'fixed', inset: 0, background: 'rgba(10, 10, 15, 0.85)', display: 'flex', flexDirection: 'column', justifyContent: 'center', alignItems: 'center', zIndex: 9999, color: '#fff' }}>
           <div style={{ background: 'rgba(20, 20, 30, 0.95)', border: '1px solid rgba(255, 255, 255, 0.08)', padding: '40px 30px', borderRadius: '20px', textAlign: 'center', maxWidth: '400px', width: '100%', boxShadow: '0 8px 32px rgba(0,0,0,0.37)' }}>
             <div className="spin" style={{ width: '48px', height: '48px', border: '4px solid rgba(247, 55, 79, 0.1)', borderTopColor: '#f7374f', borderRadius: '50%', margin: '0 auto 24px' }} />
             <h3 style={{ fontSize: '1.4rem', fontWeight: 800, marginBottom: '12px', fontFamily: 'Outfit, sans-serif' }}>Securing Your Payment</h3>

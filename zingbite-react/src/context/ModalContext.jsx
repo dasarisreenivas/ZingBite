@@ -75,8 +75,6 @@ export const ModalProvider = ({ children }) => {
               right: 0;
               bottom: 0;
               background: rgba(15, 12, 30, 0.45);
-              backdrop-filter: blur(8px);
-              -webkit-backdrop-filter: blur(8px);
               display: flex;
               align-items: center;
               justify-content: center;
@@ -85,7 +83,6 @@ export const ModalProvider = ({ children }) => {
             }
             .premium-modal-card {
               background: rgba(255, 255, 255, 0.95);
-              backdrop-filter: blur(10px);
               border-radius: 20px;
               border: 1px solid rgba(247, 55, 79, 0.2);
               box-shadow: 0 24px 48px rgba(247, 55, 79, 0.12), 0 0 0 1px rgba(247, 55, 79, 0.02);

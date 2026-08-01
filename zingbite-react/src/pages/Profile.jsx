@@ -1,4 +1,4 @@
-import { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import axios from 'axios';
 import {
@@ -8,37 +8,34 @@ import {
   Calendar,
   CheckCircle,
   ChevronRight,
-  Clock,
-  CreditCard,
   Edit3,
   Home,
-  IndianRupee,
   Loader,
-  LogOut,
   Mail,
   MapPin,
-  Moon,
   Package,
   Phone,
   Plus,
-  ReceiptText,
   ShieldCheck,
   ShoppingBag,
-  Sun,
   Trash2,
-  User,
-  WalletCards
+  User
 } from 'lucide-react';
 import { AuthContext } from '../context/AuthContext';
+import SortDropdown from '../components/SortDropdown';
 import { useCart } from '../context/CartContext';
 import { useModal } from '../context/ModalContext';
-import { useTheme } from '../context/ThemeContext';
 import useLeaflet from '../hooks/useLeaflet';
 import useSSE from '../hooks/useSSE';
 import '../styles/profile.css';
 
 const ORDERS_PAGE_SIZE = 5;
 const DEFAULT_MAP_CENTER = [12.9716, 77.5946];
+const ADDRESS_LABEL_OPTIONS = [
+  { value: 'Home', label: 'Home', description: 'Primary residential address', icon: Home },
+  { value: 'Work', label: 'Work', description: 'Office or workplace address', icon: Building2 },
+  { value: 'Other', label: 'Other', description: 'Any other delivery address', icon: MapPin }
+];
 
 const toNumber = (value) => {
   const number = Number(value);
@@ -49,10 +46,6 @@ const getText = (value, fallback = '') => {
   const text = String(value ?? '').trim();
   return text || fallback;
 };
-
-const capitalizeWordStarts = (value) => (
-  String(value || '').replace(/(^|\s)(\S)/g, (_, space, char) => `${space}${char.toUpperCase()}`)
-);
 
 const formatMoney = (value) => {
   const amount = Number(value ?? 0);
@@ -87,14 +80,13 @@ const getOrderId = (order) => {
 };
 
 const Profile = () => {
-  const { user, logout, updateUser, loading: authLoading } = useContext(AuthContext);
+  const { user, updateUser, loading: authLoading } = useContext(AuthContext);
   const { addToCart } = useCart();
   const { showAlert } = useModal();
-  const { darkMode, toggleTheme } = useTheme();
   const { leafletLoaded, L } = useLeaflet();
   const navigate = useNavigate();
 
-  const [activeTab, setActiveTab] = useState('overview');
+  const [activeTab, setActiveTab] = useState('profile');
   const [isEditing, setIsEditing] = useState(false);
   const [loading, setLoading] = useState(false);
   const [geocoding, setGeocoding] = useState(false);
@@ -134,20 +126,6 @@ const Profile = () => {
   const isFetchingOrdersRef = useRef(false);
 
   const userName = profileData.username;
-  const firstName = userName.split(' ')[0] || 'there';
-  const customerTitle = capitalizeWordStarts(`${firstName}'s customer profile`);
-  const deliveredOrders = useMemo(() => (
-    pastOrders.filter(order => normalizeStatus(order.status) === 'DELIVERED').length
-  ), [pastOrders]);
-  const activeOrders = useMemo(() => (
-    pastOrders.filter(order => !['DELIVERED', 'CANCELLED'].includes(normalizeStatus(order.status))).length
-  ), [pastOrders]);
-  const totalSpend = useMemo(() => (
-    pastOrders.reduce((sum, order) => {
-      const amount = Number(order.total ?? order.totalAmount ?? 0);
-      return sum + (Number.isFinite(amount) ? amount : 0);
-    }, 0)
-  ), [pastOrders]);
   const visiblePastOrders = pastOrders.slice(0, visibleOrderCount);
   const hasMorePastOrders = visibleOrderCount < pastOrders.length;
 
@@ -236,7 +214,7 @@ const Profile = () => {
     );
   };
 
-  const mapTarget = activeTab === 'account' && isEditing
+  const mapTarget = activeTab === 'profile' && isEditing
     ? 'profile'
     : activeTab === 'addresses' && showAddressForm
       ? 'newAddress'
@@ -400,193 +378,41 @@ const Profile = () => {
 
   const roleLabel = String(user.role || 'customer').replace(/_/g, ' ');
   const preferredCity = profileData.city || addresses.find(address => address.city)?.city || 'Delivery zone';
-  const profileChecks = [
-    { label: 'Email verified', complete: Boolean(profileData.email), value: profileData.email || 'Missing email' },
-    { label: 'Mobile number', complete: Boolean(profileData.mobile), value: profileData.mobile || 'Add a number' },
-    { label: 'Default address', complete: Boolean(profileData.address && profileData.address !== 'Address not saved'), value: profileData.address || 'Add an address' },
-    { label: 'Saved places', complete: addresses.length > 0, value: `${addresses.length} saved ${addresses.length === 1 ? 'place' : 'places'}` }
-  ];
-  const profileCompletion = Math.round((profileChecks.filter(item => item.complete).length / profileChecks.length) * 100);
-  const lastOrder = pastOrders[0];
-  const lastOrderSummary = lastOrder
-    ? `${lastOrder.restaurantName || 'ZingBite Kitchen'} - ${String(lastOrder.status || 'Delivered').replace(/_/g, ' ')}`
-    : 'No order activity yet';
-
   const tabs = [
-    { id: 'overview', label: 'Overview', description: 'Pulse and shortcuts', Icon: User },
-    { id: 'orders', label: 'Orders', description: 'Receipts and tracking', Icon: Package },
-    { id: 'addresses', label: 'Addresses', description: 'Delivery places', Icon: MapPin },
-    { id: 'account', label: 'Account', description: 'Identity and access', Icon: ShieldCheck }
+    { id: 'profile', label: 'Profile', Icon: User },
+    { id: 'orders', label: 'Orders', Icon: Package },
+    { id: 'addresses', label: 'Addresses', Icon: MapPin }
   ];
-  const activeTabMeta = tabs.find(tab => tab.id === activeTab) || tabs[0];
-  const ActiveIcon = activeTabMeta.Icon;
 
   return (
     <main className="zb-profile page-enter">
       <div className="profile-shell">
-        <aside className="profile-rail" aria-label="Profile account summary">
-          <section className="profile-persona">
-            <span className="profile-eyebrow"><ShieldCheck size={15} /> Customer account</span>
-            <div className="profile-avatar-wrap">
-              <div className="profile-avatar">{getInitials(userName)}</div>
-              <span className="profile-online-dot" aria-hidden="true" />
-            </div>
-            <h2>{userName}</h2>
-            <p>{profileData.email}</p>
-            <div className="profile-persona-meta">
-              <span><CreditCard size={14} /> {roleLabel}</span>
-              <span><MapPin size={14} /> {preferredCity}</span>
-            </div>
-          </section>
-
-          <nav className="profile-tabs" aria-label="Profile sections">
-            {tabs.map(({ id, label, description, Icon }) => (
-              <button
-                key={id}
-                type="button"
-                className={`profile-tab ${activeTab === id ? 'active' : ''}`}
-                onClick={() => openTab(id)}
-                aria-label={`Open ${label.toLowerCase()} section`}
-                aria-current={activeTab === id ? 'page' : undefined}
-              >
-                <Icon size={18} />
-                <span>
-                  <strong>{label}</strong>
-                  <small>{description}</small>
-                </span>
-              </button>
-            ))}
-          </nav>
-
-          <div className="profile-rail-actions">
-            <button
-              type="button"
-              className="profile-utility-btn"
-              onClick={toggleTheme}
-              aria-label={darkMode ? 'Switch to light mode' : 'Switch to dark mode'}
-              title={darkMode ? 'Switch to light mode' : 'Switch to dark mode'}
-            >
-              {darkMode ? <Sun size={17} /> : <Moon size={17} />}
-              <span>{darkMode ? 'Light mode' : 'Dark mode'}</span>
-            </button>
-            <button type="button" className="profile-utility-btn danger" onClick={logout}>
-              <LogOut size={17} />
-              <span>Logout</span>
-            </button>
+        <header className="profile-header">
+          <div className="profile-avatar" aria-hidden="true">{getInitials(userName)}</div>
+          <div className="profile-identity">
+            <span className="profile-eyebrow">Customer profile</span>
+            <h1>{userName}</h1>
+            <p><span>{roleLabel}</span><span>{preferredCity}</span></p>
           </div>
-        </aside>
+        </header>
+
+        <nav className="profile-tabs" aria-label="Profile sections">
+          {tabs.map(({ id, label, Icon }) => (
+            <button
+              key={id}
+              type="button"
+              className={`profile-tab ${activeTab === id ? 'active' : ''}`}
+              onClick={() => openTab(id)}
+              aria-label={`Open ${label.toLowerCase()} section`}
+              aria-current={activeTab === id ? 'page' : undefined}
+            >
+              <Icon size={17} />
+              <span>{label}</span>
+            </button>
+          ))}
+        </nav>
 
         <section className="profile-workspace">
-          <section className="profile-hero">
-            <div className="profile-hero-copy">
-              <span className="profile-eyebrow"><ActiveIcon size={15} /> {activeTabMeta.description}</span>
-              <h1>Customer profile</h1>
-              <p>{customerTitle} is set for {preferredCity}. Last activity: {lastOrderSummary}.</p>
-            </div>
-            <div className="profile-pulse">
-              <span>Profile progress</span>
-              <strong>{profileCompletion}%</strong>
-              <div className="profile-progress" aria-label={`Profile completion ${profileCompletion}%`}>
-                <i style={{ width: `${profileCompletion}%` }} />
-              </div>
-              <p>{lastOrderSummary}</p>
-            </div>
-          </section>
-
-          <section className="profile-metric-grid" aria-label="Profile activity metrics">
-            <article className="profile-metric tone-red">
-              <span><Package size={18} /></span>
-              <small>Total orders</small>
-              <strong>{pastOrders.length}</strong>
-            </article>
-            <article className="profile-metric tone-green">
-              <span><CheckCircle size={18} /></span>
-              <small>Delivered</small>
-              <strong>{deliveredOrders}</strong>
-            </article>
-            <article className="profile-metric tone-cyan">
-              <span><Clock size={18} /></span>
-              <small>Active runs</small>
-              <strong>{activeOrders}</strong>
-            </article>
-            <article className="profile-metric tone-amber">
-              <span><IndianRupee size={18} /></span>
-              <small>Lifetime spend</small>
-              <strong>&#8377;{formatMoney(totalSpend)}</strong>
-            </article>
-          </section>
-
-          {activeTab === 'overview' && (
-            <section className="profile-section profile-overview">
-              <div className="profile-overview-grid">
-                <section className="profile-info-band">
-                  <div className="profile-section-heading">
-                    <div>
-                      <span>Account snapshot</span>
-                      <h2>Profile readiness</h2>
-                    </div>
-                    <button type="button" className="profile-secondary-btn" onClick={() => openTab('account')}>
-                      Edit <ChevronRight size={16} />
-                    </button>
-                  </div>
-                  <div className="profile-readiness-list">
-                    {profileChecks.map(item => (
-                      <div key={item.label} className={item.complete ? 'complete' : ''}>
-                        <CheckCircle size={16} />
-                        <span>
-                          <strong>{item.label}</strong>
-                          <small>{item.value}</small>
-                        </span>
-                      </div>
-                    ))}
-                  </div>
-                </section>
-
-                <section className="profile-actions-band">
-                  <div className="profile-section-heading">
-                    <div>
-                      <span>Fast actions</span>
-                      <h2>Next best moves</h2>
-                    </div>
-                  </div>
-                  <div className="profile-action-list">
-                    <button type="button" onClick={() => openTab('orders')}>
-                      <ReceiptText size={18} />
-                      <span>
-                        <strong>Review past orders</strong>
-                        <small>Receipts, reorders, and tracking</small>
-                      </span>
-                      <ChevronRight size={16} />
-                    </button>
-                    <button type="button" onClick={() => openTab('addresses')}>
-                      <MapPin size={18} />
-                      <span>
-                        <strong>Manage delivery addresses</strong>
-                        <small>Keep checkout locations ready</small>
-                      </span>
-                      <ChevronRight size={16} />
-                    </button>
-                    <button type="button" onClick={() => handleRoleUpgradeRequest('restaurant_admin')}>
-                      <Building2 size={18} />
-                      <span>
-                        <strong>Partner with ZingBite</strong>
-                        <small>Open a kitchen profile</small>
-                      </span>
-                      <ChevronRight size={16} />
-                    </button>
-                    <button type="button" onClick={() => handleRoleUpgradeRequest('delivery_partner')}>
-                      <Bike size={18} />
-                      <span>
-                        <strong>Ride with ZingBite</strong>
-                        <small>Start accepting delivery runs</small>
-                      </span>
-                      <ChevronRight size={16} />
-                    </button>
-                  </div>
-                </section>
-              </div>
-            </section>
-          )}
 
           {activeTab === 'orders' && (
             <section className="profile-section">
@@ -677,9 +503,11 @@ const Profile = () => {
                   <span>Delivery points</span>
                   <h2>Saved addresses</h2>
                 </div>
-                <button type="button" className="profile-primary-btn compact" onClick={() => setShowAddressForm(prev => !prev)}>
-                  <Plus size={15} /> Add address
-                </button>
+                {!showAddressForm && (
+                  <button type="button" className="profile-primary-btn compact" onClick={() => setShowAddressForm(true)}>
+                    <Plus size={15} /> Add address
+                  </button>
+                )}
               </div>
 
               <div className="profile-address-grid">
@@ -701,12 +529,16 @@ const Profile = () => {
               {showAddressForm && (
                 <form className="profile-form-grid profile-address-form" onSubmit={handleAddAddress}>
                   <label>
-                    <span>Label</span>
-                    <select value={newAddress.type} onChange={event => setNewAddress(prev => ({ ...prev, type: event.target.value }))}>
-                      <option value="Home">Home</option>
-                      <option value="Work">Work</option>
-                      <option value="Other">Other</option>
-                    </select>
+                    <SortDropdown
+                      fullWidth
+                      value={newAddress.type}
+                      onChange={type => setNewAddress(prev => ({ ...prev, type }))}
+                      options={ADDRESS_LABEL_OPTIONS}
+                      label="Label"
+                      ariaLabel="Choose an address label"
+                      triggerAriaLabel="Address label"
+                      icon={MapPin}
+                    />
                   </label>
                   <label className="wide">
                     <span>Full address</span>
@@ -733,12 +565,12 @@ const Profile = () => {
             </section>
           )}
 
-          {activeTab === 'account' && (
+          {activeTab === 'profile' && (
             <section className="profile-section">
               <div className="profile-section-heading">
                 <div>
-                  <span>Account settings</span>
-                  <h2>Identity and access</h2>
+                  <span>Account</span>
+                  <h2>Personal details</h2>
                 </div>
                 <button type="button" className="profile-secondary-btn" onClick={() => setIsEditing(prev => !prev)}>
                   <Edit3 size={15} /> {isEditing ? 'Cancel edit' : 'Edit profile'}
@@ -792,11 +624,6 @@ const Profile = () => {
               ) : (
                 <div className="profile-detail-list">
                   <div>
-                    <User size={16} />
-                    <span>Full name</span>
-                    <strong>{profileData.username}</strong>
-                  </div>
-                  <div>
                     <Mail size={16} />
                     <span>Email</span>
                     <strong>{profileData.email}</strong>
@@ -806,11 +633,6 @@ const Profile = () => {
                     <span>Mobile</span>
                     <strong>{profileData.mobile || 'Not provided'}</strong>
                   </div>
-                  <div>
-                    <WalletCards size={16} />
-                    <span>Role</span>
-                    <strong>{roleLabel}</strong>
-                  </div>
                   <div className="wide">
                     <MapPin size={16} />
                     <span>Default address</span>
@@ -819,6 +641,10 @@ const Profile = () => {
                 </div>
               )}
 
+              <div className="profile-subsection">
+                <h2>Work with ZingBite</h2>
+                <p>Choose a partner path when you are ready.</p>
+              </div>
               <div className="profile-access-grid">
                 {user?.role !== 'restaurant_admin' && (
                   <button type="button" onClick={() => handleRoleUpgradeRequest('restaurant_admin')} disabled={roleUpgrade.loading}>

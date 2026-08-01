@@ -1,6 +1,7 @@
 package com.app.zingbiteServlets;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import java.util.Map;
 
@@ -36,5 +37,16 @@ class RestaurantAdminServletTest {
         assertEquals("Asha Rao", json.get("userName").getAsString());
         assertEquals("9876543210", json.get("userPhone").getAsString());
         assertEquals("Kiran", json.get("riderName").getAsString());
+    }
+
+    @Test
+    void validatesPreparationTimeAtTheApiBoundary() {
+        JsonObject valid = new JsonObject();
+        valid.addProperty("preparationTime", 24);
+        JsonObject invalid = new JsonObject();
+        invalid.addProperty("preparationTime", 181);
+
+        assertEquals(24, RestaurantAdminServlet.readPreparationTime(valid));
+        assertThrows(IllegalArgumentException.class, () -> RestaurantAdminServlet.readPreparationTime(invalid));
     }
 }

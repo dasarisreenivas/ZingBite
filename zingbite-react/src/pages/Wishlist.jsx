@@ -3,7 +3,6 @@ import { Link } from 'react-router-dom';
 import { createPortal } from 'react-dom';
 import {
   AlertCircle,
-  ArrowUpDown,
   ChevronRight,
   Heart,
   Minus,
@@ -20,7 +19,9 @@ import {
 } from 'lucide-react';
 import { useWishlist } from '../context/WishlistContext';
 import { useCart } from '../context/CartContext';
+import SortDropdown from '../components/SortDropdown';
 import { getMenuItemDisplayText, isVegDish } from '../utils/menuDisplay';
+import { WISHLIST_SORT_OPTIONS } from '../constants/sortOptions';
 import '../styles/wishlist.css';
 
 const DEFAULT_DISH_IMAGE = 'https://images.unsplash.com/photo-1546069901-ba9599a7e63c?q=80&w=1760&auto=format&fit=crop';
@@ -350,12 +351,13 @@ const Wishlist = () => {
                     <SlidersHorizontal size={16} />
                     Filter
                   </div>
-                  <div className="wishlist-filter-list">
+                  <div className="wishlist-filter-list filter-chip-group filter-chip-group--stacked">
                     {filterOptions.map(option => (
                       <button
                         key={option.id}
                         type="button"
-                        className={filter === option.id ? 'active' : ''}
+                        className={`filter-chip ${filter === option.id ? 'active' : ''}`}
+                        aria-pressed={filter === option.id}
                         onClick={() => setFilter(option.id)}
                       >
                         <span>{option.label}</span>
@@ -365,18 +367,16 @@ const Wishlist = () => {
                   </div>
                 </div>
 
-                <label className="wishlist-sort-field">
-                  <span>
-                    <ArrowUpDown size={16} />
-                    Sort
-                  </span>
-                  <select value={sort} onChange={event => setSort(event.target.value)}>
-                    <option value="recent">Recently saved</option>
-                    <option value="name">Dish name</option>
-                    <option value="priceAsc">Price: low to high</option>
-                    <option value="priceDesc">Price: high to low</option>
-                  </select>
-                </label>
+                <div className="wishlist-sort-field">
+                  <SortDropdown
+                    value={sort}
+                    onChange={setSort}
+                    options={WISHLIST_SORT_OPTIONS}
+                    label="Sort"
+                    ariaLabel="Sort wishlist items"
+                    fullWidth
+                  />
+                </div>
               </aside>
 
               <section className="wishlist-results">

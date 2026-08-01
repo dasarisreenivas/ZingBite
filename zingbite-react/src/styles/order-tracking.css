@@ -204,7 +204,6 @@
   border: 1px solid rgba(247, 55, 79, 0.12);
   border-radius: 8px;
   box-shadow: 0 16px 40px rgba(247, 55, 79, 0.08);
-  backdrop-filter: blur(14px);
   animation: trackRiseIn 0.5s var(--ease-premium) both;
 }
 
@@ -274,7 +273,6 @@
   border: 1px solid rgba(247, 55, 79, 0.16);
   border-radius: 8px;
   box-shadow: 0 22px 54px rgba(247, 55, 79, 0.1);
-  backdrop-filter: blur(18px) saturate(140%);
   animation: trackRiseIn 0.56s var(--ease-premium) 0.08s both;
 }
 
@@ -872,7 +870,6 @@
   font-weight: 900;
   text-transform: uppercase;
   box-shadow: var(--shadow-sm);
-  backdrop-filter: blur(12px);
 }
 
 .map-route-legend {
@@ -899,7 +896,6 @@
   font-size: 0.76rem;
   font-weight: 900;
   box-shadow: var(--shadow-sm);
-  backdrop-filter: blur(12px);
 }
 
 .legend-dot {
@@ -936,7 +932,6 @@
   font-weight: 900;
   cursor: pointer;
   box-shadow: var(--shadow-sm);
-  backdrop-filter: blur(12px);
 }
 
 .map-loading-state {
@@ -1029,7 +1024,6 @@
   border: 1px solid rgba(247, 55, 79, 0.18);
   border-radius: 8px;
   box-shadow: 0 18px 44px rgba(247, 55, 79, 0.1);
-  backdrop-filter: blur(18px) saturate(145%);
   animation: trackRiseIn 0.5s var(--ease-premium) both;
 }
 
@@ -1612,7 +1606,6 @@
   border: 1px solid var(--card-border);
   border-radius: 8px;
   box-shadow: var(--shadow-lg);
-  backdrop-filter: blur(14px);
   transform: translateY(12px);
   opacity: 0;
   pointer-events: none;

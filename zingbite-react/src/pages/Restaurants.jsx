@@ -8,10 +8,10 @@ import {
   Flame,
   MapPin,
   Search,
-  SlidersHorizontal,
   Star,
   UtensilsCrossed
 } from 'lucide-react';
+import SortDropdown from '../components/SortDropdown';
 import {
   formatDeliveryTime,
   formatRating,
@@ -21,6 +21,7 @@ import {
   getRestaurantDistanceLabel
 } from '../utils/restaurantMeta';
 import { CUISINE_FILTERS } from '../constants/foodCategories';
+import { RESTAURANT_SORT_OPTIONS } from '../constants/sortOptions';
 
 const RESTAURANT_FALLBACK_IMAGE = 'https://images.unsplash.com/photo-1504674900247-0877df9cc836?q=80&w=2070&auto=format&fit=crop';
 
@@ -250,27 +251,6 @@ export default function Restaurants() {
           font-size: 0.95rem;
           font-weight: 700;
         }
-        .restaurants-sort {
-          min-height: 50px;
-          display: inline-flex;
-          align-items: center;
-          gap: 9px;
-          padding: 0 14px;
-          border-radius: 999px;
-          background: var(--surface-card);
-          border: 1px solid rgba(247,55,79,0.12);
-          color: var(--text-secondary);
-          font-weight: 800;
-        }
-        .restaurants-sort select {
-          border: none;
-          outline: none;
-          background: transparent;
-          color: var(--text-primary);
-          font-family: inherit;
-          font-weight: 800;
-          cursor: pointer;
-        }
         .restaurants-suggestion {
           margin-top: 10px;
           color: var(--text-secondary);
@@ -290,24 +270,6 @@ export default function Restaurants() {
           flex-wrap: wrap;
           gap: 9px;
           margin: 20px 0 0;
-        }
-        .restaurants-cuisines button {
-          min-height: 36px;
-          border-radius: 999px;
-          border: 1px solid rgba(247,55,79,0.12);
-          background: var(--surface-card);
-          color: var(--text-secondary);
-          padding: 0 14px;
-          font-family: inherit;
-          font-weight: 900;
-          cursor: pointer;
-          transition: background 0.25s var(--ease-premium), color 0.25s var(--ease-premium), transform 0.25s var(--ease-premium);
-        }
-        .restaurants-cuisines button.active,
-        .restaurants-cuisines button:hover {
-          background: var(--brand-red);
-          color: #fff;
-          transform: translateY(-1px);
         }
         .restaurants-summary {
           display: flex;
@@ -387,7 +349,6 @@ export default function Restaurants() {
           padding: 0 10px;
           font-size: 0.74rem;
           font-weight: 900;
-          backdrop-filter: blur(8px);
         }
         .restaurants-popular {
           left: 12px;
@@ -524,7 +485,6 @@ export default function Restaurants() {
           .restaurants-page { width: 100%; padding: 24px 14px 54px; }
           .restaurants-hero { border-radius: 20px; padding: 22px 18px; }
           .restaurants-toolbar { grid-template-columns: 1fr; }
-          .restaurants-sort { justify-content: space-between; }
           .restaurants-summary { align-items: flex-start; flex-direction: column; gap: 4px; }
           .restaurants-grid { grid-template-columns: 1fr; }
           .restaurants-card-footer { align-items: flex-start; flex-direction: column; }
@@ -549,15 +509,13 @@ export default function Restaurants() {
               aria-label="Search restaurants or cuisines"
             />
           </label>
-          <label className="restaurants-sort">
-            <SlidersHorizontal size={16} />
-            <span>Sort</span>
-            <select value={sortBy} onChange={(event) => setSortBy(event.target.value)}>
-              <option value="default">Relevance</option>
-              <option value="rating">Rating</option>
-              <option value="time">Fastest</option>
-            </select>
-          </label>
+          <SortDropdown
+            value={sortBy}
+            onChange={setSortBy}
+            options={RESTAURANT_SORT_OPTIONS}
+            ariaLabel="Sort restaurants"
+            fullWidth
+          />
         </div>
 
         {suggestion && (
@@ -567,12 +525,13 @@ export default function Restaurants() {
           </div>
         )}
 
-        <div className="restaurants-cuisines" aria-label="Cuisine filters">
+        <div className="restaurants-cuisines filter-chip-group" aria-label="Cuisine filters">
           {CUISINE_FILTERS.map((cuisine) => (
             <button
               key={cuisine}
               type="button"
-              className={selectedCuisine === cuisine ? 'active' : ''}
+              className={`filter-chip ${selectedCuisine === cuisine ? 'active' : ''}`}
+              aria-pressed={selectedCuisine === cuisine}
               onClick={() => setSelectedCuisine(cuisine)}
             >
               {cuisine}
