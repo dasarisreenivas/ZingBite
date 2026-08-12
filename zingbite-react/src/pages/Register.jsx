@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import axios from 'axios';
 import { AlertTriangle, Loader, ChevronDown, MapPin, Flame, Mail, Lock, User, Phone } from 'lucide-react';
 import { AuthContext, setCsrfToken } from '../context/AuthContext';
+import AnimatedCheckbox from '../components/ui/AnimatedCheckbox';
 
 const Register = () => {
   const [formData, setFormData] = useState({
@@ -139,12 +140,12 @@ const Register = () => {
   };
 
   useEffect(() => {
-    if (!leafletLoaded || !mapRef.current || !formData.latitude) return;
+    if (!leafletLoaded || !mapRef.current || formData.latitude == null || formData.longitude == null) return;
     const L = window.L;
     if (!L) return;
     if (mapInstanceRef.current) return;
-    const lat = formData.latitude || 12.9716;
-    const lng = formData.longitude || 77.5946;
+    const lat = formData.latitude ?? 12.9716;
+    const lng = formData.longitude ?? 77.5946;
     const map = L.map(mapRef.current).setView([lat, lng], 14);
     mapInstanceRef.current = map;
     L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
@@ -193,26 +194,27 @@ const Register = () => {
     <>
       <style>{`
         .register-page {
-          display: flex;
+          display: block;
           min-height: calc(100vh - 72px);
+          background: var(--bg-main);
         }
         .register-hero {
-          flex: 1.2;
           position: relative;
           overflow: hidden;
           display: none;
         }
         @media (min-width: 900px) {
+          .register-page {
+            display: grid;
+            grid-template-columns: minmax(0, 1.05fr) minmax(480px, 0.95fr);
+          }
           .register-hero { display: block; }
         }
         .register-hero img {
           width: 100%;
           height: 100%;
           object-fit: cover;
-          transition: transform 8s ease;
-        }
-        .register-hero:hover img {
-          transform: scale(1.05);
+          transition: transform 8s var(--ease-soft);
         }
         .register-hero-overlay {
           position: absolute;
@@ -261,14 +263,14 @@ const Register = () => {
           position: relative;
         }
         .register-form-section {
-          flex: 1;
           display: flex;
           align-items: flex-start;
           justify-content: center;
-          padding: 32px 20px;
-          background: linear-gradient(180deg, rgba(247,55,79,0.035) 0%, #fff 42%);
+          padding: clamp(24px, 4vw, 48px) clamp(16px, 3vw, 36px);
+          background:
+            radial-gradient(circle at 80% 12%, rgba(247,55,79,0.08), transparent 280px),
+            linear-gradient(180deg, rgba(247,55,79,0.035) 0%, var(--bg-main) 42%);
           position: relative;
-          overflow-y: auto;
         }
         .register-form-section::before {
           content: '';
@@ -281,13 +283,13 @@ const Register = () => {
         }
         .register-form-container {
           width: 100%;
-          max-width: 420px;
-          background: rgba(255,255,255,0.96);
-          border: 1px solid rgba(247,55,79,0.1);
-          border-radius: 20px;
-          padding: 32px;
+          max-width: 560px;
+          background: var(--surface-overlay);
+          border: 1px solid var(--card-border);
+          border-radius: 8px;
+          padding: clamp(24px, 3vw, 34px);
           box-shadow: 0 18px 50px rgba(28,28,28,0.08);
-          animation: fadeInScale 0.5s ease-out both;
+          animation: fadeInScale 0.42s var(--ease-premium) both;
           position: relative;
         }
         .register-form-container::before {
@@ -298,7 +300,7 @@ const Register = () => {
           right: -1px;
           height: 4px;
           background: linear-gradient(90deg, var(--brand-red), #ff6b81, var(--brand-red));
-          border-radius: 20px 20px 0 0;
+          border-radius: 8px 8px 0 0;
         }
         @keyframes fadeInScale {
           from { opacity: 0; transform: scale(0.96) translateY(12px); }
@@ -317,7 +319,7 @@ const Register = () => {
         }
         .register-form-container .subtitle {
           color: var(--text-secondary);
-          margin-bottom: 24px;
+          margin-bottom: 22px;
           font-size: 0.95rem;
         }
         .register-form-container .subtitle a {
@@ -327,7 +329,7 @@ const Register = () => {
         }
         .form-field {
           position: relative;
-          margin-bottom: 16px;
+          margin-bottom: 0;
         }
         .form-field label {
           position: absolute;
@@ -337,8 +339,8 @@ const Register = () => {
           color: var(--text-muted);
           font-size: 0.95rem;
           pointer-events: none;
-          transition: all 0.25s var(--ease-premium);
-          background: #fff;
+          transition: top 0.22s var(--ease-premium), left 0.22s var(--ease-premium), color 0.22s var(--ease-premium), font-size 0.22s var(--ease-premium);
+          background: var(--surface-overlay);
           padding: 0 4px;
         }
         .form-field.focused label,
@@ -355,7 +357,7 @@ const Register = () => {
           top: 50%;
           transform: translateY(-50%);
           color: var(--text-muted);
-          transition: color 0.25s var(--ease-premium);
+          transition: color 0.22s var(--ease-premium);
           pointer-events: none;
           z-index: 1;
         }
@@ -371,8 +373,8 @@ const Register = () => {
           font-size: 0.95rem;
           font-family: inherit;
           outline: none;
-          transition: all 0.25s var(--ease-premium);
-          background: #fff;
+          transition: border-color 0.22s var(--ease-premium), box-shadow 0.22s var(--ease-premium), background 0.22s var(--ease-premium);
+          background: var(--bg-card);
           resize: vertical;
         }
         .form-field.focused input,
@@ -398,14 +400,12 @@ const Register = () => {
           transform: none;
         }
         .phone-input-group {
-          display: flex;
+          display: grid;
+          grid-template-columns: 112px minmax(0, 1fr);
           gap: 10px;
-          margin-bottom: 16px;
         }
         .phone-prefix-select-wrapper {
           position: relative;
-          width: 110px;
-          flex-shrink: 0;
         }
         .phone-prefix-select {
           width: 100%;
@@ -416,14 +416,11 @@ const Register = () => {
           font-size: 0.9rem;
           font-family: inherit;
           outline: none;
-          background: #fff;
+          background: var(--bg-card);
           cursor: pointer;
-          transition: all 0.25s var(--ease-premium);
+          transition: border-color 0.22s var(--ease-premium), box-shadow 0.22s var(--ease-premium), background 0.22s var(--ease-premium);
           appearance: none;
           font-weight: 500;
-        }
-        .phone-prefix-select:hover {
-          border-color: var(--brand-red);
         }
         .phone-input-group.focused .phone-prefix-select {
           border-color: var(--brand-red);
@@ -436,7 +433,7 @@ const Register = () => {
           transform: translateY(-50%);
           pointer-events: none;
           color: var(--text-muted);
-          transition: color 0.3s ease;
+          transition: color 0.22s var(--ease-premium);
         }
         .phone-input-group.focused .select-chevron {
           color: var(--brand-red);
@@ -445,23 +442,17 @@ const Register = () => {
           display: flex;
           align-items: flex-start;
           gap: 10px;
-          margin-bottom: 16px;
-          margin-top: 8px;
+          margin-top: 2px;
           user-select: none;
         }
-        .terms-checkbox-field input[type="checkbox"] {
-          width: 18px;
-          height: 18px;
-          accent-color: var(--brand-red);
-          cursor: pointer;
-          margin-top: 2px;
-          flex-shrink: 0;
+        .terms-checkbox-field .animated-checkbox {
+          margin-top: 1px;
         }
         .terms-checkbox-field label {
           font-size: 0.85rem;
           color: var(--text-secondary);
           cursor: pointer;
-          line-height: 1.4;
+          line-height: 1.45;
         }
         .terms-checkbox-field label a {
           color: var(--brand-red);
@@ -477,17 +468,16 @@ const Register = () => {
           color: var(--danger);
           padding: 12px 16px;
           border-radius: 10px;
-          margin-bottom: 16px;
+          margin-bottom: 18px;
           font-size: 0.9rem;
-          animation: shake 0.4s ease-in-out;
+          animation: registerErrorIn 180ms var(--ease-premium);
           display: flex;
           align-items: center;
           gap: 8px;
         }
-        @keyframes shake {
-          0%, 100% { transform: translateX(0); }
-          20%, 60% { transform: translateX(-6px); }
-          40%, 80% { transform: translateX(6px); }
+        @keyframes registerErrorIn {
+          from { opacity: 0; transform: translateY(-4px); }
+          to { opacity: 1; transform: translateY(0); }
         }
         .register-submit {
           width: 100%;
@@ -500,13 +490,12 @@ const Register = () => {
           font-weight: 700;
           font-family: inherit;
           cursor: pointer;
-          transition: all 0.3s var(--ease-premium);
+          transition: transform 160ms var(--ease-premium), box-shadow 0.22s var(--ease-premium), opacity 0.22s var(--ease-premium);
           position: relative;
           overflow: hidden;
         }
-        .register-submit:hover:not(:disabled) {
-          transform: translateY(-2px);
-          box-shadow: 0 8px 28px rgba(247, 55, 79, 0.35);
+        .register-submit:active:not(:disabled) {
+          transform: scale(0.98);
         }
         .register-submit:disabled {
           opacity: 0.7;
@@ -519,9 +508,8 @@ const Register = () => {
           background: linear-gradient(90deg, transparent, rgba(255,255,255,0.15), transparent);
           transform: translateX(-100%);
         }
-        .register-submit:hover::after {
-          transform: translateX(100%);
-          transition: transform 0.6s ease;
+        .register-submit:disabled::after {
+          display: none;
         }
         .locate-btn {
           display: flex;
@@ -535,14 +523,82 @@ const Register = () => {
           font-size: 0.8rem;
           font-weight: 600;
           cursor: pointer;
-          margin-bottom: 16px;
-          margin-top: -6px;
-          transition: all 0.25s var(--ease-premium);
+          transition: color 0.22s var(--ease-premium), border-color 0.22s var(--ease-premium), background 0.22s var(--ease-premium), transform 160ms var(--ease-premium);
         }
-        .locate-btn:hover {
-          border-color: var(--brand-red);
-          color: var(--brand-red);
-          background: rgba(247,55,79,0.06);
+        .locate-btn:active:not(:disabled) {
+          transform: scale(0.98);
+        }
+        .locate-btn:disabled {
+          opacity: 0.7;
+          cursor: wait;
+        }
+        .register-form-grid {
+          display: grid;
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+          gap: 14px;
+        }
+        .register-span-full {
+          grid-column: 1 / -1;
+        }
+        .register-map {
+          height: 180px;
+          border: 1px solid var(--border-medium);
+          border-radius: var(--radius-sm);
+          margin-top: 2px;
+          overflow: hidden;
+          z-index: 1;
+        }
+        .custom-register-marker {
+          background: transparent;
+          border: 0;
+        }
+        .custom-register-marker div {
+          position: relative;
+          width: 18px;
+          height: 18px;
+          margin: 1px 0 0 3px;
+          background: var(--brand-red);
+          border: 2px solid #fff;
+          border-radius: 50% 50% 50% 0;
+          box-shadow: 0 6px 16px rgba(247, 55, 79, 0.35);
+          font-size: 0 !important;
+          line-height: 0 !important;
+          text-align: left !important;
+          transform: rotate(-45deg);
+        }
+        .custom-register-marker div::after {
+          content: '';
+          position: absolute;
+          inset: 4px;
+          background: #fff;
+          border-radius: 999px;
+        }
+        .spin-icon {
+          animation: spin 1s linear infinite;
+          display: inline-block;
+          vertical-align: middle;
+          margin-right: 6px;
+        }
+        @media (hover: hover) and (pointer: fine) {
+          .register-hero:hover img {
+            transform: scale(1.05);
+          }
+          .phone-prefix-select:hover,
+          .locate-btn:hover {
+            border-color: var(--brand-red);
+          }
+          .locate-btn:hover {
+            color: var(--brand-red);
+            background: rgba(247,55,79,0.06);
+          }
+          .register-submit:hover:not(:disabled) {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 28px rgba(247, 55, 79, 0.35);
+          }
+          .register-submit:hover::after {
+            transform: translateX(100%);
+            transition: transform 0.6s var(--ease-premium);
+          }
         }
         @media (max-width: 768px) {
           .register-form-section {
@@ -550,7 +606,22 @@ const Register = () => {
           }
           .register-page {
             min-height: auto;
-            flex-direction: column;
+            display: block;
+          }
+          .register-form-container {
+            padding: 24px 18px;
+          }
+          .register-form-grid {
+            grid-template-columns: 1fr;
+          }
+        }
+        @media (max-width: 420px) {
+          .phone-input-group {
+            grid-template-columns: 102px minmax(0, 1fr);
+            gap: 8px;
+          }
+          .phone-prefix-select {
+            padding-left: 10px;
           }
         }
       `}</style>
@@ -578,133 +649,141 @@ const Register = () => {
               or <Link to="/login">login to your account</Link>
             </p>
 
-            {error && <div className="register-error"><AlertTriangle size={16} /> {error}</div>}
+            {error && <div className="register-error" role="alert"><AlertTriangle size={16} /> {error}</div>}
 
             <form onSubmit={handleSubmit}>
-              <div className={`form-field ${focusedField === 'username' ? 'focused' : ''} ${formData.username ? 'filled' : ''}`}>
-                <User size={16} className="field-icon" />
-                <label>Full Name</label>
-                <input
-                  type="text"
-                  name="username"
-                  value={formData.username}
-                  onChange={handleChange}
-                  onFocus={() => setFocusedField('username')}
-                  onBlur={() => setFocusedField(null)}
-                  required
-                />
-              </div>
-
-              <div className={`form-field ${focusedField === 'email' ? 'focused' : ''} ${formData.email ? 'filled' : ''}`}>
-                <Mail size={16} className="field-icon" />
-                <label>Email address</label>
-                <input
-                  type="email"
-                  name="email"
-                  value={formData.email}
-                  onChange={handleChange}
-                  onFocus={() => setFocusedField('email')}
-                  onBlur={() => setFocusedField(null)}
-                  required
-                />
-              </div>
-
-              <div className={`phone-input-group ${focusedField === 'mobile' ? 'focused' : ''}`}>
-                <div className="phone-prefix-select-wrapper">
-                  <select 
-                    value={countryCode} 
-                    onChange={e => setCountryCode(e.target.value)}
-                    onFocus={() => setFocusedField('mobile')}
-                    onBlur={() => setFocusedField(null)}
-                    className="phone-prefix-select"
-                  >
-                    <option value="91">+91 (IN)</option>
-                    <option value="1">+1 (US)</option>
-                    <option value="44">+44 (UK)</option>
-                    <option value="971">+971 (UAE)</option>
-                  </select>
-                  <ChevronDown size={14} className="select-chevron" />
-                </div>
-                
-                <div className={`form-field ${focusedField === 'mobile' ? 'focused' : ''} ${formData.mobile ? 'filled' : ''}`} style={{ flex: 1, marginBottom: 0 }}>
-                  <Phone size={16} className="field-icon" />
-                  <label>Mobile Number</label>
+              <div className="register-form-grid">
+                <div className={`form-field ${focusedField === 'username' ? 'focused' : ''} ${formData.username ? 'filled' : ''}`}>
+                  <User size={16} className="field-icon" />
+                  <label>Full Name</label>
                   <input
-                    type="tel"
-                    name="mobile"
-                    value={formData.mobile}
+                    type="text"
+                    name="username"
+                    value={formData.username}
                     onChange={handleChange}
-                    onFocus={() => setFocusedField('mobile')}
+                    onFocus={() => setFocusedField('username')}
                     onBlur={() => setFocusedField(null)}
+                    autoComplete="name"
                     required
                   />
                 </div>
-              </div>
 
-              <div className={`form-field ${focusedField === 'password' ? 'focused' : ''} ${formData.password ? 'filled' : ''}`}>
-                <Lock size={16} className="field-icon" />
-                <label>Password</label>
-                <input
-                  type="password"
-                  name="password"
-                  value={formData.password}
-                  onChange={handleChange}
-                  onFocus={() => setFocusedField('password')}
-                  onBlur={() => setFocusedField(null)}
-                  required
-                />
-              </div>
+                <div className={`form-field ${focusedField === 'email' ? 'focused' : ''} ${formData.email ? 'filled' : ''}`}>
+                  <Mail size={16} className="field-icon" />
+                  <label>Email address</label>
+                  <input
+                    type="email"
+                    name="email"
+                    value={formData.email}
+                    onChange={handleChange}
+                    onFocus={() => setFocusedField('email')}
+                    onBlur={() => setFocusedField(null)}
+                    autoComplete="email"
+                    required
+                  />
+                </div>
 
-              <div className={`form-field ${focusedField === 'confirmPassword' ? 'focused' : ''} ${formData.confirmPassword ? 'filled' : ''}`}>
-                <Lock size={16} className="field-icon" />
-                <label>Confirm Password</label>
-                <input
-                  type="password"
-                  name="confirmPassword"
-                  value={formData.confirmPassword}
-                  onChange={handleChange}
-                  onFocus={() => setFocusedField('confirmPassword')}
-                  onBlur={() => setFocusedField(null)}
-                  required
-                />
-              </div>
+                <div className={`phone-input-group register-span-full ${focusedField === 'mobile' ? 'focused' : ''}`}>
+                  <div className="phone-prefix-select-wrapper">
+                    <select 
+                      value={countryCode} 
+                      onChange={e => setCountryCode(e.target.value)}
+                      onFocus={() => setFocusedField('mobile')}
+                      onBlur={() => setFocusedField(null)}
+                      className="phone-prefix-select"
+                      aria-label="Country code"
+                    >
+                      <option value="91">+91 (IN)</option>
+                      <option value="1">+1 (US)</option>
+                      <option value="44">+44 (UK)</option>
+                      <option value="971">+971 (UAE)</option>
+                    </select>
+                    <ChevronDown size={14} className="select-chevron" />
+                  </div>
+                  
+                  <div className={`form-field ${focusedField === 'mobile' ? 'focused' : ''} ${formData.mobile ? 'filled' : ''}`}>
+                    <Phone size={16} className="field-icon" />
+                    <label>Mobile Number</label>
+                    <input
+                      type="tel"
+                      name="mobile"
+                      value={formData.mobile}
+                      onChange={handleChange}
+                      onFocus={() => setFocusedField('mobile')}
+                      onBlur={() => setFocusedField(null)}
+                      autoComplete="tel-national"
+                      required
+                    />
+                  </div>
+                </div>
 
-              <div className={`form-field textarea-field ${focusedField === 'address' ? 'focused' : ''} ${formData.address ? 'filled' : ''}`}>
-                <MapPin size={16} className="field-icon" />
-                <label>Delivery Address</label>
-                <textarea
-                  name="address"
-                  value={formData.address}
-                  onChange={handleChange}
-                  onFocus={() => setFocusedField('address')}
-                  onBlur={() => setFocusedField(null)}
-                  required
-                />
-              </div>
+                <div className={`form-field ${focusedField === 'password' ? 'focused' : ''} ${formData.password ? 'filled' : ''}`}>
+                  <Lock size={16} className="field-icon" />
+                  <label>Password</label>
+                  <input
+                    type="password"
+                    name="password"
+                    value={formData.password}
+                    onChange={handleChange}
+                    onFocus={() => setFocusedField('password')}
+                    onBlur={() => setFocusedField(null)}
+                    autoComplete="new-password"
+                    required
+                  />
+                </div>
 
-              <button type="button" onClick={detectLocation} disabled={geocoding} className="locate-btn">
-                <MapPin size={12} style={{ color: 'var(--brand-red)' }} />
-                {geocoding ? 'Detecting Location...' : 'Auto-Detect Address'}
-              </button>
-              
-              {leafletLoaded && <div ref={mapRef} style={{ height: '180px', borderRadius: 'var(--radius-sm)', border: '1px solid var(--border-medium)', zIndex: 1, marginTop: '8px' }} />}
-              
-              <div className="terms-checkbox-field">
-                <input
-                  type="checkbox"
-                  id="terms-checkbox"
-                  checked={agreedToTerms}
-                  onChange={(e) => setAgreedToTerms(e.target.checked)}
-                  required
-                />
-                <label htmlFor="terms-checkbox">
-                  I agree to the <Link to="/info/terms" target="_blank" rel="noopener noreferrer">Terms &amp; Conditions</Link>
-                </label>
-              </div>
+                <div className={`form-field ${focusedField === 'confirmPassword' ? 'focused' : ''} ${formData.confirmPassword ? 'filled' : ''}`}>
+                  <Lock size={16} className="field-icon" />
+                  <label>Confirm Password</label>
+                  <input
+                    type="password"
+                    name="confirmPassword"
+                    value={formData.confirmPassword}
+                    onChange={handleChange}
+                    onFocus={() => setFocusedField('confirmPassword')}
+                    onBlur={() => setFocusedField(null)}
+                    autoComplete="new-password"
+                    required
+                  />
+                </div>
 
-              <button type="submit" className="register-submit" disabled={loading}>
-                {loading ? <><Loader size={16} style={{animation:'spin 1s linear infinite', display:'inline-block', verticalAlign:'middle', marginRight:'6px'}} /> Creating...</> : 'CREATE ACCOUNT'}
-              </button>
+                <div className={`form-field textarea-field register-span-full ${focusedField === 'address' ? 'focused' : ''} ${formData.address ? 'filled' : ''}`}>
+                  <MapPin size={16} className="field-icon" />
+                  <label>Delivery Address</label>
+                  <textarea
+                    name="address"
+                    value={formData.address}
+                    onChange={handleChange}
+                    onFocus={() => setFocusedField('address')}
+                    onBlur={() => setFocusedField(null)}
+                    autoComplete="street-address"
+                    required
+                  />
+                </div>
+
+                <button type="button" onClick={detectLocation} disabled={geocoding} className="locate-btn register-span-full">
+                  <MapPin size={12} style={{ color: 'var(--brand-red)' }} />
+                  {geocoding ? 'Detecting Location...' : 'Auto-Detect Address'}
+                </button>
+                
+                {leafletLoaded && formData.latitude != null && <div ref={mapRef} className="register-map" />}
+                
+                <div className="terms-checkbox-field register-span-full">
+                  <AnimatedCheckbox
+                    id="terms-checkbox"
+                    checked={agreedToTerms}
+                    onChange={(e) => setAgreedToTerms(e.target.checked)}
+                    required
+                  />
+                  <label htmlFor="terms-checkbox">
+                    I agree to the <Link to="/info/terms" target="_blank" rel="noopener noreferrer">Terms &amp; Conditions</Link>
+                  </label>
+                </div>
+
+                <button type="submit" className="register-submit register-span-full" disabled={loading}>
+                  {loading ? <><Loader size={16} className="spin-icon" /> Creating...</> : 'CREATE ACCOUNT'}
+                </button>
+              </div>
             </form>
           </div>
         </div>

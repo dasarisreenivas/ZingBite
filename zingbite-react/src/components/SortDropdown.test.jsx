@@ -42,20 +42,21 @@ const ControlledDropdown = () => {
 };
 
 describe('SortDropdown', () => {
-  test('selects an option and closes the listbox', async () => {
+  test('selects an option immediately and closes with the premium panel intact', async () => {
     const user = userEvent.setup();
     render(<ControlledDropdown />);
 
     const trigger = screen.getByRole('button', { name: /Sort by: Recommended/i });
     await user.click(trigger);
+    expect(screen.getByText('Sort options')).toBeInTheDocument();
     expect(screen.getByRole('listbox', { name: 'Sort items' })).toBeInTheDocument();
     expect(screen.getByRole('option', { name: /Recommended/ })).toHaveAttribute('aria-selected', 'true');
 
     await user.click(screen.getByRole('option', { name: /Most Popular/ }));
 
-    expect(screen.queryByRole('listbox')).not.toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole('listbox')).not.toBeInTheDocument());
     expect(trigger).toHaveTextContent('Sort by:Most Popular');
-    await waitFor(() => expect(trigger).toHaveFocus());
+    expect(trigger).toHaveFocus();
   });
 
   test('supports arrow, Home, End, Enter and Escape with focus restoration', async () => {
@@ -73,11 +74,11 @@ describe('SortDropdown', () => {
     await waitFor(() => expect(screen.getByRole('option', { name: /Recommended/ })).toHaveFocus());
     await user.keyboard('{Escape}');
 
-    expect(screen.queryByRole('listbox')).not.toBeInTheDocument();
-    await waitFor(() => expect(trigger).toHaveFocus());
+    await waitFor(() => expect(screen.queryByRole('listbox')).not.toBeInTheDocument());
+    expect(trigger).toHaveFocus();
   });
 
-  test('closes when clicking outside and handles selecting the current option', async () => {
+  test('closes when clicking outside and does not reapply the current option', async () => {
     const onChange = vi.fn();
     const user = userEvent.setup();
     render(<><SortDropdown value="recommended" onChange={onChange} /><button type="button">Outside</button></>);
@@ -86,11 +87,11 @@ describe('SortDropdown', () => {
     await user.click(trigger);
     await user.click(screen.getByRole('option', { name: /Recommended/ }));
     expect(onChange).not.toHaveBeenCalled();
-    expect(screen.queryByRole('listbox')).not.toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole('listbox')).not.toBeInTheDocument());
 
     await user.click(trigger);
     fireEvent.pointerDown(screen.getByRole('button', { name: 'Outside' }));
-    expect(screen.queryByRole('listbox')).not.toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole('listbox')).not.toBeInTheDocument());
   });
 
   test('renders only the option list supplied by the page', async () => {
@@ -107,8 +108,9 @@ describe('SortDropdown', () => {
 
     await user.click(screen.getByRole('button', { name: /Sort by: Recommended/i }));
 
-    expect(screen.getByRole('listbox', { name: 'Sort restaurants' })).toBeInTheDocument();
-    expect(screen.getByRole('listbox').parentElement).toBe(document.body);
+    const listbox = screen.getByRole('listbox', { name: 'Sort restaurants' });
+    expect(listbox).toBeInTheDocument();
+    expect(listbox.closest('.sort-dropdown__menu').parentElement).toBe(document.body);
     expect(screen.getAllByRole('option')).toHaveLength(3);
     expect(screen.queryByRole('option', { name: /Price/ })).not.toBeInTheDocument();
 

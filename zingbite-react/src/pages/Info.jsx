@@ -3,15 +3,60 @@ import { useParams, useNavigate, useLocation } from 'react-router-dom';
 import axios from 'axios';
 import { AuthContext } from '../context/AuthContext';
 import { useModal } from '../context/ModalContext';
+import { motion, useReducedMotion } from 'motion/react';
 import { 
   Send, CheckCircle, ChevronDown, MapPin, Phone, ExternalLink, AlertCircle, Loader, Building2, Bike, Mail
 } from 'lucide-react';
+
+const leadershipTeam = [
+  {
+    name: 'Sreenivas Dasari',
+    role: 'Co-Founder & CEO',
+    desc: 'Tech visionary and food enthusiast with 10+ years of tech-firm scaling experience.',
+    image: `${import.meta.env.BASE_URL}images/team/founder.jpg`,
+  },
+  {
+    name: 'Priya Sharma',
+    role: 'Chief Technology Officer',
+    desc: 'Former staff engineer at major delivery platforms, leading our high-performance React-Java stack.',
+    image: `${import.meta.env.BASE_URL}images/team/technology.jpg`,
+  },
+  {
+    name: 'Vikram Malhotra',
+    role: 'Head of Culinary Partnerships',
+    desc: 'Culinary arts graduate dedicated to bringing the best local gems onto the ZingBite grid.',
+    image: `${import.meta.env.BASE_URL}images/team/partnerships.jpg`,
+  },
+  {
+    name: 'Amit Patel',
+    role: 'VP of Logistics & Operations',
+    desc: 'Operations mastermind ensuring our delivery fleet is optimized, secure, and fast.',
+    image: `${import.meta.env.BASE_URL}images/team/operations.jpg`,
+  },
+];
+
+const teamReveal = {
+  hidden: {},
+  visible: { transition: { staggerChildren: 0.11, delayChildren: 0.12 } },
+};
+
+const teamRevealItem = {
+  hidden: { opacity: 0, y: 34, scale: 0.98, filter: 'blur(10px)' },
+  visible: {
+    opacity: 1,
+    y: 0,
+    scale: 1,
+    filter: 'blur(0px)',
+    transition: { duration: 0.7, ease: [0.16, 1, 0.3, 1] },
+  },
+};
 
 const InfoPage = () => {
   const { sectionId } = useParams();
   const location = useLocation();
   const navigate = useNavigate();
   const { showAlert } = useModal();
+  const reduceMotion = useReducedMotion();
   const activeSection = sectionId || location.pathname.replace(/^\/?(?:info\/)?/, '') || 'about-us';
 
   const { user, updateUser } = useContext(AuthContext);
@@ -398,26 +443,51 @@ const InfoPage = () => {
 
       case 'team':
         return (
-          <div className="info-content-pane">
-            <h2>Meet Our Leadership</h2>
-            <p className="section-desc">The dedicated dreamers and makers steering ZingBite towards new culinary heights.</p>
+          <motion.section
+            className="team-page"
+            initial={reduceMotion ? false : 'hidden'}
+            animate="visible"
+            variants={teamReveal}
+          >
+            <motion.header className="team-page-intro" variants={teamRevealItem}>
+              <h2>Meet Our Leadership</h2>
+              <p>The dedicated dreamers and makers steering ZingBite towards new culinary heights.</p>
+            </motion.header>
 
-            <div className="team-grid">
-              {[
-                { name: 'Sreenivas Dasari', role: 'Co-Founder & CEO', desc: 'Tech visionary and food enthusiast with 10+ years of tech-firm scaling experience.' },
-                { name: 'Priya Sharma', role: 'Chief Technology Officer', desc: 'Former staff engineer at major delivery platforms, leading our high-performance React-Java stack.' },
-                { name: 'Vikram Malhotra', role: 'Head of Culinary Partnerships', desc: 'Culinary arts graduate dedicated to bringing the best local gems onto the ZingBite grid.' },
-                { name: 'Amit Patel', role: 'VP of Logistics & Operations', desc: 'Operations mastermind ensuring our delivery fleet is optimized, secure, and fast.' }
-              ].map((member, i) => (
-                <div key={i} className="team-card">
-                  <div className="team-avatar">{member.name.split(' ').map(n => n[0]).join('')}</div>
-                  <h4>{member.name}</h4>
-                  <span className="team-role">{member.role}</span>
-                  <p>{member.desc}</p>
-                </div>
+            <motion.div className="leadership-grid" variants={teamReveal}>
+              {leadershipTeam.map((member, index) => (
+                <motion.article
+                  key={member.name}
+                  className="leadership-card"
+                  variants={teamRevealItem}
+                  whileHover={reduceMotion ? undefined : { y: -8 }}
+                  transition={{ duration: 0.35, ease: [0.16, 1, 0.3, 1] }}
+                  tabIndex={0}
+                  aria-label={`${member.name}, ${member.role}`}
+                >
+                  <img
+                    src={member.image}
+                    alt={member.name}
+                    className="leadership-card-image"
+                    loading={index === 0 ? 'eager' : 'lazy'}
+                    fetchPriority={index === 0 ? 'high' : 'auto'}
+                  />
+                  <div className="leadership-card-glass" aria-hidden="true" />
+                  <div className="leadership-card-shade" aria-hidden="true" />
+
+                  <div className="leadership-card-content">
+                    <h3>{member.name}</h3>
+                    <span>{member.role}</span>
+                    <div className="leadership-card-reveal">
+                      <div>
+                        <p>{member.desc}</p>
+                      </div>
+                    </div>
+                  </div>
+                </motion.article>
               ))}
-            </div>
-          </div>
+            </motion.div>
+          </motion.section>
         );
 
       case 'blog':
@@ -855,47 +925,155 @@ const InfoPage = () => {
           background: var(--brand-red-hover);
         }
 
-        /* Team styles */
-        .team-grid {
-          display: grid;
-          grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
-          gap: 24px;
+        /* Team page */
+        body .info-page-layout.team-page-layout {
+          width: min(100%, 1440px) !important;
+          max-width: 1440px;
+          margin-top: 0;
+          padding: clamp(72px, 8vw, 118px) clamp(20px, 4vw, 64px) clamp(68px, 8vw, 112px) !important;
+          border: 0;
+          border-radius: 0;
+          background: var(--bg-main);
+          box-shadow: none;
+          overflow: visible;
         }
-        .team-card {
+        .team-page {
+          width: 100%;
+        }
+        .team-page-intro {
+          max-width: 820px;
+          margin: 0 auto clamp(46px, 6vw, 82px);
           text-align: center;
-          padding: 24px 16px;
-          border: 1px solid rgba(247,55,79,0.1);
-          border-radius: var(--radius-md);
-          background: rgba(255,255,255,0.94);
         }
-        .team-avatar {
-          width: 60px;
-          height: 60px;
-          border-radius: 50%;
-          background: rgba(247,55,79,0.08);
-          color: var(--brand-red);
-          font-weight: 700;
-          font-size: 1.25rem;
-          display: flex;
-          align-items: center;
-          justify-content: center;
-          margin: 0 auto 12px;
+        .team-page-intro h2 {
+          max-width: 12ch;
+          margin: 0 auto 20px;
+          color: var(--text-primary);
+          font-family: 'Outfit', sans-serif;
+          font-size: clamp(3rem, 6vw, 6rem);
+          font-weight: 800;
+          letter-spacing: -0.04em;
+          line-height: 0.96;
+          text-wrap: balance;
         }
-        .team-card h4 {
-          font-size: 1.1rem;
-          margin-bottom: 2px;
-        }
-        .team-role {
-          font-size: 0.85rem;
-          color: var(--brand-red);
-          font-weight: 600;
-          display: block;
-          margin-bottom: 12px;
-        }
-        .team-card p {
-          font-size: 0.85rem;
+        .team-page-intro p {
+          max-width: 62ch;
+          margin: 0 auto;
           color: var(--text-secondary);
-          line-height: 1.5;
+          font-size: clamp(1rem, 1.4vw, 1.22rem);
+          line-height: 1.7;
+          text-wrap: balance;
+        }
+        .leadership-grid {
+          display: grid;
+          grid-template-columns: repeat(4, minmax(0, 1fr));
+          gap: clamp(10px, 1.4vw, 20px);
+        }
+        .leadership-card {
+          position: relative;
+          isolation: isolate;
+          aspect-ratio: 3 / 4;
+          overflow: hidden;
+          border: 4px solid var(--bg-main);
+          border-radius: 16px;
+          background: #171416;
+          cursor: default;
+          transition: border-color 320ms var(--ease-premium), box-shadow 320ms var(--ease-premium);
+        }
+        .leadership-card:hover,
+        .leadership-card:focus-visible {
+          border-color: color-mix(in srgb, var(--brand-red) 62%, var(--bg-main));
+          box-shadow: 0 24px 54px rgba(20, 10, 13, 0.24);
+        }
+        .leadership-card:focus-visible {
+          outline: 3px solid var(--brand-red);
+          outline-offset: 4px;
+        }
+        .leadership-card-image,
+        .leadership-card-glass,
+        .leadership-card-shade {
+          position: absolute;
+          inset: 0;
+          width: 100%;
+          height: 100%;
+        }
+        .leadership-card-image {
+          z-index: -3;
+          object-fit: cover;
+          object-position: center;
+          transform: scale(1.01);
+          transition: transform 800ms var(--ease-premium), filter 500ms ease;
+        }
+        .leadership-card-glass {
+          z-index: -2;
+          background: rgba(18, 10, 13, 0.18);
+          backdrop-filter: blur(11px);
+          -webkit-backdrop-filter: blur(11px);
+          -webkit-mask-image: linear-gradient(to top, #000 2%, transparent 68%);
+          mask-image: linear-gradient(to top, #000 2%, transparent 68%);
+          opacity: 0;
+          transition: opacity 500ms ease;
+        }
+        .leadership-card-shade {
+          z-index: -1;
+          background: linear-gradient(to top, rgba(10, 7, 8, 0.96) 0%, rgba(10, 7, 8, 0.58) 31%, rgba(10, 7, 8, 0.08) 72%, transparent 100%);
+          transition: opacity 500ms ease;
+        }
+        .leadership-card:hover .leadership-card-image,
+        .leadership-card:focus-within .leadership-card-image {
+          transform: scale(1.07);
+          filter: saturate(1.06) contrast(1.02);
+        }
+        .leadership-card:hover .leadership-card-glass,
+        .leadership-card:focus-within .leadership-card-glass {
+          opacity: 1;
+        }
+        .leadership-card-content {
+          position: absolute;
+          inset: auto 0 0;
+          padding: clamp(20px, 2vw, 30px);
+          color: #fff;
+          text-align: left;
+        }
+        .leadership-card-content h3 {
+          margin: 0 0 4px;
+          color: #fff;
+          font-family: 'Outfit', sans-serif;
+          font-size: clamp(1.25rem, 1.8vw, 1.65rem);
+          font-weight: 700;
+          letter-spacing: -0.025em;
+          line-height: 1.05;
+        }
+        .leadership-card-content > span {
+          display: block;
+          color: #ffadb8;
+          font-size: 0.8rem;
+          font-weight: 700;
+          letter-spacing: 0.06em;
+          line-height: 1.35;
+          text-transform: uppercase;
+        }
+        .leadership-card-reveal {
+          display: grid;
+          grid-template-rows: 0fr;
+          opacity: 0;
+          transform: translateY(10px);
+          transition: grid-template-rows 420ms var(--ease-premium), opacity 300ms ease, transform 420ms var(--ease-premium);
+        }
+        .leadership-card-reveal > div {
+          overflow: hidden;
+        }
+        .leadership-card-reveal p {
+          margin: 14px 0 0;
+          color: rgba(255, 255, 255, 0.82);
+          font-size: 0.9rem;
+          line-height: 1.55;
+        }
+        .leadership-card:hover .leadership-card-reveal,
+        .leadership-card:focus-within .leadership-card-reveal {
+          grid-template-rows: 1fr;
+          opacity: 1;
+          transform: translateY(0);
         }
 
         /* Blog styles */
@@ -1183,7 +1361,23 @@ const InfoPage = () => {
           border-color: rgba(247,55,79,0.2);
           box-shadow: 0 4px 12px rgba(28,28,28,0.04);
         }
+        @media (max-width: 1050px) {
+          .leadership-grid {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+          }
+        }
+
         @media (max-width: 768px) {
+          body .info-page-layout.team-page-layout {
+            padding: 64px 18px 72px !important;
+          }
+          .team-page-intro {
+            margin-bottom: 38px;
+          }
+          .leadership-grid {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 10px;
+          }
           .contact-split {
             grid-template-columns: 1fr;
             gap: 32px;
@@ -1206,9 +1400,47 @@ const InfoPage = () => {
             width: 100%;
           }
         }
+
+        @media (max-width: 520px) {
+          .leadership-grid {
+            grid-template-columns: 1fr;
+            gap: 14px;
+          }
+          .leadership-card {
+            aspect-ratio: 4 / 5;
+          }
+          .leadership-card-reveal {
+            grid-template-rows: 1fr;
+            opacity: 1;
+            transform: none;
+          }
+          .leadership-card-glass {
+            opacity: 0.72;
+          }
+        }
+
+        @media (hover: none) {
+          .leadership-card-reveal {
+            grid-template-rows: 1fr;
+            opacity: 1;
+            transform: none;
+          }
+          .leadership-card-glass {
+            opacity: 0.72;
+          }
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+          .leadership-card,
+          .leadership-card-image,
+          .leadership-card-glass,
+          .leadership-card-reveal {
+            transition-duration: 0.01ms !important;
+          }
+        }
       `}</style>
 
-      <main className="info-page-layout fade-in page-enter">
+      <main className={`info-page-layout fade-in page-enter ${activeSection === 'team' ? 'team-page-layout' : ''}`}>
         {renderContent()}
       </main>
     </>

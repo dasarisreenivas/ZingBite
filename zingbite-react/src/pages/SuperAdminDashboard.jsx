@@ -40,6 +40,19 @@ import '../styles/admin-portal.css';
 
 const ADMIN_LIST_PAGE_SIZE = 6;
 
+const POPULAR_SEARCH_COLORS = [
+  'var(--search-ring-1)',
+  'var(--search-ring-2)',
+  'var(--search-ring-3)',
+  'var(--search-ring-4)',
+  'var(--search-ring-5)',
+  'var(--search-ring-6)',
+  'var(--search-ring-7)',
+  'var(--search-ring-8)',
+  'var(--search-ring-9)',
+  'var(--search-ring-10)'
+];
+
 const ADMIN_TABS = [
   { id: 'metrics', label: 'Overview', icon: Gauge },
   { id: 'requests', label: 'Restaurants', icon: Store },
@@ -94,6 +107,27 @@ const formatCompactCurrency = (value) => (
   }).format(asNumber(value))
 );
 
+const formatPercentage = (value) => `${new Intl.NumberFormat('en-IN', {
+  maximumFractionDigits: 1
+}).format(value)}%`;
+
+export const buildPopularSearchRingData = (items = []) => {
+  const normalizedItems = (Array.isArray(items) ? items : []).map((item, index) => ({
+    query: String(item?.query ?? '').trim() || 'Unknown search',
+    value: Math.max(0, asNumber(item?.count)),
+    color: POPULAR_SEARCH_COLORS[index % POPULAR_SEARCH_COLORS.length]
+  }));
+  const total = normalizedItems.reduce((sum, item) => sum + item.value, 0);
+  let offset = 0;
+
+  return normalizedItems.map((item) => {
+    const percentage = total > 0 ? (item.value / total) * 100 : 0;
+    const ringItem = { ...item, percentage, offset };
+    offset += percentage;
+    return ringItem;
+  });
+};
+
 const percentWidth = (value) => `${Math.max(0, Math.min(asNumber(value), 100))}%`;
 
 const getUserId = (targetUser) => targetUser?.userID ?? targetUser?.userId ?? targetUser?.id;
@@ -146,6 +180,108 @@ function AdminField({ id, label, children }) {
     <div className="admin-field">
       <label htmlFor={id}>{label}</label>
       {children}
+    </div>
+  );
+}
+
+function PopularSearchesRing({ searches }) {
+  const [hoveredIndex, setHoveredIndex] = useState(null);
+  const ringData = useMemo(() => buildPopularSearchRingData(searches), [searches]);
+  const total = ringData.reduce((sum, item) => sum + item.value, 0);
+  const activeItem = hoveredIndex === null ? null : ringData[hoveredIndex];
+
+  return (
+    <div className="admin-popular-searches">
+      <figure
+        className="admin-search-ring-figure"
+        onMouseLeave={() => setHoveredIndex(null)}
+      >
+        <svg
+          className="admin-search-ring"
+          viewBox="0 0 180 180"
+          role="img"
+          aria-labelledby="popular-search-ring-title popular-search-ring-description"
+        >
+          <title id="popular-search-ring-title">Popular search distribution</title>
+          <desc id="popular-search-ring-description">
+            Search volume split across the most popular customer queries.
+          </desc>
+          <circle className="admin-search-ring-track" cx="90" cy="90" r="64" pathLength="100" />
+          {ringData.map((item, index) => {
+            const gap = Math.min(1.4, item.percentage * 0.2);
+            const segmentLength = Math.max(0, item.percentage - gap);
+            const isActive = hoveredIndex === index;
+            const isMuted = hoveredIndex !== null && !isActive;
+
+            return (
+              <circle
+                className={`admin-search-ring-segment${isActive ? ' is-active' : ''}${isMuted ? ' is-muted' : ''}`}
+                key={`${item.query}-${index}`}
+                cx="90"
+                cy="90"
+                r="64"
+                pathLength="100"
+                stroke={item.color}
+                strokeDashoffset={-item.offset}
+                strokeDasharray={`${segmentLength} ${100 - segmentLength}`}
+                style={{ '--segment-delay': `${index * 35}ms` }}
+                onMouseEnter={() => setHoveredIndex(index)}
+                onClick={() => setHoveredIndex(index)}
+              />
+            );
+          })}
+        </svg>
+        <div className="admin-search-ring-center" aria-hidden="true">
+          <strong>{formatNumber(activeItem?.value ?? total)}</strong>
+          <span title={activeItem?.query}>{activeItem?.query ?? 'Searches'}</span>
+          <small>
+            {activeItem ? formatPercentage(activeItem.percentage) : `${ringData.length} ranked terms`}
+          </small>
+        </div>
+      </figure>
+
+      <ol className="admin-search-legend" aria-label="Popular search terms">
+        {ringData.map((item, index) => {
+          const isActive = hoveredIndex === index;
+          const isMuted = hoveredIndex !== null && !isActive;
+
+          return (
+            <li
+              key={`${item.query}-${index}`}
+              style={{ '--legend-delay': `${80 + index * 30}ms` }}
+            >
+              <button
+                type="button"
+                className={`admin-search-legend-item${isActive ? ' is-active' : ''}${isMuted ? ' is-muted' : ''}`}
+                style={{ '--ring-color': item.color }}
+                aria-pressed={isActive}
+                onMouseEnter={() => setHoveredIndex(index)}
+                onMouseLeave={(event) => {
+                  if (event.currentTarget !== document.activeElement) setHoveredIndex(null);
+                }}
+                onFocus={() => setHoveredIndex(index)}
+                onBlur={() => setHoveredIndex(null)}
+                onClick={() => setHoveredIndex(index)}
+              >
+                <span className="admin-search-legend-marker" aria-hidden="true" />
+                <span className="admin-search-legend-label" title={item.query}>{item.query}</span>
+                <span className="admin-search-legend-value">
+                  <strong>{formatNumber(item.value)}</strong>
+                  <small>{formatPercentage(item.percentage)}</small>
+                </span>
+                <span className="admin-search-legend-progress" aria-hidden="true">
+                  <span
+                    style={{
+                      '--progress-scale': item.percentage / 100,
+                      '--progress-delay': `${120 + index * 35}ms`
+                    }}
+                  />
+                </span>
+              </button>
+            </li>
+          );
+        })}
+      </ol>
     </div>
   );
 }
@@ -674,7 +810,7 @@ const SuperAdminDashboard = () => {
               </p>
             </section>
 
-            <section className="admin-panel" aria-labelledby="popular-searches-title">
+            <section className="admin-panel admin-search-panel" aria-labelledby="popular-searches-title">
               <div className="admin-panel-heading">
                 <div>
                   <span className="admin-eyebrow">Demand signals</span>
@@ -683,15 +819,7 @@ const SuperAdminDashboard = () => {
                 <Search size={18} aria-hidden="true" />
               </div>
               {analytics.popularSearches?.length > 0 ? (
-                <div className="admin-search-list">
-                  {analytics.popularSearches.map((item, idx) => (
-                    <div className="admin-search-item" key={`${item.query}-${idx}`}>
-                      <span>#{idx + 1}</span>
-                      <strong>{item.query}</strong>
-                      <em>{formatNumber(item.count)}</em>
-                    </div>
-                  ))}
-                </div>
+                <PopularSearchesRing searches={analytics.popularSearches} />
               ) : (
                 <EmptyState
                   icon={Search}

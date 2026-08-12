@@ -1,4 +1,7 @@
+import { useState } from 'react';
 import { Search, Loader, X } from 'lucide-react';
+import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
+import { HiMinus, HiPlus } from 'react-icons/hi2';
 
 export function cx(...classes) { return classes.filter(Boolean).join(' '); }
 
@@ -117,12 +120,134 @@ export function DashboardPanel({ title, icon, action, children, className }) {
   );
 }
 
-export function QuantityStepper({ value, onDecrease, onIncrease, disabled }) {
+const stepperValueVariants = {
+  enter: (direction) => ({
+    y: direction > 0 ? 18 : -18,
+    opacity: 0,
+    scale: 0.74,
+    filter: 'blur(5px)'
+  }),
+  center: { y: 0, opacity: 1, scale: 1, filter: 'blur(0px)' },
+  exit: (direction) => ({
+    y: direction > 0 ? -18 : 18,
+    opacity: 0,
+    scale: 0.74,
+    filter: 'blur(5px)'
+  })
+};
+
+const stepperSizes = {
+  compact: {
+    button: 'h-9 w-9 text-lg',
+    value: 'h-9 w-10 text-lg'
+  },
+  regular: {
+    button: 'h-12 w-12 text-xl',
+    value: 'h-12 w-14 text-2xl'
+  }
+};
+
+export function QuantityStepper({
+  value = 50,
+  min = 0,
+  max = 200,
+  onChange,
+  onDecrease,
+  onIncrease,
+  disabled = false,
+  decrementDisabled = false,
+  incrementDisabled = false,
+  label = 'Quantity',
+  size = 'regular',
+  className
+}) {
+  const [direction, setDirection] = useState(1);
+  const reduceMotion = useReducedMotion();
+  const dimensions = stepperSizes[size] || stepperSizes.regular;
+  const currentValue = Number(value);
+  const canDecrease = !disabled && !decrementDisabled && currentValue > min;
+  const canIncrease = !disabled && !incrementDisabled && currentValue < max;
+
+  const changeValue = (nextDirection) => {
+    const next = Math.max(min, Math.min(max, currentValue + nextDirection));
+    if (next === currentValue) return;
+
+    setDirection(nextDirection);
+    if (onChange) {
+      onChange(next);
+    } else if (nextDirection < 0) {
+      onDecrease?.(next);
+    } else {
+      onIncrease?.(next);
+    }
+  };
+
+  const buttonMotion = (enabled) => enabled && !reduceMotion ? {
+    whileHover: { scale: 1.07 },
+    whileTap: { scale: 0.9 },
+    transition: { type: 'spring', stiffness: 300, damping: 20 }
+  } : {};
+
   return (
-    <div className="inline-flex h-8 items-center rounded-lg border border-gray-300 dark:border-gray-600 overflow-hidden">
-      <button onClick={onDecrease} disabled={disabled} className="w-8 h-full flex items-center justify-center text-sm font-bold text-gray-500 hover:bg-gray-100 dark:hover:bg-gray-800 disabled:opacity-50">-</button>
-      <span className="w-10 h-full flex items-center justify-center text-sm font-semibold border-x border-gray-300 dark:border-gray-600">{value}</span>
-      <button onClick={onIncrease} disabled={disabled} className="w-8 h-full flex items-center justify-center text-sm font-bold text-gray-500 hover:bg-gray-100 dark:hover:bg-gray-800 disabled:opacity-50">+</button>
+    <div
+      className={cx(
+        'inline-flex shrink-0 items-center gap-1 rounded-full border-[1.5px] border-[var(--border-medium)] bg-[var(--bg-card)] p-1 shadow-[0_8px_22px_rgba(28,28,28,0.10)]',
+        disabled && 'opacity-[0.55]',
+        className
+      )}
+      role="group"
+      aria-label={label}
+    >
+      <motion.button
+        type="button"
+        className={cx(
+          'grid shrink-0 place-items-center rounded-full border-0 bg-[var(--bg-surface)] text-[var(--text-secondary)] shadow-[0_2px_7px_rgba(28,28,28,0.08)] outline-none transition-colors hover:bg-[var(--brand-tint-medium)] hover:text-[var(--brand-red)] focus-visible:ring-2 focus-visible:ring-[var(--brand-red)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--bg-card)] disabled:cursor-not-allowed disabled:opacity-35',
+          dimensions.button
+        )}
+        disabled={!canDecrease}
+        onClick={() => changeValue(-1)}
+        aria-label={`Decrease ${label}`}
+        title={`Decrease ${label}`}
+        {...buttonMotion(canDecrease)}
+      >
+        <HiMinus aria-hidden="true" />
+      </motion.button>
+
+      <span
+        className={cx("relative overflow-hidden font-['Outfit',sans-serif] font-extrabold leading-none tracking-[-0.04em] tabular-nums text-[var(--text-primary)]", dimensions.value)}
+        aria-live="polite"
+        aria-atomic="true"
+      >
+        <AnimatePresence initial={false} mode="popLayout" custom={direction}>
+          <motion.span
+            key={currentValue}
+            className="absolute inset-0 grid place-items-center"
+            custom={direction}
+            variants={stepperValueVariants}
+            initial={reduceMotion ? false : 'enter'}
+            animate="center"
+            exit={reduceMotion ? undefined : 'exit'}
+            transition={reduceMotion ? { duration: 0 } : { type: 'spring', stiffness: 140, damping: 16, mass: 1 }}
+          >
+            {currentValue}
+          </motion.span>
+        </AnimatePresence>
+      </span>
+
+      <motion.button
+        type="button"
+        className={cx(
+          'grid shrink-0 place-items-center rounded-full border-0 bg-[var(--bg-surface)] text-[var(--text-secondary)] shadow-[0_2px_7px_rgba(28,28,28,0.08)] outline-none transition-colors hover:bg-[var(--brand-tint-medium)] hover:text-[var(--brand-red)] focus-visible:ring-2 focus-visible:ring-[var(--brand-red)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--bg-card)] disabled:cursor-not-allowed disabled:opacity-35',
+          dimensions.button
+        )}
+        disabled={!canIncrease}
+        onClick={() => changeValue(1)}
+        aria-label={`Increase ${label}`}
+        title={`Increase ${label}`}
+        {...buttonMotion(canIncrease)}
+      >
+        <HiPlus aria-hidden="true" />
+      </motion.button>
     </div>
   );
 }
@@ -136,3 +261,5 @@ export function Avatar({ src, name, size = 'md', className }) {
     </div>
   );
 }
+
+export { FilterPopover, DEFAULT_FILTER_SECTIONS } from '../FilterPopover';

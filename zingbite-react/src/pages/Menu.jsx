@@ -6,7 +6,7 @@ import useSSE from '../hooks/useSSE';
 import { useCart } from '../context/CartContext';
 import { AuthContext } from '../context/AuthContext';
 import {
-  Minus, Plus, ArrowRight, AlertCircle,
+  ArrowRight, AlertCircle,
   Search, MapPin, Clock, Star, ShoppingBag, Flame, AlertTriangle, Heart,
   ChevronLeft, ChevronRight, RefreshCw
 } from 'lucide-react';
@@ -21,6 +21,7 @@ import {
   selectRecentOrderItems,
   selectRecentRestaurantOrders
 } from '../utils/recentRestaurantOrders';
+import { QuantityStepper } from '../components/ui';
 
 const DEFAULT_RESTAURANT_IMAGE = 'https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?q=80&w=2070&auto=format&fit=crop';
 const DEFAULT_DISH_IMAGE = 'https://images.unsplash.com/photo-1546069901-ba9599a7e63c?q=80&w=1760&auto=format&fit=crop';
@@ -585,27 +586,16 @@ const Menu = () => {
                 {(!item.isAvailable) ? 'SOLD OUT' : (dynRestaurant && !dynRestaurant.isOpen) ? 'CLOSED' : 'ADD'}
               </button>
             ) : (
-              <div className="qty-stepper" style={{ opacity: (dynRestaurant && !dynRestaurant.isOpen) ? 0.6 : 1, borderColor: (dynRestaurant && !dynRestaurant.isOpen) ? 'var(--border-medium)' : 'var(--success)' }}>
-                <button
-                  type="button"
-                  className="step-btn"
-                  disabled={dynRestaurant && !dynRestaurant.isOpen}
-                  onClick={() => handleUpdateQuantity(item.menuId, qty - 1)}
-                  style={{ cursor: (dynRestaurant && !dynRestaurant.isOpen) ? 'not-allowed' : 'pointer', color: (dynRestaurant && !dynRestaurant.isOpen) ? 'var(--text-muted)' : 'var(--success)' }}
-                >
-                  <Minus size={12} />
-                </button>
-                <span className="step-val">{qty}</span>
-                <button
-                  type="button"
-                  className="step-btn"
-                  disabled={!item.isAvailable || (dynRestaurant && !dynRestaurant.isOpen)}
-                  onClick={() => handleUpdateQuantity(item.menuId, qty + 1)}
-                  style={{ cursor: (!item.isAvailable || (dynRestaurant && !dynRestaurant.isOpen)) ? 'not-allowed' : 'pointer', opacity: (!item.isAvailable || (dynRestaurant && !dynRestaurant.isOpen)) ? 0.5 : 1, color: (dynRestaurant && !dynRestaurant.isOpen) ? 'var(--text-muted)' : 'var(--success)' }}
-                >
-                  <Plus size={12} />
-                </button>
-              </div>
+              <QuantityStepper
+                value={qty}
+                min={0}
+                max={200}
+                size="compact"
+                label={`quantity for ${dishDisplay.title}`}
+                disabled={Boolean(dynRestaurant && !dynRestaurant.isOpen)}
+                incrementDisabled={!item.isAvailable}
+                onChange={(nextQuantity) => handleUpdateQuantity(item.menuId, nextQuantity)}
+              />
             )}
           </div>
         </div>
@@ -981,10 +971,6 @@ const Menu = () => {
         .add-btn { background: var(--bg-card); color: var(--success); border: 1.5px solid var(--success); font-weight: 800; font-size: 0.85rem; padding: 6px 20px; border-radius: 12px; cursor: pointer; transition: all 0.25s var(--ease-premium); box-shadow: 0 4px 12px rgba(96,178,70,0.12); white-space: nowrap; }
         .add-btn:hover:not(:disabled) { background: var(--success); color: #fff; box-shadow: 0 6px 18px rgba(96,178,70,0.25); transform: scale(1.03); }
         .add-btn:disabled { background: var(--bg-surface); border-color: var(--border-medium); color: var(--text-muted); box-shadow: none; cursor: not-allowed; }
-        .qty-stepper { display: flex; align-items: center; justify-content: space-between; background: var(--bg-card); border: 1.5px solid var(--success); border-radius: 12px; width: 90px; height: 32px; box-shadow: 0 4px 12px rgba(96,178,70,0.1); overflow: hidden; }
-        .step-btn { width: 28px; height: 100%; background: transparent; border: none; color: var(--success); cursor: pointer; display: flex; align-items: center; justify-content: center; transition: background 0.2s; }
-        .step-btn:hover { background: rgba(96,178,70,0.08); }
-        .step-val { font-weight: 800; font-size: 0.9rem; color: var(--text-primary); }
         .cart-bar-popup { position: fixed; bottom: 0; left: 0; right: 0; background: linear-gradient(135deg, var(--success), #4a9a32); color: #fff; padding: 16px 32px; display: flex; justify-content: space-between; align-items: center; z-index: 1000; box-shadow: 0 -4px 24px rgba(0,0,0,0.12); }
         .cart-bar-link { color: #fff; font-weight: 700; display: flex; align-items: center; gap: 6px; text-decoration: none; }
         .no-data-dish { grid-column: 1 / -1; text-align: center; padding: 64px 24px; color: var(--text-secondary); border: 1.5px dashed var(--border-medium); border-radius: 20px; background: var(--bg-card); }

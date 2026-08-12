@@ -2,6 +2,7 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { cleanup } from '@testing-library/react';
 import { CategoryCartOverlays, CategoryMenuSheet } from './CategoryMenuSheet';
+import { filterCategoryMenuItems } from './MegaFilterDropdown';
 
 const fallbackImage = '/fallback.jpg';
 
@@ -100,6 +101,74 @@ describe('CategoryMenuSheet', () => {
 
     expect(handleCategoryWishlistClick).toHaveBeenCalledWith(item);
     expect(handleCategoryViewDetails).toHaveBeenCalledWith(item);
+  });
+
+  test('applies mega filters only after confirmation and preserves them when reopened', () => {
+    const items = [
+      {
+        menuId: 1,
+        menuName: 'Paneer Wrap',
+        price: 180,
+        deliveryTime: 20,
+        rating: 4.7,
+        restaurant: { restaurantName: 'Green Bowl' }
+      },
+      {
+        menuId: 2,
+        menuName: 'Chicken Wrap',
+        price: 320,
+        deliveryTime: 35,
+        rating: 4.2,
+        restaurant: { restaurantName: 'Grill House' }
+      }
+    ];
+
+    render(<CategoryMenuSheet {...buildProps({ categoryMenuItems: items })} />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Filters' }));
+    fireEvent.click(screen.getByRole('radio', { name: 'Veg' }));
+    expect(screen.getByText('Chicken Wrap')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Apply Filters (1)' }));
+    expect(screen.queryByText('Chicken Wrap')).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Filters' }));
+    expect(screen.getByRole('radio', { name: 'Veg' })).toBeChecked();
+  });
+
+  test('combines rating, cost and additional filters with stable sorting', () => {
+    const quickOffer = {
+      menuId: 1,
+      menuName: 'Paneer Wrap',
+      price: 180,
+      rating: 4.7,
+      deliveryTime: 20,
+      discount: 10,
+      popularity: 80
+    };
+    const premiumOffer = {
+      menuId: 2,
+      menuName: 'Veg Platter',
+      price: 520,
+      rating: 4.9,
+      deliveryTime: 25,
+      discount: 15,
+      recommendedRank: 2
+    };
+    const slowerDish = {
+      menuId: 3,
+      menuName: 'Paneer Curry',
+      price: 300,
+      rating: 4.8,
+      deliveryTime: 40,
+      discount: 12
+    };
+
+    expect(filterCategoryMenuItems([quickOffer, premiumOffer, slowerDish], {
+      type: 'veg',
+      rating: 'high-low',
+      cost: 'low-high',
+      additional: ['fast-delivery', 'offers', 'best-seller']
+    })).toEqual([premiumOffer, quickOffer]);
   });
 });
 

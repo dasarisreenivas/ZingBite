@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
   AlertTriangle,
@@ -13,6 +13,12 @@ import {
 } from 'lucide-react';
 import { getMenuItemDisplayText, isVegDish } from '../../utils/menuDisplay';
 import { getRecentOrderPopupPosition } from '../../utils/recentRestaurantOrders';
+import {
+  DEFAULT_MEGA_FILTERS,
+  filterCategoryMenuItems,
+  getActiveMegaFilterCount,
+  MegaFilterDropdown
+} from './MegaFilterDropdown';
 
 export function CategoryCartOverlays({ cartError, conflictPopup, setConflictPopup, clearAndAdd }) {
   return (
@@ -60,6 +66,12 @@ export function CategoryMenuSheet({
   handleCategoryViewDetails
 }) {
   const [actionMenu, setActionMenu] = useState(null);
+  const [appliedFilters, setAppliedFilters] = useState(DEFAULT_MEGA_FILTERS);
+  const filteredMenuItems = useMemo(
+    () => filterCategoryMenuItems(categoryMenuItems, appliedFilters),
+    [appliedFilters, categoryMenuItems]
+  );
+  const activeFilterCount = getActiveMegaFilterCount(appliedFilters);
 
   useEffect(() => {
     if (!categorySheet.open) setActionMenu(null);
@@ -107,17 +119,28 @@ export function CategoryMenuSheet({
             <p>
               {categoryMenuLoading
                 ? 'Finding matching dishes across restaurants'
-                : `${categoryMenuItems.length} ${categoryMenuItems.length === 1 ? 'dish' : 'dishes'} found`}
+                : activeFilterCount > 0
+                  ? `${filteredMenuItems.length} of ${categoryMenuItems.length} dishes match`
+                  : `${categoryMenuItems.length} ${categoryMenuItems.length === 1 ? 'dish' : 'dishes'} found`}
             </p>
           </div>
-          <button
-            type="button"
-            className="category-sheet-close"
-            onClick={closeCategoryMenu}
-            aria-label="Close category menu"
-          >
-            <X size={20} />
-          </button>
+          <div className="category-sheet-header-actions">
+            <MegaFilterDropdown
+              value={appliedFilters}
+              onApply={(filters) => {
+                setAppliedFilters(filters);
+                setActionMenu(null);
+              }}
+            />
+            <button
+              type="button"
+              className="category-sheet-close"
+              onClick={closeCategoryMenu}
+              aria-label="Close category menu"
+            >
+              <X size={20} />
+            </button>
+          </div>
         </div>
 
         <div className="category-menu-content">
@@ -132,9 +155,9 @@ export function CategoryMenuSheet({
               <strong>Could not load dishes</strong>
               <span>{categoryMenuError}</span>
             </div>
-          ) : categoryMenuItems.length > 0 ? (
+          ) : filteredMenuItems.length > 0 ? (
             <div className="category-menu-grid">
-              {categoryMenuItems.map((item, index) => {
+              {filteredMenuItems.map((item, index) => {
                 const restaurant = item.restaurant || {};
                 const restaurantName = restaurant.restaurantName || item.restaurantName || 'Restaurant';
                 const restaurantId = restaurant.restaurantId || item.restaurantId;
@@ -188,8 +211,8 @@ export function CategoryMenuSheet({
           ) : (
             <div className="category-menu-empty">
               <UtensilsCrossed size={24} />
-              <strong>No dishes found</strong>
-              <span>Try another category from the menu rail.</span>
+              <strong>{activeFilterCount > 0 ? 'No dishes match these filters' : 'No dishes found'}</strong>
+              <span>{activeFilterCount > 0 ? 'Adjust the filters to see more dishes.' : 'Try another category from the menu rail.'}</span>
             </div>
           )}
         </div>

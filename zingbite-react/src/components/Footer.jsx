@@ -1,305 +1,627 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
-import { Globe, MessageCircle, Camera, Briefcase, Heart, ArrowUpRight, Flame } from 'lucide-react';
+import { motion, useReducedMotion } from 'motion/react';
+import {
+  FaArrowRight,
+  FaGlobe,
+  FaInstagram,
+  FaLinkedinIn,
+  FaWhatsapp,
+} from 'react-icons/fa6';
+import { Flame } from 'lucide-react';
 
-const Footer = () => {
+const footerColumns = [
+  {
+    title: 'Explore',
+    links: [
+      { label: 'Restaurants', to: '/restaurants' },
+      { label: 'Browse menu', to: '/menu' },
+      { label: 'Track an order', to: '/track-order' },
+      { label: 'Your wishlist', to: '/wishlist' },
+    ],
+  },
+  {
+    title: 'Company',
+    links: [
+      { label: 'About us', to: '/about-us' },
+      { label: 'Careers', to: '/careers' },
+      { label: 'Our team', to: '/team' },
+      { label: 'Blog', to: '/blog' },
+    ],
+  },
+  {
+    title: 'Partner',
+    links: [
+      { label: 'Partner with us', to: '/partner-with-us' },
+      { label: 'Ride with us', to: '/ride-with-us' },
+      { label: 'Help & FAQ', to: '/help-faq' },
+      { label: 'Contact us', to: '/contact-us' },
+    ],
+  },
+  {
+    title: 'Legal',
+    links: [
+      { label: 'Terms & conditions', to: '/terms' },
+      { label: 'Privacy policy', to: '/privacy' },
+      { label: 'Cookie policy', to: '/cookies' },
+      { label: 'Refund policy', to: '/refunds' },
+    ],
+  },
+];
+
+const socialLinks = [
+  { label: 'ZingBite website', href: 'https://zingbite.com', icon: FaGlobe },
+  { label: 'WhatsApp', href: 'https://wa.me/918044556677', icon: FaWhatsapp },
+  { label: 'Instagram', href: 'https://instagram.com/zingbite', icon: FaInstagram },
+  { label: 'LinkedIn', href: 'https://linkedin.com/company/zingbite', icon: FaLinkedinIn },
+];
+
+const footerContainer = {
+  hidden: { opacity: 0 },
+  visible: {
+    opacity: 1,
+    transition: {
+      delayChildren: 0.06,
+      staggerChildren: 0.09,
+    },
+  },
+};
+
+const riseItem = {
+  hidden: { opacity: 0, y: 22, filter: 'blur(9px)' },
+  visible: {
+    opacity: 1,
+    y: 0,
+    filter: 'blur(0px)',
+    transition: { duration: 0.62, ease: [0.16, 1, 0.3, 1] },
+  },
+};
+
+const brandItem = {
+  hidden: {
+    opacity: 0,
+    y: 48,
+    filter: 'blur(14px)',
+  },
+  visible: {
+    opacity: 1,
+    y: 0,
+    filter: 'blur(0px)',
+    transition: { duration: 0.86, ease: [0.16, 1, 0.3, 1] },
+  },
+};
+
+const Footer = ({ onSubscribe }) => {
+  const reduceMotion = useReducedMotion();
+
+  const handleSubmit = (event) => {
+    event.preventDefault();
+    const email = String(new FormData(event.currentTarget).get('email') || '').trim();
+    onSubscribe?.(email);
+  };
+
+  const pressMotion = reduceMotion ? undefined : { scale: 0.96 };
 
   return (
     <>
       <style>{`
-        .site-footer {
-          background:
-            radial-gradient(circle at 20% 0%, rgba(247,55,79,0.12), transparent 40%),
-            radial-gradient(circle at 80% 100%, rgba(247,55,79,0.05), transparent 30%),
-            linear-gradient(180deg, #09090b 0%, #000000 100%);
-          color: #fff;
-          padding: 64px 20px 30px;
-          margin-top: auto;
+        .zb-footer {
           position: relative;
+          isolation: isolate;
           overflow: hidden;
+          margin-top: auto;
+          padding: 64px 0 28px;
+          background:
+            radial-gradient(circle at 12% 0%, rgba(247, 55, 79, 0.2), transparent 31%),
+            radial-gradient(circle at 88% 100%, rgba(247, 55, 79, 0.08), transparent 28%),
+            #242122;
+          color: #fbfaf8;
         }
-        .site-footer::before {
+
+        .zb-footer::before {
           content: '';
           position: absolute;
-          top: 0;
-          left: 50%;
-          width: min(320px, 48vw);
-          height: 22px;
-          transform: translateX(-50%);
-          border-top: 1px solid rgba(247,55,79,0.42);
-          border-radius: 50% 50% 0 0;
-          background: radial-gradient(ellipse at top, rgba(247,55,79,0.08), transparent 62%);
-        }
-        .site-footer::after {
-          content: '';
-          position: absolute;
-          top: 0;
-          left: 0;
-          right: 0;
+          inset: 0 0 auto;
           height: 1px;
-          background: linear-gradient(90deg, transparent, rgba(247,55,79,0.3), transparent);
+          background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.32), transparent);
         }
-        .footer-inner {
-          max-width: 1400px;
-          width: 92%;
+
+        .zb-footer::after {
+          content: '';
+          position: absolute;
+          z-index: -1;
+          top: -190px;
+          left: 50%;
+          width: min(720px, 82vw);
+          aspect-ratio: 1;
+          transform: translateX(-50%);
+          border: 1px solid rgba(247, 55, 79, 0.12);
+          border-radius: 50%;
+        }
+
+        .zb-footer-shell {
+          width: min(92%, 1440px);
+          min-height: 500px;
           margin: 0 auto;
+        }
+
+        .zb-footer-top {
           display: grid;
-          grid-template-columns: 2fr 1fr 1fr 1fr;
-          gap: 40px;
+          grid-template-columns: minmax(280px, 390px) minmax(0, 1fr);
+          gap: clamp(48px, 7vw, 110px);
+        }
+
+        .zb-footer-newsletter {
+          max-width: 390px;
+        }
+
+        .zb-footer-newsletter h2 {
+          max-width: 19ch;
+          margin: 0;
+          font-family: 'Outfit', sans-serif;
+          font-size: clamp(1.25rem, 2vw, 1.65rem);
+          font-weight: 600;
+          letter-spacing: -0.02em;
+          line-height: 1.12;
+          text-wrap: balance;
+        }
+
+        .zb-footer-newsletter p {
+          max-width: 36ch;
+          margin: 14px 0 0;
+          color: #c9c0bd;
+          font-size: 0.9rem;
+          line-height: 1.6;
+        }
+
+        .zb-footer-form {
+          margin-top: 24px;
+        }
+
+        .zb-footer .zb-footer-input {
+          width: 100%;
+          height: 52px;
+          border: 1px solid rgba(255, 255, 255, 0.08) !important;
+          border-radius: 10px;
+          outline: 2px solid transparent;
+          outline-offset: 2px;
+          background: #ded8d3 !important;
+          padding: 0 18px;
+          color: #211e1f !important;
+          caret-color: var(--brand-red);
+          font: inherit;
+          font-size: 0.9rem;
+          transition: background-color 180ms ease, border-color 180ms ease, outline-color 180ms ease;
+        }
+
+        .zb-footer .zb-footer-input::placeholder {
+          color: #655f5d;
+        }
+
+        .zb-footer .zb-footer-input:hover {
+          background: #ebe7e3 !important;
+        }
+
+        .zb-footer .zb-footer-input:focus-visible {
+          border-color: rgba(247, 55, 79, 0.7) !important;
+          outline-color: rgba(247, 55, 79, 0.32);
+          background: #fff !important;
+        }
+
+        .zb-footer-submit {
+          display: inline-flex;
+          min-height: 42px;
+          align-items: center;
+          gap: 10px;
+          margin-top: 16px;
+          border: 0;
+          border-radius: 999px;
+          outline: 2px solid transparent;
+          outline-offset: 3px;
+          background: #f4f0ec;
+          padding: 0 18px;
+          color: #242122;
+          box-shadow: inset 0 2px 1px rgba(255, 255, 255, 0.9), 0 8px 24px rgba(0, 0, 0, 0.18);
+          cursor: pointer;
+          font: inherit;
+          font-size: 0.9rem;
+          font-weight: 700;
+          transition: background-color 180ms ease, color 180ms ease, box-shadow 220ms ease;
+        }
+
+        .zb-footer-submit svg {
+          transition: transform 220ms var(--ease-premium);
+        }
+
+        .zb-footer-submit:hover {
+          background: #fff;
+          color: var(--brand-red);
+          box-shadow: inset 0 2px 1px #fff, 0 12px 30px rgba(0, 0, 0, 0.24);
+        }
+
+        .zb-footer-submit:hover svg {
+          transform: translateX(3px);
+        }
+
+        .zb-footer-submit:focus-visible,
+        .zb-footer-link:focus-visible,
+        .zb-footer-social:focus-visible {
+          outline-color: #ff6a7d;
+        }
+
+        .zb-footer-nav {
+          display: grid;
+          grid-template-columns: repeat(4, minmax(0, 1fr));
+          gap: 36px;
+        }
+
+        .zb-footer-column h3 {
+          margin: 0 0 22px;
+          color: #fff;
+          font-size: 0.8rem;
+          font-weight: 700;
+          letter-spacing: 0.12em;
+          line-height: 1;
+          text-transform: uppercase;
+        }
+
+        .zb-footer-column ul {
+          display: grid;
+          gap: 13px;
+          margin: 0;
+          padding: 0;
+          list-style: none;
+        }
+
+        .zb-footer-link {
+          display: inline-flex;
+          align-items: center;
+          gap: 7px;
+          border-radius: 4px;
+          outline: 2px solid transparent;
+          outline-offset: 3px;
+          color: #d5ceca;
+          font-size: 0.88rem;
+          font-weight: 400;
+          line-height: 1.35;
+          text-decoration-color: transparent;
+          text-decoration-thickness: 1px;
+          text-underline-offset: 4px;
+          transition: color 180ms ease, text-decoration-color 180ms ease, transform 220ms var(--ease-premium);
+        }
+
+        .zb-footer-link svg {
+          flex: 0 0 auto;
+          opacity: 0;
+          transform: translateX(-5px);
+          color: #ff6a7d;
+          transition: opacity 180ms ease, transform 220ms var(--ease-premium);
+        }
+
+        .zb-footer-link:hover {
+          transform: translateX(3px);
+          color: #fff;
+          text-decoration-color: rgba(255, 255, 255, 0.34);
+        }
+
+        .zb-footer-link:hover svg {
+          opacity: 1;
+          transform: translateX(0);
+        }
+
+        .zb-footer-brand {
+          --zb-wordmark-size: clamp(5.6rem, 17vw, 14.5rem);
+          display: flex;
+          align-items: flex-end;
+          justify-content: center;
+          gap: clamp(10px, 1.5vw, 22px);
+          width: 100%;
+          margin: clamp(34px, 4.5vw, 64px) auto 0;
+          user-select: none;
+        }
+
+        .zb-footer-logo-wrap {
+          position: relative;
+          flex: 0 0 auto;
+          width: calc(var(--zb-wordmark-size) * 0.78);
+          height: calc(var(--zb-wordmark-size) * 0.78);
+          margin-bottom: calc(var(--zb-wordmark-size) * 0.12);
+        }
+
+        .zb-footer-brand-mark {
+          width: 100%;
+          height: 100%;
+          color: var(--brand-red);
+        }
+
+        .zb-footer-brand-mark-shimmer {
+          position: absolute;
+          inset: 0;
+          color: #fff;
+          filter: drop-shadow(0 0 8px rgba(255, 255, 255, 0.8));
+          animation: zbFooterOutlineSweep 7.5s ease-in-out infinite;
+        }
+
+        .zb-footer-wordmark {
+          display: inline-flex;
+          isolation: isolate;
+          align-items: baseline;
+          overflow: visible;
+          padding-bottom: 0.14em;
+          font-family: 'Outfit', sans-serif;
+          font-size: var(--zb-wordmark-size);
+          font-weight: 700;
+          letter-spacing: -0.04em;
+          line-height: 0.9;
+          white-space: nowrap;
+        }
+
+        .zb-footer-wordmark-zing {
+          --zb-shimmer-color: var(--brand-red);
+          position: relative;
+          z-index: 2;
+          color: #fff;
+          -webkit-text-stroke: 0.006em rgba(255, 255, 255, 0.24);
+        }
+
+        .zb-footer-wordmark-bite {
+          --zb-shimmer-color: #fff;
           position: relative;
           z-index: 1;
+          margin-left: -0.035em;
+          color: var(--brand-red);
+          -webkit-text-stroke: 0.006em rgba(255, 255, 255, 0.16);
         }
-        .footer-brand-section h2 {
-          font-family: 'Outfit', sans-serif;
-          font-size: 1.8rem;
-          font-weight: 800;
-          margin-bottom: 12px;
+
+        .zb-footer-wordmark-zing::after,
+        .zb-footer-wordmark-bite::after {
+          content: attr(data-text);
+          position: absolute;
+          inset: 0;
+          color: transparent;
+          -webkit-text-fill-color: transparent;
+          -webkit-text-stroke: 0.012em var(--zb-shimmer-color);
+          filter: drop-shadow(0 0 8px var(--zb-shimmer-color));
+          pointer-events: none;
+          animation: zbFooterOutlineSweep 7.5s ease-in-out infinite;
+        }
+
+        .zb-footer-wordmark-zing::after {
+          animation-delay: 0.45s;
+        }
+
+        .zb-footer-wordmark-bite::after {
+          animation-delay: 0.9s;
+        }
+
+        .zb-footer-brand-mark-shimmer,
+        .zb-footer-wordmark-zing::after,
+        .zb-footer-wordmark-bite::after {
+          -webkit-mask-image: linear-gradient(90deg, transparent, #000 42%, #000 58%, transparent);
+          mask-image: linear-gradient(90deg, transparent, #000 42%, #000 58%, transparent);
+          -webkit-mask-repeat: no-repeat;
+          mask-repeat: no-repeat;
+          -webkit-mask-size: 40% 100%;
+          mask-size: 40% 100%;
+        }
+
+        @keyframes zbFooterOutlineSweep {
+          0%, 62% {
+            opacity: 0;
+            -webkit-mask-position: -70% 0;
+            mask-position: -70% 0;
+          }
+          64% {
+            opacity: 1;
+            -webkit-mask-position: -70% 0;
+            mask-position: -70% 0;
+          }
+          82% {
+            opacity: 1;
+            -webkit-mask-position: 170% 0;
+            mask-position: 170% 0;
+          }
+          84%, 100% {
+            opacity: 0;
+            -webkit-mask-position: 170% 0;
+            mask-position: 170% 0;
+          }
+        }
+
+        .zb-footer-bottom {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 24px;
+          margin-top: clamp(46px, 6vw, 78px);
+          padding-top: 22px;
+          border-top: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .zb-footer-bottom p {
+          margin: 0;
+          color: #bdb4b0;
+          font-size: 0.82rem;
+          line-height: 1.5;
+        }
+
+        .zb-footer-socials {
           display: flex;
           align-items: center;
           gap: 8px;
         }
-        .footer-brand-section h2 span {
-          color: var(--brand-red);
-        }
-        .footer-brand-icon {
+
+        .zb-footer-social {
           display: inline-flex;
-          animation: footerFlame 2s ease-in-out infinite;
-        }
-        @keyframes footerFlame {
-          0%, 100% { transform: scale(1) rotate(0deg); }
-          25% { transform: scale(1.1) rotate(-3deg); }
-          75% { transform: scale(1.05) rotate(3deg); }
-        }
-        .footer-brand-section p {
-          color: #777;
-          font-size: 0.95rem;
-          line-height: 1.7;
-          max-width: 300px;
-        }
-        .footer-col h3 {
-          font-size: 0.85rem;
-          text-transform: uppercase;
-          letter-spacing: 1.5px;
-          color: #666;
-          margin-bottom: 20px;
-          font-weight: 600;
-          position: relative;
-          display: inline-block;
-        }
-        .footer-col h3::after {
-          content: '';
-          position: absolute;
-          bottom: -4px;
-          left: 0;
-          width: 24px;
-          height: 2px;
-          background: var(--brand-red);
-          border-radius: 2px;
-          transition: width 0.3s var(--ease-premium);
-        }
-        .footer-col:hover h3::after {
           width: 40px;
-        }
-        .footer-link {
-          display: flex;
-          align-items: center;
-          gap: 6px;
-          color: #999;
-          text-decoration: none;
-          padding: 7px 0;
-          font-size: 0.92rem;
-          transition: all 0.3s var(--ease-premium);
-          position: relative;
-          width: fit-content;
-        }
-        .footer-link .link-arrow {
-          opacity: 0;
-          transform: translateX(-6px);
-          transition: all 0.3s var(--ease-premium);
-          color: var(--brand-red);
-        }
-        .footer-link:hover {
-          color: #fff;
-          padding-left: 4px;
-        }
-        .footer-link:hover .link-arrow {
-          opacity: 1;
-          transform: translateX(0);
-        }
-        .footer-link::before {
-          content: '';
-          position: absolute;
-          bottom: 4px;
-          left: 0;
-          width: 0;
-          height: 1px;
-          background: var(--brand-red);
-          transition: width 0.3s var(--ease-premium);
-        }
-        .footer-link:hover::before {
-          width: 100%;
-        }
-        .footer-bottom {
-          max-width: 1400px;
-          width: 92%;
-          margin: 40px auto 0;
-          padding-top: 24px;
-          border-top: 1px solid rgba(255,255,255,0.06);
-          display: flex;
-          justify-content: space-between;
-          align-items: center;
-          flex-wrap: wrap;
-          gap: 12px;
-          position: relative;
-          z-index: 1;
-        }
-        .footer-bottom p {
-          color: #555;
-          font-size: 0.85rem;
-          display: flex;
-          align-items: center;
-          gap: 4px;
-        }
-        .footer-bottom p .brand-dot {
-          color: var(--brand-red);
-        }
-        .footer-socials {
-          display: flex;
-          gap: 10px;
-        }
-        .footer-social-btn {
-          width: 38px;
-          height: 38px;
-          border-radius: 50%;
-          background: rgba(255,255,255,0.06);
-          display: flex;
+          height: 40px;
           align-items: center;
           justify-content: center;
-          font-size: 0.9rem;
-          transition: all 0.35s var(--ease-premium);
-          cursor: pointer;
-          border: none;
-          color: #888;
-          position: relative;
-          overflow: hidden;
-        }
-        .footer-social-btn::before {
-          content: '';
-          position: absolute;
-          inset: 0;
+          border: 1px solid rgba(255, 255, 255, 0.12);
           border-radius: 50%;
-          background: linear-gradient(135deg, var(--brand-red), #ff6b7a);
-          opacity: 0;
-          transition: opacity 0.35s var(--ease-premium);
+          outline: 2px solid transparent;
+          outline-offset: 3px;
+          background: rgba(255, 255, 255, 0.06);
+          color: #ddd6d2;
+          transition: background-color 180ms ease, border-color 180ms ease, color 180ms ease, box-shadow 220ms ease;
         }
-        .footer-social-btn:hover {
+
+        .zb-footer-social:hover {
+          border-color: rgba(247, 55, 79, 0.72);
+          background: var(--brand-red);
           color: #fff;
-          transform: translateY(-3px);
+          box-shadow: 0 10px 24px rgba(247, 55, 79, 0.22);
         }
-        .footer-social-btn:hover::before {
-          opacity: 1;
+
+        .zb-footer ::selection {
+          background: rgba(247, 55, 79, 0.78);
+          color: #fff;
         }
-        .footer-social-btn svg {
-          position: relative;
-          z-index: 1;
-        }
-        @media (max-width: 768px) {
-          .footer-inner {
+
+        @media (max-width: 1040px) {
+          .zb-footer-top {
             grid-template-columns: 1fr;
-            text-align: center;
           }
-          .footer-brand-section p {
-            max-width: 100%;
+
+          .zb-footer-newsletter {
+            max-width: 520px;
           }
-          .footer-col h3::after {
-            left: 50%;
-            transform: translateX(-50%);
+        }
+
+        @media (max-width: 720px) {
+          .zb-footer {
+            padding-top: 48px;
           }
-          .footer-link {
-            justify-content: center;
-            width: 100%;
+
+          .zb-footer-shell {
+            width: min(90%, 1440px);
           }
-          .footer-link .link-arrow {
-            display: none;
+
+          .zb-footer-nav {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 38px 24px;
           }
-          .footer-bottom {
+
+          .zb-footer-brand {
+            --zb-wordmark-size: clamp(4.4rem, 20vw, 8.6rem);
+            justify-content: flex-start;
+          }
+
+          .zb-footer-bottom {
+            align-items: flex-start;
             flex-direction: column;
-            text-align: center;
           }
-          .footer-socials {
-            justify-content: center;
+        }
+
+        @media (max-width: 430px) {
+          .zb-footer-nav {
+            grid-template-columns: 1fr 1fr;
+            gap: 34px 18px;
           }
-          .footer-link:hover {
-            padding-left: 0;
+
+          .zb-footer-brand {
+            --zb-wordmark-size: clamp(3.75rem, 19vw, 5rem);
+            gap: 8px;
+          }
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+          .zb-footer *,
+          .zb-footer *::before,
+          .zb-footer *::after {
+            scroll-behavior: auto !important;
+            transition-duration: 0.01ms !important;
+            animation-duration: 0.01ms !important;
+            animation-iteration-count: 1 !important;
           }
         }
       `}</style>
 
-      <footer className="site-footer">
-        <div className="footer-inner">
-          <div className="footer-brand-section">
-            <h2>
-              <span className="footer-brand-icon"><Flame size={22} color="var(--brand-red)" /></span>
-              Zing<span>Bite</span>
-            </h2>
-            <p>Delivering happiness and delicious food to your door. Fresh, fast, and always satisfying.</p>
+      <motion.footer
+        className="zb-footer"
+        variants={footerContainer}
+        initial={reduceMotion ? false : 'hidden'}
+        whileInView="visible"
+        viewport={{ once: true, amount: 0.18 }}
+      >
+        <div className="zb-footer-shell">
+          <div className="zb-footer-top">
+            <motion.section className="zb-footer-newsletter" variants={riseItem} aria-labelledby="footer-newsletter-title">
+              <h2 id="footer-newsletter-title">Good food travels fast. So do the best updates.</h2>
+              <p>Get fresh restaurant drops, local favorites, and offers worth opening.</p>
+              <form className="zb-footer-form" onSubmit={handleSubmit}>
+                <label className="sr-only" htmlFor="footer-email">Email address</label>
+                <input
+                  className="zb-footer-input"
+                  id="footer-email"
+                  name="email"
+                  type="email"
+                  autoComplete="email"
+                  placeholder="Enter your email"
+                  required
+                />
+                <motion.button className="zb-footer-submit" type="submit" whileTap={pressMotion}>
+                  <span>Subscribe</span>
+                  <FaArrowRight aria-hidden="true" />
+                </motion.button>
+              </form>
+            </motion.section>
+
+            <motion.nav className="zb-footer-nav" variants={footerContainer} aria-label="Footer navigation">
+              {footerColumns.map((column) => (
+                <motion.div className="zb-footer-column" key={column.title} variants={riseItem}>
+                  <h3>{column.title}</h3>
+                  <ul>
+                    {column.links.map((link) => (
+                      <li key={link.label}>
+                        <Link className="zb-footer-link" to={link.to}>
+                          <span>{link.label}</span>
+                          <FaArrowRight aria-hidden="true" />
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                </motion.div>
+              ))}
+            </motion.nav>
           </div>
-          <div className="footer-col">
-            <h3>Company</h3>
-            <Link to="/about-us" className="footer-link">
-              About Us <ArrowUpRight size={12} className="link-arrow" />
-            </Link>
-            <Link to="/careers" className="footer-link">
-              Careers <ArrowUpRight size={12} className="link-arrow" />
-            </Link>
-            <Link to="/team" className="footer-link">
-              Team <ArrowUpRight size={12} className="link-arrow" />
-            </Link>
-            <Link to="/blog" className="footer-link">
-              Blog <ArrowUpRight size={12} className="link-arrow" />
-            </Link>
-          </div>
-          <div className="footer-col">
-            <h3>Support</h3>
-            <Link to="/help-faq" className="footer-link">
-              Help &amp; FAQ <ArrowUpRight size={12} className="link-arrow" />
-            </Link>
-            <Link to="/contact-us" className="footer-link">
-              Contact Us <ArrowUpRight size={12} className="link-arrow" />
-            </Link>
-            <Link to="/partner-with-us" className="footer-link">
-              Partner With Us <ArrowUpRight size={12} className="link-arrow" />
-            </Link>
-            <Link to="/ride-with-us" className="footer-link">
-              Ride With Us <ArrowUpRight size={12} className="link-arrow" />
-            </Link>
-          </div>
-          <div className="footer-col">
-            <h3>Legal</h3>
-            <Link to="/terms" className="footer-link">
-              Terms &amp; Conditions <ArrowUpRight size={12} className="link-arrow" />
-            </Link>
-            <Link to="/privacy" className="footer-link">
-              Privacy Policy <ArrowUpRight size={12} className="link-arrow" />
-            </Link>
-            <Link to="/cookies" className="footer-link">
-              Cookie Policy <ArrowUpRight size={12} className="link-arrow" />
-            </Link>
-            <Link to="/refunds" className="footer-link">
-              Refund Policy <ArrowUpRight size={12} className="link-arrow" />
-            </Link>
-          </div>
+
+          <motion.div className="zb-footer-brand" variants={brandItem} role="img" aria-label="ZingBite">
+            <span className="zb-footer-logo-wrap" aria-hidden="true">
+              <Flame className="zb-footer-brand-mark" strokeWidth={1.7} />
+              <Flame className="zb-footer-brand-mark zb-footer-brand-mark-shimmer" strokeWidth={1.7} />
+            </span>
+            <span className="zb-footer-wordmark" aria-hidden="true">
+              <span className="zb-footer-wordmark-zing" data-text="Zing">Zing</span>
+              <span className="zb-footer-wordmark-bite" data-text="Bite">Bite</span>
+            </span>
+          </motion.div>
+
+          <motion.div className="zb-footer-bottom" variants={riseItem}>
+            <p>&copy; 2026 ZingBite. Fresh, fast, and made for food lovers.</p>
+            <div className="zb-footer-socials" aria-label="ZingBite social links">
+              {socialLinks.map((link) => {
+                const Icon = link.icon;
+
+                return (
+                  <motion.a
+                    className="zb-footer-social"
+                    key={link.label}
+                    href={link.href}
+                    target="_blank"
+                    rel="noreferrer"
+                    aria-label={link.label}
+                    whileHover={reduceMotion ? undefined : { y: -3, scale: 1.04 }}
+                    whileTap={pressMotion}
+                  >
+                    <Icon aria-hidden="true" />
+                  </motion.a>
+                );
+              })}
+            </div>
+          </motion.div>
         </div>
-        <div className="footer-bottom">
-          <p>&copy; 2026 ZingBite. Made with <Heart size={13} fill="var(--brand-red)" color="var(--brand-red)" style={{ display:'inline' }} /> for food lovers</p>
-          <div className="footer-socials">
-            <button type="button" className="footer-social-btn" aria-label="Website" onClick={() => window.open('https://zingbite.com', '_blank')}><Globe size={15} /></button>
-            <button type="button" className="footer-social-btn" aria-label="Chat" onClick={() => window.open('https://wa.me/918044556677', '_blank')}><MessageCircle size={15} /></button>
-            <button type="button" className="footer-social-btn" aria-label="Instagram" onClick={() => window.open('https://instagram.com/zingbite', '_blank')}><Camera size={15} /></button>
-            <button type="button" className="footer-social-btn" aria-label="LinkedIn" onClick={() => window.open('https://linkedin.com/company/zingbite', '_blank')}><Briefcase size={15} /></button>
-          </div>
-        </div>
-      </footer>
+      </motion.footer>
     </>
   );
 };

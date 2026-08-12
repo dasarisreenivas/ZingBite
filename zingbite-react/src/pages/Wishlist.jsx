@@ -5,7 +5,6 @@ import {
   AlertCircle,
   ChevronRight,
   Heart,
-  Minus,
   Plus,
   RefreshCw,
   Search,
@@ -20,6 +19,7 @@ import {
 import { useWishlist } from '../context/WishlistContext';
 import { useCart } from '../context/CartContext';
 import SortDropdown from '../components/SortDropdown';
+import { QuantityStepper } from '../components/ui';
 import { getMenuItemDisplayText, isVegDish } from '../utils/menuDisplay';
 import { WISHLIST_SORT_OPTIONS } from '../constants/sortOptions';
 import '../styles/wishlist.css';
@@ -287,15 +287,15 @@ const Wishlist = () => {
               {entry.isAvailable ? 'Add' : 'Unavailable'}
             </button>
           ) : (
-            <div className="wishlist-qty-control" aria-label={`${entry.title} quantity`}>
-              <button type="button" onClick={() => handleQuantityChange(entry.itemId, entry.quantity - 1)} aria-label="Decrease quantity">
-                <Minus size={14} />
-              </button>
-              <span>{entry.quantity}</span>
-              <button type="button" onClick={() => handleQuantityChange(entry.itemId, entry.quantity + 1)} aria-label="Increase quantity">
-                <Plus size={14} />
-              </button>
-            </div>
+            <QuantityStepper
+              value={entry.quantity}
+              min={0}
+              max={200}
+              incrementDisabled={!entry.isAvailable}
+              label={`quantity for ${entry.title}`}
+              size="compact"
+              onChange={(quantity) => handleQuantityChange(entry.itemId, quantity)}
+            />
           )}
         </div>
       </div>

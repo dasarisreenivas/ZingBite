@@ -1,0 +1,443 @@
+/* FilterPopover.css - Premium Filter Popover UI Styles */
+
+.filter-popover-root {
+  position: relative;
+  display: inline-block;
+}
+
+/* Filter Button (Trigger) */
+.filter-popover-trigger {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 16px;
+  height: 44px;
+  background: var(--background, var(--bg-card, #ffffff));
+  color: var(--foreground, var(--text-primary, #1c1c1c));
+  border: 1px solid var(--border, var(--border-medium, #e0e0e0));
+  border-radius: 13px;
+  font-family: inherit;
+  font-size: 0.9rem;
+  font-weight: 600;
+  cursor: pointer;
+  box-shadow: var(--shadow-sm, 0 2px 8px rgba(0, 0, 0, 0.06));
+  outline: none;
+  user-select: none;
+  transition:
+    background-color 200ms cubic-bezier(0.2, 0.75, 0.25, 1),
+    border-color 200ms cubic-bezier(0.2, 0.75, 0.25, 1),
+    color 200ms cubic-bezier(0.2, 0.75, 0.25, 1),
+    box-shadow 200ms cubic-bezier(0.2, 0.75, 0.25, 1),
+    transform 200ms cubic-bezier(0.2, 0.75, 0.25, 1);
+}
+
+.filter-popover-trigger:hover {
+  transform: translateY(-2px);
+  border-color: var(--primary, var(--brand-red, #F7374F));
+  box-shadow: var(--shadow-md, 0 6px 20px rgba(0, 0, 0, 0.1));
+}
+
+.filter-popover-trigger:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px var(--ring, var(--brand-tint-medium, rgba(247, 55, 79, 0.25))), var(--shadow-sm, 0 2px 8px rgba(0, 0, 0, 0.06));
+}
+
+.filter-popover-trigger.is-active,
+.filter-popover-trigger.is-open {
+  border-color: var(--primary, var(--brand-red, #F7374F));
+  background: var(--brand-tint-soft, rgba(247, 55, 79, 0.04));
+  color: var(--primary, var(--brand-red, #F7374F));
+}
+
+.filter-popover-trigger-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 200ms cubic-bezier(0.2, 0.75, 0.25, 1), color 200ms cubic-bezier(0.2, 0.75, 0.25, 1);
+}
+
+.filter-popover-trigger:hover .filter-popover-trigger-icon {
+  transform: rotate(-5deg) scale(1.05);
+}
+
+.filter-popover-trigger.is-open .filter-popover-trigger-icon {
+  transform: rotate(-12deg) scale(1.05);
+  color: var(--primary, var(--brand-red, #F7374F));
+}
+
+.filter-popover-trigger-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--primary, var(--brand-red, #F7374F));
+  color: var(--primary-foreground, #ffffff);
+  font-size: 0.75rem;
+  font-weight: 700;
+  line-height: 1;
+}
+
+/* Floating Layer Container - NO blur, NO background overlay backdrop */
+.filter-popover-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 3000;
+  pointer-events: none;
+  background: transparent !important;
+}
+
+.filter-popover-layer-dismiss {
+  position: absolute;
+  inset: 0;
+  pointer-events: auto;
+  background: transparent !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+/* Main Floating Popover Box */
+.filter-popover-box {
+  position: fixed;
+  pointer-events: auto;
+  z-index: 3001;
+  width: 360px;
+  max-width: calc(100vw - 32px);
+  background: var(--background, var(--bg-card, #ffffff));
+  color: var(--foreground, var(--text-primary, #1c1c1c));
+  border: 1px solid var(--border, var(--border-medium, #e0e0e0));
+  border-radius: 26px;
+  box-shadow:
+    0 20px 48px -10px rgba(0, 0, 0, 0.18),
+    0 8px 24px -4px rgba(0, 0, 0, 0.08);
+  overflow: hidden;
+  transform-origin: top right;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  outline: none;
+}
+
+/* Popover Content Layout */
+.filter-popover-content {
+  display: flex;
+  flex-direction: column;
+  padding: 22px;
+  gap: 18px;
+  max-height: min(600px, 80vh);
+  overflow-y: auto;
+}
+
+.filter-popover-content::-webkit-scrollbar {
+  width: 5px;
+}
+
+.filter-popover-content::-webkit-scrollbar-thumb {
+  background: var(--border, var(--border-medium, #e0e0e0));
+  border-radius: 999px;
+}
+
+/* Header */
+.filter-popover-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--border, var(--border-light, #f0f0f0));
+}
+
+.filter-popover-header-title {
+  margin: 0;
+  font-family: 'Outfit', 'Inter', sans-serif;
+  font-size: 1.15rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  color: var(--foreground, var(--text-primary, #1c1c1c));
+}
+
+.filter-popover-header-subtitle {
+  margin: 2px 0 0 0;
+  font-size: 0.78rem;
+  color: var(--muted-foreground, var(--text-secondary, #696969));
+  font-weight: 500;
+}
+
+.filter-popover-close-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: var(--bg-surface, #f8f9fa);
+  color: var(--muted-foreground, var(--text-secondary, #696969));
+  cursor: pointer;
+  transition: background-color 150ms ease, color 150ms ease, transform 150ms ease;
+}
+
+.filter-popover-close-btn:hover {
+  background: var(--brand-tint-medium, rgba(247, 55, 79, 0.1));
+  color: var(--primary, var(--brand-red, #F7374F));
+  transform: scale(1.08);
+}
+
+.filter-popover-close-btn:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px var(--ring, var(--brand-red, #F7374F));
+}
+
+/* Sections */
+.filter-popover-sections {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.filter-popover-section {
+  border: none;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.filter-popover-section-label {
+  padding: 0 2px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--muted-foreground, var(--text-muted, #9e9e9e));
+}
+
+/* Filter Option Row */
+.filter-popover-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 10px;
+  border-radius: 11px;
+  cursor: pointer;
+  user-select: none;
+  background: transparent;
+  transition:
+    background-color 160ms ease,
+    transform 160ms cubic-bezier(0.2, 0.75, 0.25, 1);
+}
+
+.filter-popover-row:hover {
+  background-color: var(--brand-tint-soft, var(--bg-surface-hover, rgba(0, 0, 0, 0.03)));
+  transform: translateX(4px);
+}
+
+.filter-popover-row-text {
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--foreground, var(--text-primary, #1c1c1c));
+  transition: color 160ms ease;
+}
+
+.filter-popover-row:hover .filter-popover-row-text {
+  color: var(--foreground, var(--text-primary, #1c1c1c));
+}
+
+/* Custom Checkbox */
+.filter-popover-checkbox {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 6px;
+  border: 1.8px solid var(--border, var(--border-medium, #e0e0e0));
+  background: var(--background, var(--bg-card, #ffffff));
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
+  transition:
+    background-color 200ms ease,
+    border-color 200ms ease,
+    box-shadow 200ms ease,
+    transform 180ms ease;
+  flex-shrink: 0;
+}
+
+.filter-popover-row:hover .filter-popover-checkbox {
+  border-color: var(--primary, var(--brand-red, #F7374F));
+}
+
+.filter-popover-checkbox.is-checked {
+  background: var(--primary, var(--brand-red, #F7374F));
+  border-color: var(--primary, var(--brand-red, #F7374F));
+  box-shadow: 0 0 8px var(--brand-tint-medium, rgba(247, 55, 79, 0.25));
+}
+
+.filter-popover-check-icon {
+  color: var(--primary-foreground, #ffffff);
+  width: 13px;
+  height: 13px;
+  stroke-width: 3px;
+}
+
+.filter-popover-input {
+  position: absolute;
+  opacity: 0;
+  width: 0;
+  height: 0;
+  margin: 0;
+  pointer-events: none;
+}
+
+/* Footer / Action Area */
+.filter-popover-footer {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding-top: 14px;
+  border-top: 1px solid var(--border, var(--border-light, #f0f0f0));
+  margin-top: 4px;
+}
+
+/* Reset Button */
+.filter-popover-reset-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 44px;
+  padding: 0 14px;
+  border-radius: 11px;
+  background: var(--background, var(--bg-card, #ffffff));
+  border: 1px solid var(--border, var(--border-medium, #e0e0e0));
+  color: var(--muted-foreground, var(--text-secondary, #696969));
+  font-family: inherit;
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+  user-select: none;
+  white-space: nowrap;
+  transition:
+    background-color 180ms ease,
+    border-color 180ms ease,
+    color 180ms ease,
+    transform 180ms ease;
+}
+
+.filter-popover-reset-btn:hover {
+  background: var(--brand-tint-soft, rgba(247, 55, 79, 0.04));
+  border-color: var(--primary, var(--brand-red, #F7374F));
+  color: var(--primary, var(--brand-red, #F7374F));
+  transform: translateY(-1px);
+}
+
+.filter-popover-reset-btn:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px var(--ring, var(--brand-red, #F7374F));
+}
+
+.filter-popover-reset-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 250ms ease;
+}
+
+.filter-popover-reset-btn:hover .filter-popover-reset-icon {
+  transform: rotate(-45deg);
+}
+
+.filter-popover-reset-btn.is-spinning .filter-popover-reset-icon {
+  transform: rotate(-360deg);
+  transition: transform 400ms cubic-bezier(0.2, 0.75, 0.25, 1);
+}
+
+/* Apply Button */
+.filter-popover-apply-btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 1;
+  height: 44px;
+  padding: 0 20px;
+  border-radius: 15px;
+  border: none;
+  background: var(--primary, var(--brand-red, #F7374F));
+  color: var(--primary-foreground, #ffffff);
+  font-family: inherit;
+  font-size: 0.92rem;
+  font-weight: 700;
+  cursor: pointer;
+  user-select: none;
+  overflow: hidden;
+  box-shadow: 0 4px 14px var(--brand-tint-medium, rgba(247, 55, 79, 0.3));
+  transition:
+    background-color 200ms ease,
+    box-shadow 200ms ease,
+    transform 180ms cubic-bezier(0.2, 0.75, 0.25, 1);
+}
+
+.filter-popover-apply-btn:hover {
+  transform: translateY(-2px);
+  background: var(--brand-red-hover, #e02f43);
+  box-shadow: 0 6px 20px var(--brand-tint-medium, rgba(247, 55, 79, 0.4));
+}
+
+.filter-popover-apply-btn:active {
+  transform: scale(0.98);
+}
+
+.filter-popover-apply-btn:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px var(--ring, var(--brand-red, #F7374F));
+}
+
+/* Diagonal Shine Sweep Effect on Apply Button */
+.filter-popover-apply-shine {
+  position: absolute;
+  top: 0;
+  left: -100%;
+  width: 60%;
+  height: 100%;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(255, 255, 255, 0.35) 50%,
+    transparent 100%
+  );
+  transform: skewX(-20deg);
+  pointer-events: none;
+}
+
+.filter-popover-apply-btn:hover .filter-popover-apply-shine {
+  animation: filterApplyShine 600ms ease-in-out 1;
+}
+
+@keyframes filterApplyShine {
+  0% {
+    left: -100%;
+  }
+  100% {
+    left: 180%;
+  }
+}
+
+/* Reduced Motion Accessibility */
+@media (prefers-reduced-motion: reduce) {
+  .filter-popover-trigger,
+  .filter-popover-trigger-icon,
+  .filter-popover-box,
+  .filter-popover-row,
+  .filter-popover-checkbox,
+  .filter-popover-reset-btn,
+  .filter-popover-reset-icon,
+  .filter-popover-apply-btn {
+    transition: none !important;
+    transform: none !important;
+    animation: none !important;
+  }
+}

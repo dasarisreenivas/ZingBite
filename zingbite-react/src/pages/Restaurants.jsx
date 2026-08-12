@@ -12,6 +12,7 @@ import {
   UtensilsCrossed
 } from 'lucide-react';
 import SortDropdown from '../components/SortDropdown';
+import { FilterPopover } from '../components/FilterPopover';
 import {
   formatDeliveryTime,
   formatRating,
@@ -108,6 +109,7 @@ export default function Restaurants() {
   const [sortBy, setSortBy] = useState('default');
   const [coords, setCoords] = useState(null);
   const [homeCustomerCoords, setHomeCustomerCoords] = useState(null);
+  const [appliedPopoverFilters, setAppliedPopoverFilters] = useState([]);
 
   useEffect(() => {
     if (!navigator.geolocation) return undefined;
@@ -160,14 +162,30 @@ export default function Restaurants() {
         const name = (restaurant.restaurantName || '').toLowerCase();
         const matchesCuisine = selectedCuisine === 'All' || cuisine.includes(selectedCuisine.toLowerCase());
         const matchesQuery = !query || cuisine.includes(query) || name.includes(query);
-        return matchesCuisine && matchesQuery;
+        if (!matchesCuisine || !matchesQuery) return false;
+
+        if (appliedPopoverFilters.length > 0) {
+          const rating = Number(restaurant.rating || 0);
+          const minutes = getDeliveryMinutes(restaurant.deliveryTime);
+          const fee = Number(restaurant.deliveryFee ?? 0);
+
+          if (appliedPopoverFilters.includes('4-plus') && rating < 4.0) return false;
+          if (appliedPopoverFilters.includes('4-5-plus') && rating < 4.5) return false;
+          if (appliedPopoverFilters.includes('fast-delivery') && minutes > 30) return false;
+          if (appliedPopoverFilters.includes('free-delivery') && fee > 0 && !restaurant.freeDelivery) return false;
+          if (appliedPopoverFilters.includes('offers') && !restaurant.offer && !restaurant.discount) return false;
+          if (appliedPopoverFilters.includes('top-rated') && rating < 4.5) return false;
+          if (appliedPopoverFilters.includes('best-seller') && !restaurant.isBestSeller) return false;
+        }
+
+        return true;
       })
       .sort((a, b) => {
         if (sortBy === 'rating') return Number(b.rating || 0) - Number(a.rating || 0);
         if (sortBy === 'time') return getDeliveryMinutes(a.deliveryTime) - getDeliveryMinutes(b.deliveryTime);
         return 0;
       });
-  }, [restaurants, selectedCuisine, sortBy, debouncedSearchQuery]);
+  }, [restaurants, selectedCuisine, sortBy, debouncedSearchQuery, appliedPopoverFilters]);
 
   return (
     <div className="restaurants-page">
@@ -509,6 +527,10 @@ export default function Restaurants() {
               aria-label="Search restaurants or cuisines"
             />
           </label>
+          <FilterPopover
+            value={appliedPopoverFilters}
+            onApply={setAppliedPopoverFilters}
+          />
           <SortDropdown
             value={sortBy}
             onChange={setSortBy}

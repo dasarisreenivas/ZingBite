@@ -1,6 +1,7 @@
 import { useCallback, useContext, useEffect, useRef, useState, useMemo } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import axios from 'axios';
+import { motion, useReducedMotion } from 'motion/react';
 import { 
   ArrowRight, Flame, Search, ShieldCheck, Star, Truck, UtensilsCrossed, Zap,
   MapPin, Clock, Award, Users, Sparkles, Smartphone, AlertTriangle,
@@ -26,7 +27,7 @@ import { CategoryRail } from '../components/home/CategoryRail';
 import { CategoryCartOverlays, CategoryMenuSheet } from '../components/home/CategoryMenuSheet';
 import { RESTAURANT_SORT_OPTIONS } from '../constants/sortOptions';
 
-const HERO_IMAGE = 'https://images.unsplash.com/photo-1543353071-10c8ba85a904?q=80&w=2200&auto=format&fit=crop';
+const HERO_IMAGE = 'https://images.unsplash.com/photo-1504674900247-0877df9cc836?q=85&w=2400&auto=format&fit=crop';
 const RESTAURANT_FALLBACK_IMAGE = 'https://images.unsplash.com/photo-1504674900247-0877df9cc836?q=80&w=2070&auto=format&fit=crop';
 const CATEGORY_DISH_FALLBACK_IMAGE = 'https://images.unsplash.com/photo-1546069901-ba9599a7e63c?q=80&w=1200&auto=format&fit=crop';
 const PUBLIC_ASSET_BASE = import.meta.env.BASE_URL || '/';
@@ -48,6 +49,66 @@ const PROMO_POSTER_IMAGES = [
   'https://images.unsplash.com/photo-1551024601-bec78aea704b?q=80&w=1400&auto=format&fit=crop'
 ];
 const RESTAURANT_PAGE_SIZE = 8;
+
+const heroSequence = {
+  hidden: {},
+  visible: {
+    transition: {
+      delayChildren: 0.08,
+      staggerChildren: 0.1,
+    },
+  },
+};
+
+const heroCopy = {
+  hidden: { opacity: 0, y: 24, filter: 'blur(10px)' },
+  visible: {
+    opacity: 1,
+    y: 0,
+    filter: 'blur(0px)',
+    transition: { duration: 0.64, ease: [0.16, 1, 0.3, 1] },
+  },
+};
+
+const heroBackdrop = {
+  hidden: { scale: 1.09 },
+  visible: {
+    scale: 1,
+    transition: { duration: 1.1, ease: [0.16, 1, 0.3, 1] },
+  },
+};
+
+const heroRider = {
+  hidden: { opacity: 0, x: 70, scale: 0.94, filter: 'blur(10px)' },
+  visible: {
+    opacity: 1,
+    x: 0,
+    scale: 1,
+    filter: 'blur(0px)',
+    transition: { duration: 0.78, ease: [0.16, 1, 0.3, 1] },
+  },
+};
+
+const heroFeatures = {
+  hidden: {},
+  visible: {
+    transition: {
+      delayChildren: 0.14,
+      staggerChildren: 0.08,
+    },
+  },
+};
+
+const heroFeature = {
+  hidden: { opacity: 0, y: 18, rotateX: 14, scale: 0.97 },
+  visible: {
+    opacity: 1,
+    y: 0,
+    rotateX: 0,
+    scale: 1,
+    transition: { duration: 0.48, ease: [0.16, 1, 0.3, 1] },
+  },
+};
 
 // Particles background component
 function Particles() {
@@ -140,6 +201,7 @@ const DEFAULT_SDUI_CONFIG = {
 
 const Home = () => {
   const navigate = useNavigate();
+  const reduceMotion = useReducedMotion();
   const { user } = useContext(AuthContext);
   const {
     addToCart,
@@ -469,51 +531,72 @@ const Home = () => {
 
   const renderHeroBanner = (props) => {
     return (
-      <section className="home-hero" ref={heroRef}>
+      <motion.section
+        className="home-hero"
+        ref={heroRef}
+        variants={heroSequence}
+        initial={reduceMotion ? false : 'hidden'}
+        animate="visible"
+      >
         <Particles />
-        <div className="home-hero-bg" style={{
-          transform: `scale(1.05) translateY(${parallaxOffset}px)`
-        }} />
-        <div className="hero-content">
-          <div className="hero-tag"><Flame size={16} /> Fresh meals, fast routes</div>
-          <h2 className="hero-title">
-            {props.title ? (
-              <>
-                {props.title.split(',')[0]}
-                {props.title.includes(',') && (
-                  <>
-                    ,<br />
-                    <span className="highlight">{props.title.split(',')[1]}</span>
-                  </>
-                )}
-              </>
-            ) : (
-              <>
-                Your food,{' '}
-                <span className="highlight">delivered with love</span>
-                <br />right on time.
-              </>
-            )}
-          </h2>
-          <p className="hero-subtitle">
-            {props.subtitle || 'Explore trusted local restaurants, order in a few taps, and track every step from kitchen prep to doorstep delivery.'}
-          </p>
-          <div className="hero-actions">
-            <a href="#restaurants" className="hero-btn primary">
-              Explore restaurants <ArrowRight size={17} />
-            </a>
-            <Link to="/track-order" className="hero-btn secondary">
-              <MapPin size={16} /> Track an order
-            </Link>
-          </div>
-          <div className="hero-chips">
-            <div className="hero-chip"><Zap size={16} /> Fast checkout</div>
-            <div className="hero-chip"><Truck size={16} /> Live delivery updates</div>
-            <div className="hero-chip"><UtensilsCrossed size={16} /> Local favorites</div>
-            <div className="hero-chip"><ShieldCheck size={16} /> Secure payments</div>
-          </div>
-        </div>
-      </section>
+        <motion.div
+          className={`home-hero-bg ${heroLoaded ? 'is-loaded' : ''}`}
+          style={{ y: reduceMotion ? 0 : parallaxOffset }}
+          variants={heroBackdrop}
+        />
+        <motion.img
+          className="home-hero-rider"
+          src={PROMO_DELIVERY_RIDER}
+          alt=""
+          aria-hidden="true"
+          variants={heroRider}
+        />
+
+        <motion.div className="hero-stage" variants={heroSequence}>
+          <motion.div className="hero-content" variants={heroSequence}>
+            <motion.div className="hero-tag" variants={heroCopy}>
+              <Flame size={16} /> Fresh meals, fast routes
+            </motion.div>
+            <motion.h2 className="hero-title" variants={heroCopy}>
+              {props.title ? (
+                <>
+                  {props.title.split(',')[0]}
+                  {props.title.includes(',') && (
+                    <>
+                      ,<br />
+                      <span className="highlight">{props.title.split(',')[1]}</span>
+                    </>
+                  )}
+                </>
+              ) : (
+                <>
+                  Your food,{' '}
+                  <span className="highlight">delivered with love</span>
+                  <br />right on time.
+                </>
+              )}
+            </motion.h2>
+            <motion.p className="hero-subtitle" variants={heroCopy}>
+              {props.subtitle || 'Explore trusted local restaurants, order in a few taps, and track every step from kitchen prep to doorstep delivery.'}
+            </motion.p>
+            <motion.div className="hero-actions" variants={heroCopy}>
+              <a href="#restaurants" className="hero-btn primary">
+                Explore restaurants <ArrowRight size={17} />
+              </a>
+              <Link to="/track-order" className="hero-btn secondary">
+                <MapPin size={16} /> Track an order
+              </Link>
+            </motion.div>
+          </motion.div>
+
+          <motion.div className="hero-chips" variants={heroFeatures}>
+            <motion.div className="hero-chip" variants={heroFeature}><Zap size={16} /> Fast checkout</motion.div>
+            <motion.div className="hero-chip" variants={heroFeature}><Truck size={16} /> Live delivery updates</motion.div>
+            <motion.div className="hero-chip" variants={heroFeature}><UtensilsCrossed size={16} /> Local favorites</motion.div>
+            <motion.div className="hero-chip" variants={heroFeature}><ShieldCheck size={16} /> Secure payments</motion.div>
+          </motion.div>
+        </motion.div>
+      </motion.section>
     );
   };
 
@@ -1458,119 +1541,175 @@ const Home = () => {
     <>
       <style>{`
         /* ===== HERO SECTION ===== */
-        .home-hero {
+        body .home-hero {
           position: relative;
-          min-height: min(75vh, 660px);
-          padding: 80px 20px;
-          display: flex;
-          align-items: center;
+          min-height: clamp(640px, calc(100svh - 72px), 840px) !important;
+          padding: 0 !important;
           overflow: hidden;
-          background-color: #0d0d0d;
+          isolation: isolate;
+          background: #171011;
           color: #fff;
         }
+
         .home-hero-bg {
           position: absolute;
-          inset: 0;
+          z-index: 0;
+          inset: -5%;
           background-image:
-            linear-gradient(90deg, rgba(0,0,0,0.85) 0%, rgba(0,0,0,0.5) 50%, rgba(0,0,0,0.25) 100%),
             url('${HERO_IMAGE}');
           background-size: cover;
-          background-position: center;
-          transform: scale(1.05);
-          transition: transform 0.1s linear, opacity 0.8s ease;
-          opacity: ${heroLoaded ? 1 : 0};
+          background-position: center 48%;
+          opacity: 0;
+          transform-origin: center;
+          transition: opacity 700ms var(--ease-premium);
+          will-change: transform;
         }
+
+        .home-hero-bg.is-loaded {
+          opacity: 1;
+        }
+
         .home-hero::before {
           content: '';
           position: absolute;
-          inset: 0;
-          background: linear-gradient(180deg, rgba(0,0,0,0) 60%, rgba(247,55,79,0.12) 100%);
-          pointer-events: none;
           z-index: 1;
+          inset: 0;
+          background:
+            linear-gradient(90deg, rgba(17, 10, 11, 0.94) 0%, rgba(17, 10, 11, 0.82) 38%, rgba(17, 10, 11, 0.38) 72%, rgba(17, 10, 11, 0.18) 100%),
+            linear-gradient(180deg, rgba(17, 10, 11, 0.22) 0%, rgba(17, 10, 11, 0.08) 58%, rgba(17, 10, 11, 0.86) 100%);
+          pointer-events: none;
         }
+
         .home-hero::after {
           content: '';
           position: absolute;
-          top: 0;
-          left: 0;
-          right: 0;
-          height: 1px;
-          background: linear-gradient(90deg, transparent, rgba(247,55,79,0.2), transparent);
           z-index: 2;
+          top: -38%;
+          right: -10%;
+          width: min(720px, 58vw);
+          aspect-ratio: 1;
+          border: 1px solid rgba(255, 255, 255, 0.12);
+          border-radius: 50%;
+          background: radial-gradient(circle, rgba(247, 55, 79, 0.12), transparent 68%);
+          pointer-events: none;
         }
-        .hero-content {
-          max-width: 700px;
-          width: min(92%, 1400px);
-          margin: 0 auto;
-          position: relative;
+
+        .home-hero .particles-bg {
+          z-index: 2;
+          opacity: 0.72;
+          mix-blend-mode: screen;
+        }
+
+        .home-hero-rider {
+          position: absolute;
           z-index: 3;
+          right: max(2vw, calc((100vw - 1440px) / 2));
+          bottom: -4%;
+          width: clamp(370px, 39vw, 620px);
+          max-height: 82%;
+          object-fit: contain;
+          object-position: right bottom;
+          pointer-events: none;
+          user-select: none;
+          filter: drop-shadow(0 34px 42px rgba(0, 0, 0, 0.42));
+          transform-origin: right bottom;
+        }
+
+        .hero-stage {
+          position: relative;
+          z-index: 4;
+          display: flex;
+          width: min(90%, 1400px);
+          min-height: inherit;
+          flex-direction: column;
+          justify-content: space-between;
+          gap: clamp(46px, 7vh, 74px);
+          margin: 0 auto;
+          padding: clamp(78px, 12vh, 126px) 0 clamp(30px, 5vh, 50px);
+        }
+
+        .hero-content {
+          position: relative;
+          max-width: 720px;
           text-align: left;
         }
+
         .hero-tag {
           display: inline-flex;
+          min-height: 38px;
           align-items: center;
-          gap: 6px;
-          background: rgba(255,255,255,0.1);
+          gap: 8px;
+          margin-bottom: 22px;
+          border: 1px solid rgba(255, 255, 255, 0.16);
+          border-radius: 999px;
+          background: rgba(20, 12, 13, 0.48);
+          padding: 7px 14px;
           color: #fff;
-          border: 1px solid rgba(255,255,255,0.15);
-          padding: 6px 16px;
-          border-radius: 20px;
-          font-size: 0.85rem;
-          font-weight: 600;
-          margin-bottom: 16px;
-          animation: premiumFadeIn 0.6s var(--ease-premium) both;
+          font-size: 0.82rem;
+          font-weight: 700;
+          box-shadow: 0 12px 32px rgba(0, 0, 0, 0.18);
+          backdrop-filter: blur(12px);
         }
+
+        .hero-tag svg {
+          color: var(--brand-red);
+        }
+
         .hero-title {
-          font-family: 'Outfit', sans-serif;
-          font-size: clamp(2.4rem, 5vw, 3.8rem);
-          font-weight: 800;
-          letter-spacing: -0.5px;
-          line-height: 1.08;
-          margin-bottom: 16px;
-          color: #fff;
-          animation: premiumFadeIn 0.6s var(--ease-premium) 0.1s both;
-        }
-        .hero-title .highlight {
-          background: linear-gradient(135deg, var(--brand-red), #ff8a9e);
-          -webkit-background-clip: text;
-          -webkit-text-fill-color: transparent;
-          background-clip: text;
-        }
-        .hero-subtitle {
-          font-size: 1.05rem;
-          color: rgba(255,255,255,0.75);
-          line-height: 1.65;
-          max-width: 560px;
+          max-width: 12ch;
           margin: 0;
-          animation: premiumFadeIn 0.6s var(--ease-premium) 0.2s both;
+          font-family: 'Outfit', sans-serif;
+          font-size: clamp(3.7rem, 6.4vw, 6rem);
+          font-weight: 800;
+          letter-spacing: -0.04em;
+          line-height: 0.96;
+          color: #fff;
+          text-wrap: balance;
+          text-shadow: 0 18px 48px rgba(0, 0, 0, 0.34);
         }
+
+        .hero-title .highlight {
+          color: var(--brand-red);
+        }
+
+        .hero-subtitle {
+          max-width: 58ch;
+          margin: 24px 0 0;
+          color: rgba(255, 244, 239, 0.8);
+          font-size: clamp(1rem, 1.3vw, 1.12rem);
+          font-weight: 500;
+          line-height: 1.58;
+        }
+
         .hero-actions {
           display: flex;
           flex-wrap: wrap;
           gap: 12px;
-          margin-top: 28px;
-          animation: premiumSlideUp 0.5s var(--ease-premium) 0.3s both;
+          margin-top: 30px;
         }
+
         .hero-btn {
           display: inline-flex;
+          position: relative;
+          overflow: hidden;
+          min-height: 48px;
           align-items: center;
           justify-content: center;
           gap: 8px;
-          min-height: 48px;
-          padding: 0 24px;
           border-radius: 999px;
+          padding: 0 24px;
           font-size: 0.92rem;
           font-weight: 800;
           text-decoration: none;
-          transition: all 0.35s var(--ease-premium);
-          position: relative;
-          overflow: hidden;
+          transition: background-color 220ms ease, border-color 220ms ease, color 220ms ease, transform 240ms var(--ease-premium), box-shadow 240ms ease;
         }
+
         .hero-btn.primary {
           background: linear-gradient(135deg, var(--brand-red), #ff6b7a);
           color: #fff;
-          box-shadow: 0 12px 30px rgba(247,55,79,0.35);
+          box-shadow: 0 12px 30px rgba(247, 55, 79, 0.35);
         }
+
         .hero-btn.primary::after {
           content: '';
           position: absolute;
@@ -1579,49 +1718,89 @@ const Home = () => {
           transform: translateX(-100%);
           transition: transform 0.6s ease;
         }
+
         .hero-btn.primary:hover::after {
           transform: translateX(100%);
         }
+
         .hero-btn.primary:hover {
           transform: translateY(-2px) scale(1.02);
           box-shadow: 0 16px 40px rgba(247,55,79,0.45);
         }
+
         .hero-btn.secondary {
           background: rgba(255,255,255,0.08);
           color: #fff;
           border: 1px solid rgba(255,255,255,0.2);
         }
+
         .hero-btn.secondary:hover {
           background: rgba(255,255,255,0.15);
           transform: translateY(-2px);
           color: #fff;
         }
-        .hero-chips {
-          display: flex;
-          justify-content: flex-start;
-          gap: 10px;
-          flex-wrap: wrap;
-          margin-top: 28px;
-          animation: premiumSlideUp 0.5s var(--ease-premium) 0.4s both;
+
+        .home-hero .hero-btn {
+          min-height: 50px;
+          border-radius: 12px;
+          outline: 2px solid transparent;
+          outline-offset: 3px;
+          padding: 0 22px;
+          font-weight: 700;
         }
+
+        .home-hero .hero-btn.primary svg {
+          transition: transform 220ms var(--ease-premium);
+        }
+
+        .home-hero .hero-btn.primary:hover svg {
+          transform: translateX(3px) rotate(-8deg);
+        }
+
+        .home-hero .hero-btn.secondary {
+          background: rgba(22, 13, 14, 0.38);
+          backdrop-filter: blur(12px);
+        }
+
+        .home-hero .hero-btn:focus-visible {
+          outline-color: #ff8b99;
+        }
+
+        .hero-chips {
+          display: grid;
+          width: min(760px, 100%);
+          grid-template-columns: repeat(4, minmax(0, 1fr));
+          gap: 14px;
+          transform-style: preserve-3d;
+        }
+
         .hero-chip {
           display: flex;
+          min-height: 52px;
           align-items: center;
-          gap: 6px;
-          background: rgba(255,255,255,0.06);
-          border: 1px solid rgba(255,255,255,0.1);
-          padding: 8px 16px;
-          border-radius: 30px;
-          font-size: 0.85rem;
-          font-weight: 500;
-          color: rgba(255,255,255,0.85);
-          transition: all 0.35s var(--ease-premium);
+          gap: 9px;
+          border-radius: 12px;
+          background: rgba(18, 11, 12, 0.5);
+          padding: 10px 12px;
+          color: rgba(255, 246, 242, 0.9);
           cursor: default;
+          font-size: 0.8rem;
+          font-weight: 650;
+          box-shadow: 0 12px 34px rgba(0, 0, 0, 0.18);
+          backdrop-filter: blur(12px);
+          transition: background-color 200ms ease, color 200ms ease, transform 220ms var(--ease-premium), box-shadow 220ms ease;
         }
+
+        .hero-chip svg {
+          flex: 0 0 auto;
+          color: #ff7b8c;
+        }
+
         .hero-chip:hover {
-          background: rgba(255,255,255,0.12);
+          background: rgba(255,255,255,0.14);
           transform: translateY(-3px);
-          box-shadow: 0 8px 24px rgba(0,0,0,0.15);
+          color: #fff;
+          box-shadow: 0 16px 34px rgba(0,0,0,0.24);
         }
 
         /* ===== STATS BAR ===== */
@@ -4134,12 +4313,57 @@ const Home = () => {
           }
         }
 
+        @media (max-width: 1040px) {
+          .home-hero-rider {
+            right: -8%;
+            width: min(54vw, 520px);
+            opacity: 0.76;
+          }
+          .hero-content { max-width: 620px; }
+          .hero-title { max-width: 11ch; }
+          .hero-chips {
+            width: min(540px, 100%);
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+          }
+        }
+
         @media (max-width: 768px) {
-          .home-hero { padding: 40px 16px 32px; min-height: 70vh; }
-          .hero-title { font-size: 2rem; }
-          .hero-content { text-align: center; }
-          .hero-subtitle { margin: 0 auto; }
-          .hero-actions, .hero-chips { justify-content: center; }
+          body .home-hero {
+            min-height: max(720px, calc(100svh - 72px)) !important;
+            padding: 0 !important;
+          }
+          .home-hero-bg { background-position: 62% center; }
+          .home-hero::before {
+            background:
+              linear-gradient(90deg, rgba(17, 10, 11, 0.93), rgba(17, 10, 11, 0.58)),
+              linear-gradient(180deg, rgba(17, 10, 11, 0.12) 0%, rgba(17, 10, 11, 0.46) 58%, rgba(17, 10, 11, 0.94) 100%);
+          }
+          .home-hero-rider {
+            right: -20%;
+            bottom: 13%;
+            width: min(76vw, 420px);
+            max-height: 56%;
+            opacity: 0.34;
+          }
+          .hero-stage {
+            width: min(90%, 1400px);
+            gap: 42px;
+            padding: 64px 0 96px;
+          }
+          .hero-content { max-width: 100%; text-align: left; }
+          .hero-tag { margin-bottom: 18px; }
+          .hero-title {
+            max-width: 10ch;
+            font-size: clamp(3rem, 14vw, 4.25rem);
+          }
+          .hero-subtitle { max-width: 36ch; margin: 20px 0 0; }
+          .hero-actions { margin-top: 24px; }
+          .hero-chips {
+            width: 100%;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 10px;
+          }
+          .hero-chip { min-height: 48px; padding: 9px 10px; font-size: 0.76rem; }
           .stats-bar { flex-direction: column; gap: 16px; margin-top: -24px; padding: 20px; }
           .stat-item { justify-content: center; }
           .restaurant-showcase-section { margin-top: 28px; }
@@ -4182,6 +4406,13 @@ const Home = () => {
           .vibe-subtitle { font-size: 1.2rem; }
           .vibe-card-stats { gap: 6px; flex-wrap: wrap; }
           .vibe-card-stats span { min-height: 32px; padding: 0 10px; font-size: 0.78rem; }
+        }
+        @media (max-width: 430px) {
+          .hero-stage { padding-top: 52px; }
+          .hero-title { font-size: clamp(2.75rem, 14vw, 3.55rem); }
+          .hero-actions { align-items: stretch; flex-direction: column; }
+          .home-hero .hero-btn { width: 100%; }
+          .hero-chip { align-items: flex-start; line-height: 1.25; }
         }
         @media (max-width: 460px) {
           .category-sheet-header { gap: 12px; }

@@ -7,13 +7,14 @@ import axios from 'axios';
 import { MapPin, CreditCard, Smartphone, Banknote, Truck, Percent, Shield, Lock } from 'lucide-react';
 import { trackEvent } from '../utils/analytics';
 import { getCoordinatePair } from '../utils/restaurantMeta';
+import { QuantityStepper } from '../components/ui';
 
 const NEUTRAL_MAP_CENTER = [20.5937, 78.9629];
 const NEUTRAL_MAP_ZOOM = 5;
 const SELECTED_MAP_ZOOM = 14;
 
 const Checkout = () => {
-  const { cart, clearCart, fetchSurge, fetchCart, coupon } = useCart();
+  const { cart, clearCart, updateQuantity, fetchSurge, fetchCart, coupon } = useCart();
   const { user, updateUser } = React.useContext(AuthContext);
   const navigate = useNavigate();
   const { showAlert } = useModal();
@@ -25,6 +26,9 @@ const Checkout = () => {
   const [manualCity, setManualCity] = useState('');
   const [paying, setPaying] = useState(false);
   const [paymentMethod, setPaymentMethod] = useState('card');
+  const checkoutItems = cart?.items
+    ? (Array.isArray(cart.items) ? cart.items : Object.values(cart.items))
+    : [];
 
   const [leafletLoaded, setLeafletLoaded] = useState(typeof window !== 'undefined' && !!window.L);
   const mapRef = useRef(null);
@@ -470,6 +474,38 @@ const Checkout = () => {
           margin-bottom: 20px;
           border: 1px solid var(--border-light);
         }
+        .chk-items {
+          display: grid;
+          gap: 12px;
+          margin-bottom: 16px;
+          padding-bottom: 16px;
+          border-bottom: 1px solid var(--border-light);
+        }
+        .chk-item-row {
+          display: grid;
+          grid-template-columns: minmax(0, 1fr) auto;
+          align-items: center;
+          gap: 12px;
+        }
+        .chk-item-copy {
+          min-width: 0;
+        }
+        .chk-item-copy strong,
+        .chk-item-copy span {
+          display: block;
+        }
+        .chk-item-copy strong {
+          overflow: hidden;
+          color: var(--text-primary);
+          font-size: 0.88rem;
+          text-overflow: ellipsis;
+          white-space: nowrap;
+        }
+        .chk-item-copy span {
+          margin-top: 2px;
+          color: var(--text-muted);
+          font-size: 0.75rem;
+        }
         .chk-row { display: flex; justify-content: space-between; margin-bottom: 8px; color: var(--text-secondary); font-size: 0.9rem; }
         .chk-divider { border: none; border-top: 1.5px dashed var(--border-light); margin: 12px 0; }
         .chk-total { font-size: 1.2rem; font-weight: 800; color: var(--text-primary); }
@@ -536,6 +572,32 @@ const Checkout = () => {
           </div>
 
           <div className="chk-summary">
+            <div className="chk-items" aria-label="Order item quantities">
+              {checkoutItems.map((item) => {
+                const itemId = item.menuId || item.itemId || item.id;
+                const itemName = item.itemName || item.menuName || item.name || item.menuItem?.menuName || 'Menu item';
+                const quantity = Number(item.quantity || 1);
+                const price = Number(item.price || 0);
+
+                return (
+                  <div className="chk-item-row" key={itemId || itemName}>
+                    <div className="chk-item-copy">
+                      <strong>{itemName}</strong>
+                      <span>&#8377;{price.toFixed(2)} each</span>
+                    </div>
+                    <QuantityStepper
+                      value={quantity}
+                      min={0}
+                      max={200}
+                      size="compact"
+                      label={`quantity for ${itemName}`}
+                      disabled={paying || verifying}
+                      onChange={(nextQuantity) => updateQuantity(itemId, nextQuantity)}
+                    />
+                  </div>
+                );
+              })}
+            </div>
             <div className="chk-row"><span>Item Total</span><span>&#8377;{cart.subtotal.toFixed(2)}</span></div>
              <div className="chk-row">
                <span><Truck size={12} style={{ marginRight: 4, verticalAlign: 'middle' }} /> Delivery Fee</span>

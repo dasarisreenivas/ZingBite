@@ -9,9 +9,7 @@ import {
   BadgePercent,
   ChevronRight,
   CreditCard,
-  Minus,
   Percent,
-  Plus,
   ShieldCheck,
   ShoppingBag,
   ShoppingCart,
@@ -22,6 +20,7 @@ import {
   Users,
   UtensilsCrossed
 } from 'lucide-react';
+import { QuantityStepper } from '../components/ui';
 
 const DEFAULT_DISH_IMAGE = 'https://images.unsplash.com/photo-1546069901-ba9599a7e63c?q=80&w=1200&auto=format&fit=crop';
 const EMPTY_CART_IMAGE = 'https://images.unsplash.com/photo-1565299507177-b0ac66763828?q=80&w=1200&auto=format&fit=crop';
@@ -128,8 +127,6 @@ const cartStyles = `
   .cart-coupon-chip,
   .cart-ai-action,
   .cart-remove-btn,
-  .cart-qty-btn,
-  .cart-split-btn,
   .cart-checkout-btn {
     min-height: 40px;
     border-radius: 8px;
@@ -423,37 +420,6 @@ const cartStyles = `
     flex-wrap: wrap;
   }
 
-  .cart-qty-control {
-    width: 118px;
-    height: 38px;
-    display: grid;
-    grid-template-columns: 38px 1fr 38px;
-    align-items: center;
-    border: 1px solid rgba(96, 178, 70, 0.28);
-    border-radius: 8px;
-    background: var(--bg-card);
-    overflow: hidden;
-  }
-
-  .cart-qty-btn {
-    width: 38px;
-    min-height: 38px;
-    border-radius: 0;
-    color: var(--success);
-    background: transparent;
-  }
-
-  .cart-qty-btn:hover {
-    background: rgba(96, 178, 70, 0.08);
-  }
-
-  .cart-qty-value {
-    text-align: center;
-    color: var(--text-primary);
-    font-size: 0.92rem;
-    font-weight: 900;
-  }
-
   .cart-remove-btn {
     padding: 0 10px;
     min-height: 36px;
@@ -660,43 +626,6 @@ const cartStyles = `
     margin-top: 3px;
   }
 
-  .cart-split-control {
-    width: 126px;
-    height: 40px;
-    display: grid;
-    grid-template-columns: 38px 1fr 38px;
-    align-items: center;
-    border: 1px solid var(--border-medium);
-    border-radius: 8px;
-    background: var(--bg-card);
-    overflow: hidden;
-  }
-
-  .cart-split-btn {
-    width: 38px;
-    min-height: 40px;
-    border-radius: 0;
-    color: var(--text-primary);
-    background: transparent;
-  }
-
-  .cart-split-btn:hover {
-    color: var(--brand-red);
-    background: rgba(247, 55, 79, 0.06);
-  }
-
-  .cart-split-input {
-    width: 100%;
-    min-width: 0;
-    border: 0;
-    outline: 0;
-    text-align: center;
-    color: var(--text-primary);
-    background: transparent;
-    font-size: 0.95rem;
-    font-weight: 900;
-  }
-
   .cart-delivery-meter {
     display: grid;
     gap: 8px;
@@ -828,9 +757,7 @@ const cartStyles = `
   [data-theme="dark"] .cart-secondary-link,
   [data-theme="dark"] .cart-clear-btn,
   [data-theme="dark"] .cart-coupon-chip,
-  [data-theme="dark"] .cart-coupon-field,
-  [data-theme="dark"] .cart-qty-control,
-  [data-theme="dark"] .cart-split-control {
+  [data-theme="dark"] .cart-coupon-field {
     background: #121216;
   }
 
@@ -915,10 +842,6 @@ const cartStyles = `
       flex-direction: column;
     }
 
-    .cart-split-control {
-      width: 100%;
-    }
-
     .cart-coupon-form {
       grid-template-columns: 1fr;
     }
@@ -947,9 +870,6 @@ const cartStyles = `
       width: 100%;
     }
 
-    .cart-qty-control {
-      width: 100%;
-    }
   }
 `;
 
@@ -1041,11 +961,6 @@ const Cart = () => {
       return false;
     }
     return true;
-  };
-
-  const handleSplitInput = (value) => {
-    const nextValue = Number.parseInt(value, 10);
-    setSplitCount(Math.min(20, Math.max(2, Number.isFinite(nextValue) ? nextValue : 2)));
   };
 
   const handleCheckout = () => {
@@ -1186,27 +1101,13 @@ const Cart = () => {
                         {quantity} x &#8377;{formatMoney(price)}
                       </p>
                       <div className="cart-item-actions">
-                        <div className="cart-qty-control" aria-label={`Quantity for ${itemName}`}>
-                          <button
-                            type="button"
-                            className="cart-qty-btn"
-                            aria-label={`Decrease ${itemName}`}
-                            title="Decrease quantity"
-                            onClick={() => updateQuantity(itemId, quantity - 1)}
-                          >
-                            <Minus size={14} />
-                          </button>
-                          <span className="cart-qty-value">{quantity}</span>
-                          <button
-                            type="button"
-                            className="cart-qty-btn"
-                            aria-label={`Increase ${itemName}`}
-                            title="Increase quantity"
-                            onClick={() => updateQuantity(itemId, quantity + 1)}
-                          >
-                            <Plus size={14} />
-                          </button>
-                        </div>
+                        <QuantityStepper
+                          value={quantity}
+                          min={0}
+                          max={200}
+                          label={`quantity for ${itemName}`}
+                          onChange={(nextQuantity) => updateQuantity(itemId, nextQuantity)}
+                        />
                         <button
                           type="button"
                           className="cart-remove-btn"
@@ -1309,35 +1210,14 @@ const Cart = () => {
                       <p>Each share</p>
                       <strong>&#8377;{formatMoney(splitShare)}</strong>
                     </div>
-                    <div className="cart-split-control">
-                      <button
-                        type="button"
-                        className="cart-split-btn"
-                        aria-label="Decrease split count"
-                        title="Decrease split count"
-                        onClick={() => setSplitCount(count => Math.max(2, count - 1))}
-                      >
-                        <Minus size={14} />
-                      </button>
-                      <input
-                        className="cart-split-input"
-                        type="number"
-                        min="2"
-                        max="20"
-                        value={splitCount}
-                        aria-label="Split count"
-                        onChange={event => handleSplitInput(event.target.value)}
-                      />
-                      <button
-                        type="button"
-                        className="cart-split-btn"
-                        aria-label="Increase split count"
-                        title="Increase split count"
-                        onClick={() => setSplitCount(count => Math.min(20, count + 1))}
-                      >
-                        <Plus size={14} />
-                      </button>
-                    </div>
+                    <QuantityStepper
+                      value={splitCount}
+                      min={2}
+                      max={20}
+                      size="compact"
+                      label="people splitting the bill"
+                      onChange={setSplitCount}
+                    />
                   </div>
                 ) : (
                   <button type="button" className="cart-split-toggle" onClick={() => setIsSplitting(true)}>
