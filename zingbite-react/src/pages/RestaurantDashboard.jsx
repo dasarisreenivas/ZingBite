@@ -6075,13 +6075,13 @@ const restaurantAdminStyles = `
 
   /* ── Dark Mode Tokens for Drawer ── */
   [data-theme='dark'] .ra-slide-drawer {
-    background: #111217;
+    background: #1b1c22;
     border: none !important;
     box-shadow: -16px 0 55px rgba(0, 0, 0, 0.55);
   }
 
   [data-theme='dark'] .ra-drawer-body {
-    background: #111217;
+    background: #1b1c22;
     border: none !important;
   }
 
