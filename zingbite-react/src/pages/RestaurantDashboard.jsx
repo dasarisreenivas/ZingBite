@@ -2291,7 +2291,7 @@ const RestaurantDashboard = () => {
                   </svg>
                 </div>
 
-                {/* Top Row: Brand Hero Badge (or Back button) & Neumorphic Close Button */}
+                {/* Top Row: Back button (when in form) & Neumorphic Close Button */}
                 <div className="ra-drawer-hero-top">
                   {drawerScreen !== 'select' ? (
                     <button
@@ -2303,12 +2303,7 @@ const RestaurantDashboard = () => {
                       <ArrowLeft size={15} />
                       <span>{drawerScreen === 'edit_item' ? 'Close' : 'Back'}</span>
                     </button>
-                  ) : (
-                    <div className="ra-drawer-hero-badge">
-                      <span className="ra-drawer-hero-badge-dot" />
-                      <span>Brand Hero</span>
-                    </div>
-                  )}
+                  ) : <div />}
 
                   <button
                     type="button"
@@ -2390,11 +2385,6 @@ const RestaurantDashboard = () => {
                           <ChevronRight size={16} />
                         </div>
                       </button>
-                    </div>
-
-                    <div className="ra-drawer-brand-footer">
-                      <span className="ra-drawer-sparkle-dot">✦</span>
-                      <span>Brand-first drawer experience.</span>
                     </div>
                   </div>
                 ) : drawerScreen === 'item' ? (
@@ -5459,17 +5449,21 @@ const restaurantAdminStyles = `
     }
   }
 
-  /* ── 3. Full-Bleed Red Header (Rectangular, No Borders, Seamless) ── */
+  /* ── 3. Full-Bleed Red Header (Rectangular, Bigger Height, No Borders) ── */
   .ra-drawer-hero-header {
     width: 100%;
+    min-height: 310px;
     position: relative;
     background: linear-gradient(135deg, #DE203B 0%, #EA2B45 45%, #CE1933 100%);
-    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.35);
-    padding: 26px 28px 30px 28px;
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.4);
+    padding: 34px 32px 42px 32px;
     overflow: hidden;
     flex-shrink: 0;
     box-sizing: border-box;
     border: none !important;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
     animation: raHeroEnter 380ms cubic-bezier(0.16, 1, 0.3, 1) both;
   }
 
@@ -5487,16 +5481,16 @@ const restaurantAdminStyles = `
   /* ── 4. Embossed Neumorphic ZingBite Logo (Right Side of Header) ── */
   .ra-drawer-logo-embossed {
     position: absolute;
-    right: 12px;
+    right: 18px;
     top: 50%;
     transform: translateY(-50%);
-    width: 220px;
-    height: 220px;
+    width: 270px;
+    height: 270px;
     pointer-events: none;
     user-select: none;
     opacity: 0.38;
     color: #D81C35;
-    filter: drop-shadow(-3px -3px 5px rgba(255, 140, 160, 0.45)) drop-shadow(4px 6px 14px rgba(70, 0, 10, 0.75));
+    filter: drop-shadow(-3px -3px 5px rgba(255, 140, 160, 0.45)) drop-shadow(4px 6px 16px rgba(70, 0, 10, 0.8));
     animation: raLogoScaleFade 500ms cubic-bezier(0.16, 1, 0.3, 1) both;
   }
 
@@ -5516,40 +5510,15 @@ const restaurantAdminStyles = `
     }
   }
 
-  /* ── 5. Header Top Row: Brand Hero Badge & Neumorphic Close Button (No Borders) ── */
+  /* ── 5. Header Top Row: Back button / Close Button (No Borders) ── */
   .ra-drawer-hero-top {
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 14px;
-    margin-bottom: 22px;
+    margin-bottom: 28px;
     position: relative;
     z-index: 2;
-  }
-
-  /* Brand Hero Badge - Neumorphic Pill (No Borders) */
-  .ra-drawer-hero-badge {
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-    padding: 7px 15px;
-    border-radius: 999px;
-    background: linear-gradient(135deg, rgba(255, 255, 255, 0.16), rgba(0, 0, 0, 0.1));
-    box-shadow: inset 1.5px 1.5px 3px rgba(255, 255, 255, 0.25), inset -1.5px -1.5px 3px rgba(0, 0, 0, 0.3), 2px 3px 8px rgba(90, 0, 12, 0.4);
-    border: none !important;
-    color: #ffffff;
-    font-size: 0.74rem;
-    font-weight: 800;
-    letter-spacing: 0.05em;
-    text-transform: capitalize;
-  }
-
-  .ra-drawer-hero-badge-dot {
-    width: 6px;
-    height: 6px;
-    border-radius: 50%;
-    background: #ffffff;
-    box-shadow: 0 0 6px #ffffff, 0 0 10px rgba(255, 255, 255, 0.9);
   }
 
   /* Back Button inside Header */
@@ -5557,13 +5526,13 @@ const restaurantAdminStyles = `
     display: inline-flex;
     align-items: center;
     gap: 8px;
-    padding: 7px 15px;
+    padding: 8px 16px;
     border-radius: 12px;
     background: linear-gradient(135deg, rgba(255, 255, 255, 0.16), rgba(0, 0, 0, 0.1));
     box-shadow: inset 1.5px 1.5px 3px rgba(255, 255, 255, 0.25), inset -1.5px -1.5px 3px rgba(0, 0, 0, 0.3), 2px 3px 8px rgba(90, 0, 12, 0.4);
     border: none !important;
     color: #ffffff;
-    font-size: 0.82rem;
+    font-size: 0.84rem;
     font-weight: 700;
     cursor: pointer;
     transition: transform 160ms ease, box-shadow 160ms ease;
@@ -5575,8 +5544,8 @@ const restaurantAdminStyles = `
 
   /* Neumorphic Close X Button (No Borders) */
   .ra-drawer-hero-close-btn {
-    width: 44px;
-    height: 44px;
+    width: 48px;
+    height: 48px;
     border-radius: 14px;
     display: flex;
     align-items: center;
@@ -5626,28 +5595,28 @@ const restaurantAdminStyles = `
   .ra-drawer-hero-title-box {
     display: inline-flex;
     flex-direction: column;
-    gap: 4px;
-    padding: 18px 24px;
-    border-radius: 20px;
-    background: linear-gradient(135deg, rgba(255, 255, 255, 0.12) 0%, rgba(0, 0, 0, 0.08) 100%);
-    box-shadow: inset 2px 2px 6px rgba(255, 255, 255, 0.22), inset -2px -2px 6px rgba(90, 0, 12, 0.35), 3px 4px 12px rgba(80, 0, 10, 0.3);
+    gap: 6px;
+    padding: 22px 28px;
+    border-radius: 22px;
+    background: linear-gradient(135deg, rgba(255, 255, 255, 0.14) 0%, rgba(0, 0, 0, 0.08) 100%);
+    box-shadow: inset 2px 2px 6px rgba(255, 255, 255, 0.22), inset -2px -2px 6px rgba(90, 0, 12, 0.35), 3px 4px 14px rgba(80, 0, 10, 0.35);
     border: none !important;
   }
 
   .ra-drawer-hero-title {
     font-family: 'Outfit', sans-serif;
-    font-size: clamp(1.7rem, 3.5vw, 1.95rem);
+    font-size: clamp(1.85rem, 4vw, 2.2rem);
     font-weight: 800;
     color: #ffffff !important;
     margin: 0;
     letter-spacing: -0.02em;
     line-height: 1.15;
-    text-shadow: 0 2px 6px rgba(0, 0, 0, 0.25);
+    text-shadow: 0 2px 8px rgba(0, 0, 0, 0.28);
   }
 
   .ra-drawer-hero-subtitle {
-    font-size: 0.9rem;
-    color: rgba(255, 255, 255, 0.88) !important;
+    font-size: 0.94rem;
+    color: rgba(255, 255, 255, 0.9) !important;
     margin: 0;
     line-height: 1.4;
     font-weight: 500;
