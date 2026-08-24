@@ -5991,10 +5991,16 @@ const restaurantAdminStyles = `
     gap: 8px;
     max-height: 220px;
     overflow-y: auto;
-    padding: 12px;
-    border: 1px solid var(--border-medium);
-    border-radius: 12px;
-    background: var(--bg-surface, rgba(0, 0, 0, 0.02));
+    padding: 14px;
+    border: none !important;
+    border-radius: 16px;
+    background: #13141a;
+    box-shadow: inset 2px 2px 6px rgba(0, 0, 0, 0.6), inset -1px -1px 3px rgba(255, 255, 255, 0.03);
+  }
+
+  [data-theme='light'] .ra-combo-picker {
+    background: #eef1f6;
+    box-shadow: inset 2px 2px 5px rgba(180, 188, 205, 0.55), inset -2px -2px 5px rgba(255, 255, 255, 0.9);
   }
 
   .ra-combo-checkbox-label {
@@ -6003,14 +6009,14 @@ const restaurantAdminStyles = `
     gap: 10px;
     color: var(--text-primary);
     font-size: 0.88rem;
-    padding: 6px 8px;
-    border-radius: 8px;
+    padding: 8px 10px;
+    border-radius: 10px;
     cursor: pointer;
     transition: background 0.15s ease;
   }
 
   .ra-combo-checkbox-label:hover {
-    background: rgba(247, 55, 79, 0.06);
+    background: rgba(247, 55, 79, 0.08);
   }
 
   .ra-combo-checkbox-label input[type="checkbox"] {
@@ -6107,31 +6113,34 @@ const restaurantAdminStyles = `
     }
   }
 
-  /* ── Property Panel Forms 4 Redesign ── */
+  /* ── Property Panel Forms (Borderless Neumorphic UI) ── */
   .ra-property-panel-screen {
-    animation: raFormEnter 350ms cubic-bezier(0.22, 0.80, 0.25, 1) both;
+    animation: raFormEnter 350ms cubic-bezier(0.16, 1, 0.3, 1) both;
     display: flex;
     flex-direction: column;
-    gap: 12px;
-    background: #121216;
-    padding: 22px;
-    border-radius: 18px;
-    border: 1px solid rgba(255, 255, 255, 0.07);
-    box-shadow: 0 12px 36px rgba(0, 0, 0, 0.4);
+    gap: 16px;
+    background: transparent;
+    padding: 0;
+    border: none !important;
+    box-shadow: none;
     box-sizing: border-box;
   }
 
   .ra-property-panel-hint {
-    font-size: 0.83rem;
-    color: #888894;
-    margin: 0 0 6px 2px;
+    font-size: 0.82rem;
+    color: #71717a;
+    margin: 0 0 4px 2px;
     line-height: 1.45;
+  }
+
+  [data-theme='light'] .ra-property-panel-hint {
+    color: #8e95a5;
   }
 
   .ra-property-panel-rows {
     display: flex;
     flex-direction: column;
-    gap: 10px;
+    gap: 12px;
     position: relative;
     z-index: 10;
   }
@@ -6140,77 +6149,95 @@ const restaurantAdminStyles = `
     display: flex;
     align-items: center;
     justify-content: flex-start;
-    padding: 14px 20px;
-    border-radius: 12px;
-    border: 1px solid rgba(255, 255, 255, 0.05);
-    background: #19191e;
+    padding: 16px 20px;
+    border-radius: 18px;
+    border: none !important;
+    outline: none;
+    background: #191b22;
+    box-shadow: 6px 8px 20px rgba(0, 0, 0, 0.45), -3px -3px 10px rgba(255, 255, 255, 0.025);
     cursor: pointer;
     position: relative;
     z-index: 1;
-    transition: all 180ms ease;
-    outline: none;
+    transition: transform 180ms ease, box-shadow 180ms ease, background 180ms ease;
     user-select: none;
   }
 
-  .ra-property-row:hover {
-    background: #1f1f26;
-    border-color: rgba(255, 255, 255, 0.12);
+  [data-theme='light'] .ra-property-row {
+    background: #ffffff;
+    box-shadow: 6px 8px 20px rgba(190, 198, 215, 0.55), -4px -4px 12px rgba(255, 255, 255, 0.95);
   }
 
-  .ra-property-row:focus-visible {
-    box-shadow: 0 0 0 2px var(--brand-red, #F7374F);
+  .ra-property-row:hover {
+    background: #1e212b;
+    transform: translateY(-1px);
+    box-shadow: 8px 10px 24px rgba(0, 0, 0, 0.55), -3px -3px 10px rgba(255, 255, 255, 0.035);
+  }
+
+  [data-theme='light'] .ra-property-row:hover {
+    background: #ffffff;
+    transform: translateY(-1px);
+    box-shadow: 8px 10px 24px rgba(185, 194, 212, 0.7);
   }
 
   .ra-property-row.is-active {
-    border-color: var(--brand-red, #F7374F) !important;
-    background: #21212a !important;
-    box-shadow: 0 0 0 1px var(--brand-red, #F7374F), 0 4px 18px rgba(247, 55, 79, 0.15);
+    background: #20232d !important;
+    box-shadow: 8px 12px 28px rgba(0, 0, 0, 0.6), -2px -2px 8px rgba(255, 255, 255, 0.035);
     z-index: 5;
+  }
+
+  [data-theme='light'] .ra-property-row.is-active {
+    background: #ffffff !important;
+    box-shadow: 8px 12px 26px rgba(185, 194, 212, 0.8);
   }
 
   .ra-property-row.is-dropdown-open {
     z-index: 200 !important;
   }
 
-  .ra-property-row.is-active::before {
-    content: '';
-    position: absolute;
-    left: 0;
-    top: 8px;
-    bottom: 8px;
-    width: 3.5px;
-    background: var(--brand-red, #F7374F);
-    border-radius: 0 4px 4px 0;
-  }
-
   .ra-property-row-left {
     display: flex;
     align-items: center;
     gap: 14px;
-    width: 200px;
+    width: 190px;
     flex-shrink: 0;
   }
 
   .ra-property-icon-box {
+    width: 40px;
+    height: 40px;
+    border-radius: 12px;
     display: flex;
     align-items: center;
     justify-content: center;
-    color: #9ea2ac;
     flex-shrink: 0;
-    transition: transform 180ms ease, color 180ms ease;
+    color: #ffffff;
+    background: linear-gradient(145deg, #222530 0%, #171922 100%);
+    box-shadow: 3px 3px 8px rgba(0, 0, 0, 0.45), -1.5px -1.5px 5px rgba(255, 255, 255, 0.035);
+    border: none !important;
+    transition: transform 180ms ease, box-shadow 180ms ease;
+  }
+
+  [data-theme='light'] .ra-property-icon-box {
+    background: linear-gradient(145deg, #ffffff 0%, #f0f3f8 100%);
+    color: #18181b;
+    box-shadow: 3px 3px 8px rgba(180, 188, 205, 0.5), -2px -2px 5px rgba(255, 255, 255, 0.9);
   }
 
   .ra-property-row:hover .ra-property-icon-box,
   .ra-property-row.is-active .ra-property-icon-box {
-    color: #ffffff;
     transform: scale(1.06);
+    color: var(--brand-red, #F7374F);
   }
 
   .ra-property-label {
-    font-size: 0.95rem;
+    font-size: 0.94rem;
     font-weight: 700;
     color: #ffffff;
-    letter-spacing: -0.2px;
+    letter-spacing: -0.01em;
+  }
+
+  [data-theme='light'] .ra-property-label {
+    color: #18181b;
   }
 
   .ra-property-row-right {
@@ -6232,52 +6259,73 @@ const restaurantAdminStyles = `
     font-weight: 500;
   }
 
+  [data-theme='light'] .ra-property-value-text {
+    color: #18181b;
+  }
+
   .ra-property-value-text.is-placeholder {
-    color: #636674;
-    font-style: normal;
+    color: #52525b;
     font-weight: 400;
+  }
+
+  [data-theme='light'] .ra-property-value-text.is-placeholder {
+    color: #94a3b8;
   }
 
   .ra-property-inline-input {
     width: 100%;
-    max-width: 280px;
-    padding: 7px 12px;
+    max-width: 290px;
+    padding: 9px 14px;
     font-size: 0.92rem;
     font-family: inherit;
     color: #ffffff;
-    background: #121216;
-    border: 1.5px solid var(--brand-red, #F7374F);
-    border-radius: 8px;
+    background: #13141a;
+    box-shadow: inset 2px 2px 5px rgba(0, 0, 0, 0.65), inset -1px -1px 3px rgba(255, 255, 255, 0.03);
+    border: none !important;
+    border-radius: 12px;
     outline: none;
     transition: all 180ms ease;
     text-align: left;
     box-sizing: border-box;
   }
 
+  [data-theme='light'] .ra-property-inline-input {
+    background: #eef1f6;
+    color: #18181b;
+    box-shadow: inset 2px 2px 4px rgba(180, 188, 205, 0.55), inset -2px -2px 4px rgba(255, 255, 255, 0.9);
+  }
+
   .ra-property-inline-input:focus {
-    box-shadow: 0 0 0 3px rgba(247, 55, 79, 0.18);
+    box-shadow: inset 2px 2px 5px rgba(0, 0, 0, 0.7), 0 0 0 2px rgba(247, 55, 79, 0.4);
   }
 
   .ra-property-inline-textarea {
     width: 100%;
     max-width: 320px;
-    padding: 7px 12px;
+    padding: 9px 14px;
     font-size: 0.88rem;
     font-family: inherit;
     color: #ffffff;
-    background: #121216;
-    border: 1.5px solid var(--brand-red, #F7374F);
-    border-radius: 8px;
+    background: #13141a;
+    box-shadow: inset 2px 2px 5px rgba(0, 0, 0, 0.65), inset -1px -1px 3px rgba(255, 255, 255, 0.03);
+    border: none !important;
+    border-radius: 12px;
     outline: none;
     resize: vertical;
-    min-height: 52px;
+    min-height: 54px;
     transition: all 180ms ease;
     text-align: left;
     box-sizing: border-box;
   }
 
+  [data-theme='light'] .ra-property-inline-textarea {
+    background: #eef1f6;
+    color: #18181b;
+    box-shadow: inset 2px 2px 4px rgba(180, 188, 205, 0.55), inset -2px -2px 4px rgba(255, 255, 255, 0.9);
+  }
+
   .ra-property-inline-textarea:focus {
-    box-shadow: 0 0 0 3px rgba(247, 55, 79, 0.18);
+    box-shadow: inset 2px 2px 5px rgba(0, 0, 0, 0.7), 0 0 0 2px rgba(247, 55, 79, 0.4);
   }
 
   .ra-no-spinner::-webkit-outer-spin-button,
@@ -6294,7 +6342,7 @@ const restaurantAdminStyles = `
     display: inline-flex;
     align-items: center;
     gap: 6px;
-    max-width: 280px;
+    max-width: 290px;
     width: 100%;
     justify-content: flex-start;
   }
@@ -6319,13 +6367,20 @@ const restaurantAdminStyles = `
     align-items: center;
     gap: 8px;
     cursor: pointer;
-    padding: 4px 6px;
-    border-radius: 6px;
+    padding: 6px 10px;
+    border-radius: 10px;
+    background: #13141a;
+    box-shadow: inset 1.5px 1.5px 3px rgba(0, 0, 0, 0.6), inset -1px -1px 2px rgba(255, 255, 255, 0.03);
     transition: background 150ms ease;
   }
 
+  [data-theme='light'] .ra-category-select-display {
+    background: #eef1f6;
+    box-shadow: inset 1.5px 1.5px 3px rgba(180, 188, 205, 0.5), inset -1.5px -1.5px 3px rgba(255, 255, 255, 0.9);
+  }
+
   .ra-category-chevron {
-    color: #888894;
+    color: #71717a;
     transition: transform 220ms cubic-bezier(0.25, 1, 0.5, 1), color 180ms ease;
     flex-shrink: 0;
   }
@@ -6339,15 +6394,20 @@ const restaurantAdminStyles = `
     position: absolute;
     top: calc(100% + 8px);
     left: 0;
-    width: 240px;
-    background: #1c1c24;
-    border: 1.5px solid rgba(255, 255, 255, 0.16);
-    border-radius: 14px;
-    box-shadow: 0 16px 44px rgba(0, 0, 0, 0.8);
+    width: 250px;
+    background: #1a1d26;
+    border: none !important;
+    border-radius: 18px;
+    box-shadow: 0 20px 48px rgba(0, 0, 0, 0.85);
     z-index: 9999;
     overflow: hidden;
     animation: raCategoryDropEnter 200ms cubic-bezier(0.25, 1, 0.5, 1) both;
     transform-origin: top left;
+  }
+
+  [data-theme='light'] .ra-category-dropdown-menu {
+    background: #ffffff;
+    box-shadow: 0 18px 44px rgba(180, 190, 210, 0.7);
   }
 
   @keyframes raCategoryDropEnter {
@@ -6362,15 +6422,15 @@ const restaurantAdminStyles = `
   }
 
   .ra-category-dropdown-scroller {
-    max-height: 228px;
+    max-height: 230px;
     overflow-y: auto;
-    padding: 6px;
+    padding: 8px;
     scrollbar-width: thin;
     scrollbar-color: #F7374F transparent;
   }
 
   .ra-category-dropdown-scroller::-webkit-scrollbar {
-    width: 3.5px;
+    width: 4px;
   }
 
   .ra-category-dropdown-scroller::-webkit-scrollbar-track {
@@ -6378,14 +6438,8 @@ const restaurantAdminStyles = `
   }
 
   .ra-category-dropdown-scroller::-webkit-scrollbar-thumb {
-    background: #F7374F;
+    background: rgba(247, 55, 79, 0.35);
     border-radius: 4px;
-  }
-
-  .ra-category-dropdown-scroller::-webkit-scrollbar-button {
-    display: none !important;
-    width: 0 !important;
-    height: 0 !important;
   }
 
   .ra-category-dropdown-option {
@@ -6393,15 +6447,20 @@ const restaurantAdminStyles = `
     align-items: center;
     justify-content: space-between;
     gap: 8px;
-    padding: 8px 12px;
+    padding: 9px 14px;
     font-size: 0.86rem;
     font-weight: 500;
     color: #ffffff;
-    border-radius: 8px;
+    border-radius: 10px;
+    border: none !important;
     cursor: pointer;
     transition: background 150ms ease, color 150ms ease, transform 150ms ease;
     animation: raOptionStagger 180ms ease both;
     animation-delay: calc(var(--option-index, 0) * 12ms);
+  }
+
+  [data-theme='light'] .ra-category-dropdown-option {
+    color: #18181b;
   }
 
   @keyframes raOptionStagger {
@@ -6416,13 +6475,13 @@ const restaurantAdminStyles = `
   }
 
   .ra-category-dropdown-option:hover {
-    background: rgba(247, 55, 79, 0.12);
+    background: rgba(247, 55, 79, 0.14);
     color: var(--brand-red, #F7374F);
     transform: translateX(2px);
   }
 
   .ra-category-dropdown-option.is-selected {
-    background: rgba(247, 55, 79, 0.18);
+    background: rgba(247, 55, 79, 0.2);
     color: var(--brand-red, #F7374F);
     font-weight: 700;
   }
@@ -6443,85 +6502,99 @@ const restaurantAdminStyles = `
     display: inline-flex;
     align-items: center;
     gap: 4px;
-    padding: 6px 12px;
-    border-radius: 20px;
+    padding: 7px 14px;
+    border-radius: 999px;
     font-size: 0.82rem;
     font-weight: 600;
     cursor: pointer;
-    border: 1px solid rgba(255, 255, 255, 0.12);
-    background: #18181f;
-    color: #a0a0b0;
+    border: none !important;
+    background: #13141a;
+    box-shadow: inset 1px 1px 3px rgba(0, 0, 0, 0.6), 2px 2px 5px rgba(0, 0, 0, 0.3);
+    color: #71717a;
     transition: all 160ms cubic-bezier(0.25, 1, 0.5, 1);
     outline: none;
   }
 
+  [data-theme='light'] .ra-property-chip {
+    background: #eef1f6;
+    box-shadow: 2px 2px 5px rgba(180, 188, 205, 0.5), -2px -2px 5px rgba(255, 255, 255, 0.9);
+    color: #64748b;
+  }
+
   .ra-property-chip:hover {
-    border-color: rgba(255, 255, 255, 0.25);
     color: #ffffff;
-    background: #22222b;
+    transform: translateY(-1px);
+  }
+
+  [data-theme='light'] .ra-property-chip:hover {
+    color: #18181b;
   }
 
   .ra-property-chip.is-veg.is-selected {
-    border-color: rgba(34, 197, 94, 0.7);
-    background: rgba(34, 197, 94, 0.18);
+    background: linear-gradient(135deg, rgba(34, 197, 94, 0.25), rgba(34, 197, 94, 0.12));
     color: #4ade80;
-    box-shadow: 0 0 10px rgba(34, 197, 94, 0.3);
+    box-shadow: 0 0 12px rgba(34, 197, 94, 0.35);
   }
 
   .ra-property-chip.is-non-veg.is-selected {
-    border-color: rgba(239, 68, 68, 0.7);
-    background: rgba(239, 68, 68, 0.18);
+    background: linear-gradient(135deg, rgba(239, 68, 68, 0.25), rgba(239, 68, 68, 0.12));
     color: #f87171;
-    box-shadow: 0 0 10px rgba(239, 68, 68, 0.3);
+    box-shadow: 0 0 12px rgba(239, 68, 68, 0.35);
   }
 
   .ra-property-chip.is-beverage.is-selected {
-    border-color: rgba(59, 130, 246, 0.7);
-    background: rgba(59, 130, 246, 0.18);
+    background: linear-gradient(135deg, rgba(59, 130, 246, 0.25), rgba(59, 130, 246, 0.12));
     color: #60a5fa;
-    box-shadow: 0 0 10px rgba(59, 130, 246, 0.3);
+    box-shadow: 0 0 12px rgba(59, 130, 246, 0.35);
   }
 
   .ra-property-panel-actions {
     display: flex;
     justify-content: flex-end;
     align-items: center;
-    gap: 12px;
-    margin-top: 20px;
+    gap: 14px;
+    margin-top: 24px;
+    padding-bottom: 8px;
     position: relative;
     z-index: 1;
   }
 
   .ra-property-cancel-btn {
-    background: #1c1c22;
+    background: linear-gradient(145deg, #222530 0%, #171922 100%);
     color: #ffffff;
-    border: 1px solid rgba(255, 255, 255, 0.12);
-    border-radius: 10px;
-    padding: 10px 22px;
+    border: none !important;
+    border-radius: 14px;
+    padding: 12px 24px;
     font-size: 0.9rem;
     font-weight: 600;
     cursor: pointer;
-    transition: all 180ms ease;
+    box-shadow: 4px 5px 12px rgba(0, 0, 0, 0.45), -2px -2px 6px rgba(255, 255, 255, 0.035);
+    transition: transform 180ms ease, box-shadow 180ms ease;
     flex: unset;
   }
 
+  [data-theme='light'] .ra-property-cancel-btn {
+    background: linear-gradient(145deg, #ffffff 0%, #f0f3f8 100%);
+    color: #18181b;
+    box-shadow: 3px 4px 10px rgba(180, 188, 205, 0.5), -2px -2px 5px rgba(255, 255, 255, 0.9);
+  }
+
   .ra-property-cancel-btn:hover {
-    background: #25252e;
-    border-color: rgba(255, 255, 255, 0.22);
-    color: #ffffff;
+    transform: translateY(-2px);
+    box-shadow: 5px 7px 16px rgba(0, 0, 0, 0.55);
   }
 
   .ra-property-submit-btn {
-    background: var(--brand-red, #F7374F);
+    background: linear-gradient(135deg, #FF455F 0%, #E62842 100%);
     color: #ffffff;
-    border: none;
-    border-radius: 10px;
-    padding: 10px 24px;
-    font-size: 0.9rem;
+    border: none !important;
+    border-radius: 14px;
+    padding: 12px 28px;
+    font-size: 0.92rem;
     font-weight: 700;
     cursor: pointer;
-    box-shadow: 0 4px 16px rgba(247, 55, 79, 0.45);
-    transition: all 180ms ease;
+    box-shadow: 4px 6px 18px rgba(247, 55, 79, 0.45), -2px -2px 6px rgba(255, 140, 160, 0.35);
+    transition: transform 180ms ease, box-shadow 180ms ease;
     display: inline-flex;
     align-items: center;
     gap: 8px;
@@ -6529,9 +6602,8 @@ const restaurantAdminStyles = `
   }
 
   .ra-property-submit-btn:hover:not(:disabled) {
-    background: #e22b43;
-    box-shadow: 0 6px 22px rgba(247, 55, 79, 0.6);
-    transform: translateY(-1px);
+    box-shadow: 6px 8px 24px rgba(247, 55, 79, 0.6);
+    transform: translateY(-2px);
   }
 
   .ra-property-combo-items-panel {
