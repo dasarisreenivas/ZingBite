@@ -5739,18 +5739,18 @@ const restaurantAdminStyles = `
     box-shadow: 4px 6px 14px rgba(190, 198, 215, 0.5);
   }
 
-  /* Neumorphic Inset Icon Box (No Borders) */
+  /* Neumorphic Raised Upward Icon Box (No Borders) */
   .ra-drawer-card-icon-neumorph {
-    width: 58px;
-    height: 58px;
-    border-radius: 16px;
+    width: 60px;
+    height: 60px;
+    border-radius: 18px;
     display: flex;
     align-items: center;
     justify-content: center;
     flex-shrink: 0;
     color: #ffffff;
-    background: #13141a;
-    box-shadow: inset 2px 2px 5px rgba(0, 0, 0, 0.65), inset -1.5px -1.5px 4px rgba(255, 255, 255, 0.035), 2px 2px 6px rgba(0, 0, 0, 0.3);
+    background: linear-gradient(145deg, #222530 0%, #171922 100%);
+    box-shadow: 4px 5px 14px rgba(0, 0, 0, 0.55), -2px -2px 8px rgba(255, 255, 255, 0.04), inset 1px 1px 1px rgba(255, 255, 255, 0.06);
     border: none !important;
     transition: transform 220ms ease, box-shadow 220ms ease;
   }
@@ -5760,9 +5760,9 @@ const restaurantAdminStyles = `
   }
 
   [data-theme='light'] .ra-drawer-card-icon-neumorph {
-    background: #eef1f6;
+    background: linear-gradient(145deg, #ffffff 0%, #f0f3f8 100%);
     color: #18181b;
-    box-shadow: inset 2px 2px 4px rgba(180, 188, 205, 0.5), inset -2px -2px 4px rgba(255, 255, 255, 0.9);
+    box-shadow: 4px 5px 12px rgba(185, 192, 210, 0.55), -3px -3px 8px rgba(255, 255, 255, 0.95), inset 1px 1px 1px rgba(255, 255, 255, 0.8);
   }
 
   [data-theme='light'] .ra-drawer-card-icon-neumorph.is-combo {
@@ -5770,7 +5770,12 @@ const restaurantAdminStyles = `
   }
 
   .ra-drawer-neumorph-card:hover .ra-drawer-card-icon-neumorph {
-    transform: scale(1.04);
+    transform: scale(1.06) translateY(-2px);
+    box-shadow: 6px 8px 18px rgba(0, 0, 0, 0.65), -2px -2px 10px rgba(255, 255, 255, 0.06);
+  }
+
+  [data-theme='light'] .ra-drawer-neumorph-card:hover .ra-drawer-card-icon-neumorph {
+    box-shadow: 6px 8px 16px rgba(185, 192, 210, 0.7), -3px -3px 10px rgba(255, 255, 255, 1);
   }
 
   /* Card Text */
@@ -5803,7 +5808,7 @@ const restaurantAdminStyles = `
     color: #64748b;
   }
 
-  /* Neumorphic Arrow Pill (No Borders) */
+  /* Neumorphic Raised Arrow Pill (No Borders) */
   .ra-drawer-card-arrow-neumorph {
     width: 38px;
     height: 38px;
@@ -5813,25 +5818,27 @@ const restaurantAdminStyles = `
     justify-content: center;
     flex-shrink: 0;
     color: #71717a;
-    background: #13141a;
-    box-shadow: inset 1px 1px 3px rgba(0, 0, 0, 0.6), inset -1px -1px 2px rgba(255, 255, 255, 0.03), 2px 2px 5px rgba(0, 0, 0, 0.35);
+    background: linear-gradient(145deg, #222530 0%, #171922 100%);
+    box-shadow: 3px 3px 8px rgba(0, 0, 0, 0.45), -1.5px -1.5px 6px rgba(255, 255, 255, 0.035), inset 1px 1px 1px rgba(255, 255, 255, 0.05);
     border: none !important;
-    transition: transform 220ms ease, color 220ms ease;
+    transition: transform 220ms ease, color 220ms ease, box-shadow 220ms ease;
   }
 
   [data-theme='light'] .ra-drawer-card-arrow-neumorph {
-    background: #eef1f6;
-    box-shadow: 2px 2px 6px rgba(180, 198, 215, 0.5), -2px -2px 5px rgba(255, 255, 255, 0.9);
+    background: linear-gradient(145deg, #ffffff 0%, #f0f3f8 100%);
+    box-shadow: 3px 3px 8px rgba(180, 188, 205, 0.5), -2px -2px 5px rgba(255, 255, 255, 0.9);
     color: #64748b;
   }
 
   .ra-drawer-neumorph-card:hover .ra-drawer-card-arrow-neumorph {
     transform: translateX(3px);
     color: #ffffff;
+    box-shadow: 4px 4px 10px rgba(0, 0, 0, 0.55), -1.5px -1.5px 6px rgba(255, 255, 255, 0.05);
   }
 
   [data-theme='light'] .ra-drawer-neumorph-card:hover .ra-drawer-card-arrow-neumorph {
     color: #18181b;
+    box-shadow: 4px 4px 10px rgba(180, 188, 205, 0.65), -2px -2px 6px rgba(255, 255, 255, 1);
   }
 
   /* ── Bottom Brand Footer ── */
