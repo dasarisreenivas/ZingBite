@@ -209,11 +209,11 @@ const ChatWindow = ({ type, targetId, peerLabel, onClose }) => {
           font-family: 'Inter', sans-serif;
         }
         [data-theme="dark"] .zb-chat-window {
-          --chat-surface: #1a1b22;
-          --chat-canvas: #131418;
-          --chat-border: rgba(255, 255, 255, 0.08);
-          --chat-muted: #9ca3af;
-          box-shadow: 0 24px 58px rgba(0, 0, 0, 0.55);
+          --chat-surface: #4A4A4A;
+          --chat-canvas: #3e3e3e;
+          --chat-border: rgba(255, 255, 255, 0.12);
+          --chat-muted: #e2e2e2;
+          box-shadow: 0 24px 58px rgba(0, 0, 0, 0.35);
         }
         .zb-chat-header {
           position: relative;
@@ -355,12 +355,12 @@ const ChatWindow = ({ type, targetId, peerLabel, onClose }) => {
           box-shadow: 0 10px 24px rgba(247, 55, 79, 0.22);
         }
         [data-theme="dark"] .zb-chat-bubble {
-          border-color: rgba(255, 255, 255, 0.08);
-          background: #1e1f26;
-          color: #f4f4f5;
+          border-color: rgba(255, 255, 255, 0.12);
+          background: #545454;
+          color: #ffffff;
         }
         [data-theme="dark"] .zb-chat-row.is-support .zb-chat-bubble {
-          background: linear-gradient(180deg, #1e1f26, #161720);
+          background: linear-gradient(180deg, #545454, #444444);
         }
         .zb-chat-text {
           margin: 0;
@@ -372,13 +372,13 @@ const ChatWindow = ({ type, targetId, peerLabel, onClose }) => {
         .zb-chat-time {
           display: block;
           margin-top: 5px;
-          color: rgba(107, 114, 128, 0.78);
+          color: rgba(255, 255, 255, 0.7);
           font-size: 0.58rem;
           font-weight: 800;
           text-align: right;
         }
         .zb-chat-row.is-me .zb-chat-time {
-          color: rgba(255, 255, 255, 0.72);
+          color: rgba(255, 255, 255, 0.85);
         }
         .zb-chat-form {
           display: flex;
@@ -405,9 +405,9 @@ const ChatWindow = ({ type, targetId, peerLabel, onClose }) => {
           box-shadow: 0 0 0 3px rgba(247, 55, 79, 0.12);
         }
         [data-theme="dark"] .zb-chat-input {
-          background: #14151a !important;
-          border-color: rgba(255, 255, 255, 0.1) !important;
-          color: #f4f4f5 !important;
+          background: #3c3c3c !important;
+          border-color: rgba(255, 255, 255, 0.18) !important;
+          color: #ffffff !important;
         }
         .zb-chat-send {
           width: 42px;

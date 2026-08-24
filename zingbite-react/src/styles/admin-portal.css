@@ -1402,43 +1402,43 @@
 
 /* Dark mode panel & table overrides */
 [data-theme="dark"] .admin-table-panel {
-  background: var(--surface-card, rgba(26, 27, 34, 0.96));
-  border-color: var(--border-medium, rgba(255, 255, 255, 0.14));
+  background: var(--surface-card, rgba(74, 74, 74, 0.96));
+  border-color: var(--border-medium, rgba(255, 255, 255, 0.18));
 }
 
 [data-theme="dark"] .admin-table-wrapper {
-  background: var(--bg-card, #1a1b22);
-  border-color: var(--border-light, rgba(255, 255, 255, 0.08));
+  background: var(--bg-card, #4A4A4A);
+  border-color: var(--border-light, rgba(255, 255, 255, 0.12));
 }
 
 [data-theme="dark"] .admin-table-header-top {
-  background: var(--bg-card, #1a1b22);
-  border-color: var(--border-light, rgba(255, 255, 255, 0.08));
+  background: var(--bg-card, #4A4A4A);
+  border-color: var(--border-light, rgba(255, 255, 255, 0.12));
 }
 
 [data-theme="dark"] .admin-table-title {
-  color: var(--text-primary, #f3f4f6);
+  color: var(--text-primary, #ffffff);
 }
 
 [data-theme="dark"] .admin-table thead th {
-  background: var(--bg-surface, #17181d);
-  border-color: var(--border-medium, rgba(255, 255, 255, 0.14));
-  color: var(--text-secondary, #9ca3af);
+  background: var(--bg-surface, #404040);
+  border-color: var(--border-medium, rgba(255, 255, 255, 0.18));
+  color: var(--text-secondary, #e2e2e2);
 }
 
 [data-theme="dark"] .admin-table tbody td {
-  color: var(--text-primary, #f3f4f6);
-  border-color: var(--border-light, rgba(255, 255, 255, 0.08));
+  color: var(--text-primary, #ffffff);
+  border-color: var(--border-light, rgba(255, 255, 255, 0.12));
 }
 
 [data-theme="dark"] .admin-table-footer {
-  background: var(--bg-surface, #17181d);
-  border-color: var(--border-medium, rgba(255, 255, 255, 0.14));
-  color: var(--text-secondary, #9ca3af);
+  background: var(--bg-surface, #404040);
+  border-color: var(--border-medium, rgba(255, 255, 255, 0.18));
+  color: var(--text-secondary, #e2e2e2);
 }
 
 [data-theme="dark"] .admin-table-footer strong {
-  color: var(--text-primary, #f3f4f6);
+  color: var(--text-primary, #ffffff);
 }
 
 .status-badge {

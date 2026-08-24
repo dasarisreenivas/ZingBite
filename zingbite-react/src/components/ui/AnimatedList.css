@@ -163,23 +163,23 @@
 
 /* ── Dark Theme Support ── */
 [data-theme="dark"] .animated-list-container {
-  background: var(--bg-surface, #17181d);
-  border-color: var(--border-medium, rgba(255, 255, 255, 0.14));
+  background: var(--bg-surface, #404040);
+  border-color: var(--border-medium, rgba(255, 255, 255, 0.18));
 }
 
 [data-theme="dark"] .animated-list-item {
-  background: var(--bg-card, #1a1b22);
-  border-color: var(--border-light, rgba(255, 255, 255, 0.08));
-  color: var(--text-primary, #f3f4f6);
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
+  background: var(--bg-card, #4A4A4A);
+  border-color: var(--border-light, rgba(255, 255, 255, 0.12));
+  color: var(--text-primary, #ffffff);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
 }
 
 [data-theme="dark"] .animated-list-item-title {
-  color: var(--text-primary, #f3f4f6);
+  color: var(--text-primary, #ffffff);
 }
 
 [data-theme="dark"] .animated-list-item-subtitle {
-  color: var(--text-secondary, #9ca3af);
+  color: var(--text-secondary, #e2e2e2);
 }
 
 [data-theme="dark"] .animated-list-item.selected {
@@ -190,11 +190,11 @@
 }
 
 [data-theme="dark"] .top-gradient {
-  background: linear-gradient(to bottom, var(--bg-surface, #17181d), transparent);
+  background: linear-gradient(to bottom, var(--bg-surface, #404040), transparent);
 }
 
 [data-theme="dark"] .bottom-gradient {
-  background: linear-gradient(to top, var(--bg-surface, #17181d), transparent);
+  background: linear-gradient(to top, var(--bg-surface, #404040), transparent);
 }
 
 /* Reduced Motion Override */
