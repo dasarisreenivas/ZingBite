@@ -508,14 +508,14 @@ export default function AIAssistant() {
         }
 
         [data-theme="dark"] .zingbot-panel {
-          background: linear-gradient(180deg, rgba(18, 18, 22, 0.98), rgba(10, 10, 12, 0.98));
+          background: linear-gradient(180deg, rgba(26, 27, 34, 0.98), rgba(20, 21, 26, 0.98));
           border-color: rgba(255, 77, 106, 0.18);
           box-shadow: 0 34px 90px rgba(0, 0, 0, 0.58);
         }
 
         [data-theme="dark"] .zingbot-status-strip,
         [data-theme="dark"] .zingbot-input-bar {
-          background: rgba(16, 16, 20, 0.96);
+          background: rgba(22, 23, 29, 0.96);
           border-color: rgba(255, 255, 255, 0.08);
         }
 
@@ -523,13 +523,13 @@ export default function AIAssistant() {
         [data-theme="dark"] .zingbot-message-bubble.bot,
         [data-theme="dark"] .zingbot-input,
         [data-theme="dark"] .zingbot-voice {
-          background: rgba(22, 22, 26, 0.96);
+          background: rgba(28, 29, 36, 0.96);
           border-color: rgba(255, 255, 255, 0.09);
           color: var(--text-primary);
         }
 
         [data-theme="dark"] .zingbot-messages {
-          background: rgba(10, 10, 12, 0.96);
+          background: rgba(18, 19, 23, 0.96);
         }
 
         @keyframes zingbotPanelIn {

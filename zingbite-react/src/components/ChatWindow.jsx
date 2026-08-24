@@ -209,11 +209,11 @@ const ChatWindow = ({ type, targetId, peerLabel, onClose }) => {
           font-family: 'Inter', sans-serif;
         }
         [data-theme="dark"] .zb-chat-window {
-          --chat-surface: #09090b;
-          --chat-canvas: #130d11;
-          --chat-border: rgba(255, 77, 106, 0.2);
-          --chat-muted: #a1a1aa;
-          box-shadow: 0 24px 58px rgba(0, 0, 0, 0.72);
+          --chat-surface: #1a1b22;
+          --chat-canvas: #131418;
+          --chat-border: rgba(255, 255, 255, 0.08);
+          --chat-muted: #9ca3af;
+          box-shadow: 0 24px 58px rgba(0, 0, 0, 0.55);
         }
         .zb-chat-header {
           position: relative;
@@ -356,11 +356,11 @@ const ChatWindow = ({ type, targetId, peerLabel, onClose }) => {
         }
         [data-theme="dark"] .zb-chat-bubble {
           border-color: rgba(255, 255, 255, 0.08);
-          background: #18181b;
+          background: #1e1f26;
           color: #f4f4f5;
         }
         [data-theme="dark"] .zb-chat-row.is-support .zb-chat-bubble {
-          background: linear-gradient(180deg, #18181b, #0f172a);
+          background: linear-gradient(180deg, #1e1f26, #161720);
         }
         .zb-chat-text {
           margin: 0;
@@ -405,8 +405,8 @@ const ChatWindow = ({ type, targetId, peerLabel, onClose }) => {
           box-shadow: 0 0 0 3px rgba(247, 55, 79, 0.12);
         }
         [data-theme="dark"] .zb-chat-input {
-          background: #18181b !important;
-          border-color: rgba(255, 77, 106, 0.2) !important;
+          background: #14151a !important;
+          border-color: rgba(255, 255, 255, 0.1) !important;
           color: #f4f4f5 !important;
         }
         .zb-chat-send {

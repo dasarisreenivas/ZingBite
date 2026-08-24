@@ -334,16 +334,16 @@ const DynamicTable = ({ props, context, refreshPage }) => {
 
         /* ── Dark mode ── */
         [data-theme="dark"] .sdui-table-wrap {
-          background: var(--surface-card, rgba(10, 10, 12, 0.94));
+          background: var(--surface-card, rgba(26, 27, 34, 0.96));
         }
         [data-theme="dark"] .sdui-table-inner thead th {
-          background: var(--bg-surface, #0a0a0c);
+          background: var(--bg-surface, #17181d);
         }
         [data-theme="dark"] .sdui-table-footer {
-          background: var(--bg-surface, #0a0a0c);
+          background: var(--bg-surface, #17181d);
         }
         [data-theme="dark"] .sdui-toggle-btn.is-active {
-          background: var(--bg-card, #101014);
+          background: var(--bg-card, #1a1b22);
         }
       `}</style>
 
