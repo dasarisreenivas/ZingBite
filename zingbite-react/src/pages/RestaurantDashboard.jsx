@@ -2356,14 +2356,14 @@ const RestaurantDashboard = () => {
                           <h3 className="ra-drawer-card-title">Add Combo</h3>
                           <p className="ra-drawer-card-subtitle">Bundled meal</p>
                         </div>
-                    <div className="ra-drawer-card-arrow-neumorph" aria-hidden="true">
+                        <div className="ra-drawer-card-arrow-neumorph" aria-hidden="true">
                           <ChevronRight size={16} />
                         </div>
                       </button>
                     </div>
                   </div>
                 ) : drawerScreen === 'item' ? (
-                  <form className={`ra-drawer-form-standard ${isTransitioningScreen ? 'is-exiting-right' : 'is-entering'}`} onSubmit={handleAddDish}>
+                  <div className={`ra-property-panel-screen ${isTransitioningScreen ? 'is-exiting-right' : 'is-entering'}`}>
                     <div className="ra-form-top-bar">
                       <button
                         type="button"
@@ -2386,172 +2386,516 @@ const RestaurantDashboard = () => {
                       </button>
                     </div>
 
-                    <div className="ra-form-body-standard">
-                      {/* 1. Item Name */}
-                      <div className="ra-form-group">
-                        <label className="ra-form-label" htmlFor="ra-item-name">Item Name *</label>
-                        <input
-                          id="ra-item-name"
-                          type="text"
-                          className="ra-form-input"
-                          placeholder="e.g. Butter Chicken"
-                          value={newItemForm.itemName}
-                          onChange={(e) => setNewItemForm(prev => ({ ...prev, itemName: e.target.value }))}
-                          required
-                        />
+                    <p className="ra-property-panel-hint">
+                      Click any row to edit that property. Changes are retained when you move to another row.
+                    </p>
+
+                    <div className="ra-property-panel-rows" role="list">
+                      {/* 1. Item name */}
+                      <div
+                        className={`ra-property-row ${activeProperty === 'itemName' ? 'is-active' : ''}`}
+                        onClick={() => {
+                          setActiveProperty('itemName');
+                          setCategoryDropdownOpen(false);
+                          setFoodTypeDropdownOpen(false);
+                        }}
+                        role="button"
+                        tabIndex={0}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter' || e.key === ' ') {
+                            e.preventDefault();
+                            setActiveProperty('itemName');
+                            setCategoryDropdownOpen(false);
+                            setFoodTypeDropdownOpen(false);
+                          }
+                        }}
+                      >
+                        <div className="ra-property-row-left">
+                          <span className="ra-property-icon-box">
+                            <Utensils size={16} />
+                          </span>
+                          <span className="ra-property-label">Item name</span>
+                        </div>
+                        <div className="ra-property-row-right">
+                          {activeProperty === 'itemName' ? (
+                            <input
+                              type="text"
+                              className="ra-property-inline-input"
+                              autoFocus
+                              placeholder="Enter item name"
+                              value={newItemForm.itemName}
+                              onChange={(e) => setNewItemForm(prev => ({ ...prev, itemName: e.target.value }))}
+                              onClick={(e) => e.stopPropagation()}
+                              onKeyDown={(e) => {
+                                if (e.key === 'Enter') {
+                                  e.preventDefault();
+                                  setActiveProperty('description');
+                                  setCategoryDropdownOpen(false);
+                                  setFoodTypeDropdownOpen(false);
+                                }
+                              }}
+                            />
+                          ) : (
+                            <span className={`ra-property-value-text ${!newItemForm.itemName ? 'is-placeholder' : ''}`}>
+                              {newItemForm.itemName || 'Enter item name'}
+                            </span>
+                          )}
+                        </div>
                       </div>
 
                       {/* 2. Description */}
-                      <div className="ra-form-group">
-                        <label className="ra-form-label" htmlFor="ra-item-desc">Description</label>
-                        <textarea
-                          id="ra-item-desc"
-                          rows={3}
-                          className="ra-form-textarea"
-                          placeholder="Describe ingredients, taste, and portion details"
-                          value={newItemForm.description}
-                          onChange={(e) => setNewItemForm(prev => ({ ...prev, description: e.target.value }))}
-                        />
+                      <div
+                        className={`ra-property-row ${activeProperty === 'description' ? 'is-active' : ''}`}
+                        onClick={() => {
+                          setActiveProperty('description');
+                          setCategoryDropdownOpen(false);
+                          setFoodTypeDropdownOpen(false);
+                        }}
+                        role="button"
+                        tabIndex={0}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter' || e.key === ' ') {
+                            e.preventDefault();
+                            setActiveProperty('description');
+                            setCategoryDropdownOpen(false);
+                            setFoodTypeDropdownOpen(false);
+                          }
+                        }}
+                      >
+                        <div className="ra-property-row-left">
+                          <span className="ra-property-icon-box">
+                            <FileText size={16} />
+                          </span>
+                          <span className="ra-property-label">Description</span>
+                        </div>
+                        <div className="ra-property-row-right">
+                          {activeProperty === 'description' ? (
+                            <textarea
+                              rows={2}
+                              className="ra-property-inline-textarea"
+                              autoFocus
+                              placeholder="Describe the item"
+                              value={newItemForm.description}
+                              onChange={(e) => setNewItemForm(prev => ({ ...prev, description: e.target.value }))}
+                              onClick={(e) => e.stopPropagation()}
+                            />
+                          ) : (
+                            <span className={`ra-property-value-text ${!newItemForm.description ? 'is-placeholder' : ''}`}>
+                              {newItemForm.description || 'Describe the item'}
+                            </span>
+                          )}
+                        </div>
                       </div>
 
-                      {/* 3. Price & Quantity (2 columns) */}
-                      <div className="ra-form-row-2col">
-                        <div className="ra-form-group">
-                          <label className="ra-form-label" htmlFor="ra-item-price">Price (₹) *</label>
-                          <div className="ra-input-with-symbol">
-                            <span className="ra-input-symbol">₹</span>
+                      {/* 3. Price */}
+                      <div
+                        className={`ra-property-row ${activeProperty === 'price' ? 'is-active' : ''}`}
+                        onClick={() => {
+                          setActiveProperty('price');
+                          setCategoryDropdownOpen(false);
+                          setFoodTypeDropdownOpen(false);
+                        }}
+                        role="button"
+                        tabIndex={0}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter' || e.key === ' ') {
+                            e.preventDefault();
+                            setActiveProperty('price');
+                            setCategoryDropdownOpen(false);
+                            setFoodTypeDropdownOpen(false);
+                          }
+                        }}
+                      >
+                        <div className="ra-property-row-left">
+                          <span className="ra-property-icon-box">
+                            <IndianRupee size={16} />
+                          </span>
+                          <span className="ra-property-label">Price</span>
+                        </div>
+                        <div className="ra-property-row-right">
+                          {activeProperty === 'price' ? (
+                            <div className="ra-property-input-addon-wrap" onClick={(e) => e.stopPropagation()}>
+                              <span className="ra-property-addon-symbol">₹</span>
+                              <input
+                                type="number"
+                                step="0.01"
+                                min="0.01"
+                                className="ra-property-inline-input ra-no-spinner"
+                                autoFocus
+                                placeholder="Enter price"
+                                value={newItemForm.price}
+                                onChange={(e) => setNewItemForm(prev => ({ ...prev, price: e.target.value }))}
+                                onKeyDown={(e) => {
+                                  if (e.key === 'Enter') {
+                                    e.preventDefault();
+                                    setActiveProperty('quantity');
+                                    setCategoryDropdownOpen(false);
+                                    setFoodTypeDropdownOpen(false);
+                                  }
+                                }}
+                              />
+                            </div>
+                          ) : (
+                            <span className={`ra-property-value-text ${!newItemForm.price ? 'is-placeholder' : ''}`}>
+                              {newItemForm.price ? `₹ ${Number(newItemForm.price).toFixed(2)}` : 'Enter price'}
+                            </span>
+                          )}
+                        </div>
+                      </div>
+
+                      {/* 4. Quantity */}
+                      <div
+                        className={`ra-property-row ${activeProperty === 'quantity' ? 'is-active' : ''}`}
+                        onClick={() => {
+                          setActiveProperty('quantity');
+                          setCategoryDropdownOpen(false);
+                          setFoodTypeDropdownOpen(false);
+                        }}
+                        role="button"
+                        tabIndex={0}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter' || e.key === ' ') {
+                            e.preventDefault();
+                            setActiveProperty('quantity');
+                            setCategoryDropdownOpen(false);
+                            setFoodTypeDropdownOpen(false);
+                          }
+                        }}
+                      >
+                        <div className="ra-property-row-left">
+                          <span className="ra-property-icon-box">
+                            <Package size={16} />
+                          </span>
+                          <span className="ra-property-label">Quantity</span>
+                        </div>
+                        <div className="ra-property-row-right">
+                          {activeProperty === 'quantity' ? (
                             <input
-                              id="ra-item-price"
                               type="number"
-                              step="0.01"
-                              min="0.01"
-                              className="ra-form-input ra-has-symbol"
-                              placeholder="0.00"
-                              value={newItemForm.price}
-                              onChange={(e) => setNewItemForm(prev => ({ ...prev, price: e.target.value }))}
-                              required
+                              min="1"
+                              step="1"
+                              className="ra-property-inline-input ra-no-spinner"
+                              autoFocus
+                              placeholder="Enter quantity"
+                              value={newItemForm.quantity}
+                              onChange={(e) => setNewItemForm(prev => ({ ...prev, quantity: e.target.value }))}
+                              onClick={(e) => e.stopPropagation()}
+                              onKeyDown={(e) => {
+                                if (e.key === 'Enter') {
+                                  e.preventDefault();
+                                  setActiveProperty('serves');
+                                  setCategoryDropdownOpen(false);
+                                  setFoodTypeDropdownOpen(false);
+                                }
+                              }}
+                            />
+                          ) : (
+                            <span className={`ra-property-value-text ${!newItemForm.quantity ? 'is-placeholder' : ''}`}>
+                              {newItemForm.quantity ? String(newItemForm.quantity) : 'Enter quantity'}
+                            </span>
+                          )}
+                        </div>
+                      </div>
+
+                      {/* 5. Serves */}
+                      <div
+                        className={`ra-property-row ${activeProperty === 'serves' ? 'is-active' : ''}`}
+                        onClick={() => {
+                          setActiveProperty('serves');
+                          setCategoryDropdownOpen(false);
+                          setFoodTypeDropdownOpen(false);
+                        }}
+                        role="button"
+                        tabIndex={0}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter' || e.key === ' ') {
+                            e.preventDefault();
+                            setActiveProperty('serves');
+                            setCategoryDropdownOpen(false);
+                            setFoodTypeDropdownOpen(false);
+                          }
+                        }}
+                      >
+                        <div className="ra-property-row-left">
+                          <span className="ra-property-icon-box">
+                            <CircleDot size={16} />
+                          </span>
+                          <span className="ra-property-label">Serves</span>
+                        </div>
+                        <div className="ra-property-row-right">
+                          {activeProperty === 'serves' ? (
+                            <input
+                              type="number"
+                              min="1"
+                              max="100"
+                              step="1"
+                              className="ra-property-inline-input ra-no-spinner"
+                              autoFocus
+                              placeholder="e.g. 1-2 people"
+                              value={newItemForm.serves}
+                              onChange={(e) => setNewItemForm(prev => ({ ...prev, serves: e.target.value }))}
+                              onClick={(e) => e.stopPropagation()}
+                              onKeyDown={(e) => {
+                                if (e.key === 'Enter') {
+                                  e.preventDefault();
+                                  setActiveProperty('preparationTime');
+                                  setCategoryDropdownOpen(false);
+                                  setFoodTypeDropdownOpen(false);
+                                }
+                              }}
+                            />
+                          ) : (
+                            <span className={`ra-property-value-text ${!newItemForm.serves ? 'is-placeholder' : ''}`}>
+                              {newItemForm.serves
+                                ? (Number(newItemForm.serves) === 1 ? '1 person' : `${newItemForm.serves} people`)
+                                : 'e.g. 1-2 people'}
+                            </span>
+                          )}
+                        </div>
+                      </div>
+
+                      {/* 6. Preparation time */}
+                      <div
+                        className={`ra-property-row ${activeProperty === 'preparationTime' ? 'is-active' : ''}`}
+                        onClick={() => {
+                          setActiveProperty('preparationTime');
+                          setCategoryDropdownOpen(false);
+                          setFoodTypeDropdownOpen(false);
+                        }}
+                        role="button"
+                        tabIndex={0}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter' || e.key === ' ') {
+                            e.preventDefault();
+                            setActiveProperty('preparationTime');
+                            setCategoryDropdownOpen(false);
+                            setFoodTypeDropdownOpen(false);
+                          }
+                        }}
+                      >
+                        <div className="ra-property-row-left">
+                          <span className="ra-property-icon-box">
+                            <Timer size={16} />
+                          </span>
+                          <span className="ra-property-label">Preparation time</span>
+                        </div>
+                        <div className="ra-property-row-right">
+                          {activeProperty === 'preparationTime' ? (
+                            <div className="ra-property-input-addon-wrap" onClick={(e) => e.stopPropagation()}>
+                              <input
+                                type="number"
+                                min="1"
+                                max="300"
+                                step="1"
+                                className="ra-property-inline-input ra-no-spinner"
+                                autoFocus
+                                placeholder="e.g. 20 min"
+                                value={newItemForm.preparationTime}
+                                onChange={(e) => setNewItemForm(prev => ({ ...prev, preparationTime: e.target.value }))}
+                                onKeyDown={(e) => {
+                                  if (e.key === 'Enter') {
+                                    e.preventDefault();
+                                    setActiveProperty('category');
+                                    setCategoryDropdownOpen(true);
+                                    setFoodTypeDropdownOpen(false);
+                                  }
+                                }}
+                              />
+                              <span className="ra-property-addon-suffix">min</span>
+                            </div>
+                          ) : (
+                            <span className={`ra-property-value-text ${!newItemForm.preparationTime ? 'is-placeholder' : ''}`}>
+                              {newItemForm.preparationTime ? `${newItemForm.preparationTime} min` : 'e.g. 20 min'}
+                            </span>
+                          )}
+                        </div>
+                      </div>
+
+                      {/* 7. Category Custom Dropdown */}
+                      <div
+                        className={`ra-property-row ra-property-category-row ${activeProperty === 'category' ? 'is-active' : ''} ${categoryDropdownOpen && activeProperty === 'category' ? 'is-dropdown-open' : ''}`}
+                        onClick={() => {
+                          setActiveProperty('category');
+                          setCategoryDropdownOpen(prev => !prev);
+                          setFoodTypeDropdownOpen(false);
+                        }}
+                        role="button"
+                        tabIndex={0}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter' || e.key === ' ') {
+                            e.preventDefault();
+                            setActiveProperty('category');
+                            setCategoryDropdownOpen(prev => !prev);
+                            setFoodTypeDropdownOpen(false);
+                          }
+                        }}
+                      >
+                        <div className="ra-property-row-left">
+                          <span className="ra-property-icon-box">
+                            <Tag size={16} />
+                          </span>
+                          <span className="ra-property-label">Category</span>
+                        </div>
+                        <div className="ra-property-row-right ra-category-trigger-container">
+                          <div className="ra-category-select-display">
+                            <span className={`ra-property-value-text ${!newItemForm.category ? 'is-placeholder' : ''}`}>
+                              {newItemForm.category || 'Choose category'}
+                            </span>
+                            <ChevronDown
+                              size={15}
+                              className={`ra-category-chevron ${categoryDropdownOpen && activeProperty === 'category' ? 'is-open' : ''}`}
                             />
                           </div>
-                        </div>
 
-                        <div className="ra-form-group">
-                          <label className="ra-form-label" htmlFor="ra-item-qty">Quantity (Stock) *</label>
-                          <input
-                            id="ra-item-qty"
-                            type="number"
-                            min="1"
-                            className="ra-form-input"
-                            placeholder="e.g. 50"
-                            value={newItemForm.quantity}
-                            onChange={(e) => setNewItemForm(prev => ({ ...prev, quantity: e.target.value }))}
-                            required
-                          />
+                          {categoryDropdownOpen && activeProperty === 'category' && (
+                            <div
+                              className="ra-category-dropdown-menu"
+                              onClick={(e) => e.stopPropagation()}
+                              role="listbox"
+                              aria-label="Category Selection"
+                            >
+                              <div className="ra-category-dropdown-scroller">
+                                {MENU_CATEGORIES.map((cat, idx) => {
+                                  const isSelected = newItemForm.category === cat;
+                                  return (
+                                    <div
+                                      key={cat}
+                                      role="option"
+                                      aria-selected={isSelected}
+                                      tabIndex={0}
+                                      className={`ra-category-dropdown-option ${isSelected ? 'is-selected' : ''}`}
+                                      style={{ '--option-index': idx }}
+                                      onClick={(e) => {
+                                        e.stopPropagation();
+                                        setNewItemForm(prev => ({ ...prev, category: cat }));
+                                        setCategoryDropdownOpen(false);
+                                      }}
+                                      onKeyDown={(e) => {
+                                        if (e.key === 'Enter' || e.key === ' ') {
+                                          e.preventDefault();
+                                          setNewItemForm(prev => ({ ...prev, category: cat }));
+                                          setCategoryDropdownOpen(false);
+                                        }
+                                      }}
+                                    >
+                                      <span>{cat}</span>
+                                      {isSelected && <CheckCircle2 size={14} className="ra-category-option-check" />}
+                                    </div>
+                                  );
+                                })}
+                              </div>
+                            </div>
+                          )}
                         </div>
                       </div>
 
-                      {/* 4. Serves & Preparation Time (2 columns) */}
-                      <div className="ra-form-row-2col">
-                        <div className="ra-form-group">
-                          <label className="ra-form-label" htmlFor="ra-item-serves">Serves (Persons) *</label>
-                          <input
-                            id="ra-item-serves"
-                            type="number"
-                            min="1"
-                            className="ra-form-input"
-                            placeholder="e.g. 1"
-                            value={newItemForm.serves}
-                            onChange={(e) => setNewItemForm(prev => ({ ...prev, serves: e.target.value }))}
-                            required
-                          />
+                      {/* 8. Food Type */}
+                      <div
+                        className={`ra-property-row ra-property-category-row ${activeProperty === 'foodType' ? 'is-active' : ''} ${foodTypeDropdownOpen && activeProperty === 'foodType' ? 'is-dropdown-open' : ''}`}
+                        onClick={() => {
+                          setActiveProperty('foodType');
+                          setFoodTypeDropdownOpen(prev => !prev);
+                          setCategoryDropdownOpen(false);
+                        }}
+                        role="button"
+                        tabIndex={0}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter' || e.key === ' ') {
+                            e.preventDefault();
+                            setActiveProperty('foodType');
+                            setFoodTypeDropdownOpen(prev => !prev);
+                            setCategoryDropdownOpen(false);
+                          }
+                        }}
+                      >
+                        <div className="ra-property-row-left">
+                          <span className="ra-property-icon-box">
+                            <Leaf size={16} />
+                          </span>
+                          <span className="ra-property-label">Food type</span>
                         </div>
-
-                        <div className="ra-form-group">
-                          <label className="ra-form-label" htmlFor="ra-item-prep">Prep Time (mins) *</label>
-                          <input
-                            id="ra-item-prep"
-                            type="number"
-                            min="1"
-                            className="ra-form-input"
-                            placeholder="e.g. 20"
-                            value={newItemForm.preparationTime}
-                            onChange={(e) => setNewItemForm(prev => ({ ...prev, preparationTime: e.target.value }))}
-                            required
-                          />
-                        </div>
-                      </div>
-
-                      {/* 5. Category & Food Preference (2 columns) */}
-                      <div className="ra-form-row-2col">
-                        <div className="ra-form-group">
-                          <label className="ra-form-label" htmlFor="ra-item-cat">Category *</label>
-                          <select
-                            id="ra-item-cat"
-                            className="ra-form-select"
-                            value={newItemForm.category}
-                            onChange={(e) => setNewItemForm(prev => ({ ...prev, category: e.target.value }))}
-                            required
-                          >
-                            <option value="">Select Category</option>
-                            {MENU_CATEGORIES.map(cat => (
-                              <option key={cat} value={cat}>{cat}</option>
-                            ))}
-                          </select>
-                        </div>
-
-                        <div className="ra-form-group">
-                          <label className="ra-form-label">Food Preference *</label>
-                          <div className="ra-food-pref-pills">
-                            <button
-                              type="button"
-                              className={`ra-food-pref-pill is-veg ${newItemForm.foodType === 'veg' ? 'is-selected' : ''}`}
-                              onClick={() => setNewItemForm(prev => ({ ...prev, foodType: 'veg' }))}
-                            >
-                              <FoodTypeSymbol type="veg" />
-                              <span>Veg</span>
-                            </button>
-                            <button
-                              type="button"
-                              className={`ra-food-pref-pill is-non-veg ${newItemForm.foodType === 'non-veg' ? 'is-selected' : ''}`}
-                              onClick={() => setNewItemForm(prev => ({ ...prev, foodType: 'non-veg' }))}
-                            >
-                              <FoodTypeSymbol type="non-veg" />
-                              <span>Non-Veg</span>
-                            </button>
-                            <button
-                              type="button"
-                              className={`ra-food-pref-pill is-beverage ${newItemForm.foodType === 'beverage' ? 'is-selected' : ''}`}
-                              onClick={() => setNewItemForm(prev => ({ ...prev, foodType: 'beverage' }))}
-                            >
-                              <FoodTypeSymbol type="beverage" />
-                              <span>Beverage</span>
-                            </button>
+                        <div className="ra-property-row-right ra-category-trigger-container">
+                          <div className="ra-category-select-display">
+                            <div className="ra-dropdown-selected-preview">
+                              <FoodTypeSymbol type={newItemForm.foodType || 'veg'} />
+                              <span className="ra-property-value-text">
+                                {newItemForm.foodType === 'non-veg' ? 'Non-Veg' : newItemForm.foodType === 'beverage' ? 'Beverage' : 'Veg'}
+                              </span>
+                            </div>
+                            <ChevronDown
+                              size={15}
+                              className={`ra-category-chevron ${foodTypeDropdownOpen && activeProperty === 'foodType' ? 'is-open' : ''}`}
+                            />
                           </div>
-                        </div>
-                      </div>
 
-                      {/* Form Actions */}
-                      <div className="ra-form-actions-bar">
-                        <button
-                          type="button"
-                          className="ra-property-cancel-btn"
-                          onClick={closeDrawer}
-                          disabled={submitting}
-                        >
-                          Cancel
-                        </button>
-                        <button
-                          type="submit"
-                          className="ra-property-submit-btn"
-                          disabled={submitting}
-                        >
-                          {submitting && <Loader className="ra-spin" size={15} />}
-                          <span>Add Item</span>
-                        </button>
+                          {foodTypeDropdownOpen && activeProperty === 'foodType' && (
+                            <div
+                              className="ra-category-dropdown-menu"
+                              onClick={(e) => e.stopPropagation()}
+                              role="listbox"
+                              aria-label="Food Type Selection"
+                            >
+                              <div className="ra-category-dropdown-scroller">
+                                {FOOD_TYPE_OPTIONS.map((ft, idx) => {
+                                  const isSelected = (newItemForm.foodType || 'veg') === ft.id;
+                                  return (
+                                    <div
+                                      key={ft.id}
+                                      role="option"
+                                      aria-selected={isSelected}
+                                      tabIndex={0}
+                                      className={`ra-category-dropdown-option ${isSelected ? 'is-selected' : ''}`}
+                                      style={{ '--option-index': idx }}
+                                      onClick={(e) => {
+                                        e.stopPropagation();
+                                        setNewItemForm(prev => ({ ...prev, foodType: ft.id }));
+                                        setFoodTypeDropdownOpen(false);
+                                      }}
+                                      onKeyDown={(e) => {
+                                        if (e.key === 'Enter' || e.key === ' ') {
+                                          e.preventDefault();
+                                          setNewItemForm(prev => ({ ...prev, foodType: ft.id }));
+                                          setFoodTypeDropdownOpen(false);
+                                        }
+                                      }}
+                                    >
+                                      <div className="ra-dropdown-option-content">
+                                        <FoodTypeSymbol type={ft.id} />
+                                        <span>{ft.label}</span>
+                                      </div>
+                                      {isSelected && <CheckCircle2 size={14} className="ra-category-option-check" />}
+                                    </div>
+                                  );
+                                })}
+                              </div>
+                            </div>
+                          )}
+                        </div>
                       </div>
                     </div>
-                  </form>
+
+                    <div className="ra-property-panel-actions">
+                      <button
+                        type="button"
+                        className="ra-btn ra-property-cancel-btn"
+                        onClick={closeDrawer}
+                        disabled={submitting}
+                      >
+                        Cancel
+                      </button>
+                      <button
+                        type="button"
+                        className="ra-btn ra-property-submit-btn"
+                        onClick={handleAddDish}
+                        disabled={submitting}
+                      >
+                        {submitting && <Loader className="ra-spin" size={15} />}
+                        <span>Add Item</span>
+                      </button>
+                    </div>
+                  </div>
                 ) : drawerScreen === 'edit_item' ? (
-                  <form className={`ra-drawer-form-standard ${isTransitioningScreen ? 'is-exiting-right' : 'is-entering'}`} onSubmit={handleUpdateDish}>
+                  <div className={`ra-property-panel-screen ${isTransitioningScreen ? 'is-exiting-right' : 'is-entering'}`}>
                     <div className="ra-form-top-bar">
                       <button
                         type="button"
@@ -2574,172 +2918,517 @@ const RestaurantDashboard = () => {
                       </button>
                     </div>
 
-                    <div className="ra-form-body-standard">
-                      {/* 1. Item Name */}
-                      <div className="ra-form-group">
-                        <label className="ra-form-label" htmlFor="ra-edit-name">Item Name *</label>
-                        <input
-                          id="ra-edit-name"
-                          type="text"
-                          className="ra-form-input"
-                          placeholder="Enter item name"
-                          value={editDishForm.name}
-                          onChange={(e) => setEditDishForm(prev => ({ ...prev, name: e.target.value }))}
-                          required
-                        />
+                    <p className="ra-property-panel-hint">
+                      Click any row to edit that property. Changes are retained when you move to another row.
+                    </p>
+
+                    <div className="ra-property-panel-rows" role="list">
+                      {/* 1. Item name */}
+                      <div
+                        className={`ra-property-row ${activeEditProperty === 'name' ? 'is-active' : ''}`}
+                        onClick={() => {
+                          setActiveEditProperty('name');
+                          setEditCategoryDropdownOpen(false);
+                          setEditFoodTypeDropdownOpen(false);
+                        }}
+                        role="button"
+                        tabIndex={0}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter' || e.key === ' ') {
+                            e.preventDefault();
+                            setActiveEditProperty('name');
+                            setEditCategoryDropdownOpen(false);
+                            setEditFoodTypeDropdownOpen(false);
+                          }
+                        }}
+                      >
+                        <div className="ra-property-row-left">
+                          <span className="ra-property-icon-box">
+                            <Utensils size={16} />
+                          </span>
+                          <span className="ra-property-label">Item name</span>
+                        </div>
+                        <div className="ra-property-row-right">
+                          {activeEditProperty === 'name' ? (
+                            <input
+                              type="text"
+                              className="ra-property-inline-input"
+                              autoFocus
+                              placeholder="Enter item name"
+                              value={editDishForm.name}
+                              onChange={(e) => setEditDishForm(prev => ({ ...prev, name: e.target.value }))}
+                              onClick={(e) => e.stopPropagation()}
+                              onKeyDown={(e) => {
+                                if (e.key === 'Enter') {
+                                  e.preventDefault();
+                                  setActiveEditProperty('description');
+                                  setEditCategoryDropdownOpen(false);
+                                  setEditFoodTypeDropdownOpen(false);
+                                }
+                              }}
+                            />
+                          ) : (
+                            <span className={`ra-property-value-text ${!editDishForm.name ? 'is-placeholder' : ''}`}>
+                              {editDishForm.name || 'Enter item name'}
+                            </span>
+                          )}
+                        </div>
                       </div>
 
                       {/* 2. Description */}
-                      <div className="ra-form-group">
-                        <label className="ra-form-label" htmlFor="ra-edit-desc">Description</label>
-                        <textarea
-                          id="ra-edit-desc"
-                          rows={3}
-                          className="ra-form-textarea"
-                          placeholder="Describe ingredients, taste, and portion details"
-                          value={editDishForm.description}
-                          onChange={(e) => setEditDishForm(prev => ({ ...prev, description: e.target.value }))}
-                        />
+                      <div
+                        className={`ra-property-row ${activeEditProperty === 'description' ? 'is-active' : ''}`}
+                        onClick={() => {
+                          setActiveEditProperty('description');
+                          setEditCategoryDropdownOpen(false);
+                          setEditFoodTypeDropdownOpen(false);
+                        }}
+                        role="button"
+                        tabIndex={0}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter' || e.key === ' ') {
+                            e.preventDefault();
+                            setActiveEditProperty('description');
+                            setEditCategoryDropdownOpen(false);
+                            setEditFoodTypeDropdownOpen(false);
+                          }
+                        }}
+                      >
+                        <div className="ra-property-row-left">
+                          <span className="ra-property-icon-box">
+                            <FileText size={16} />
+                          </span>
+                          <span className="ra-property-label">Description</span>
+                        </div>
+                        <div className="ra-property-row-right">
+                          {activeEditProperty === 'description' ? (
+                            <textarea
+                              rows={2}
+                              className="ra-property-inline-textarea"
+                              autoFocus
+                              placeholder="Describe the dish"
+                              value={editDishForm.description}
+                              onChange={(e) => setEditDishForm(prev => ({ ...prev, description: e.target.value }))}
+                              onClick={(e) => e.stopPropagation()}
+                            />
+                          ) : (
+                            <span className={`ra-property-value-text ${!editDishForm.description ? 'is-placeholder' : ''}`}>
+                              {editDishForm.description || 'Describe the dish'}
+                            </span>
+                          )}
+                        </div>
                       </div>
 
-                      {/* 3. Price & Quantity (2 columns) */}
-                      <div className="ra-form-row-2col">
-                        <div className="ra-form-group">
-                          <label className="ra-form-label" htmlFor="ra-edit-price">Price (₹) *</label>
-                          <div className="ra-input-with-symbol">
-                            <span className="ra-input-symbol">₹</span>
+                      {/* 3. Price */}
+                      <div
+                        className={`ra-property-row ${activeEditProperty === 'price' ? 'is-active' : ''}`}
+                        onClick={() => {
+                          setActiveEditProperty('price');
+                          setEditCategoryDropdownOpen(false);
+                          setEditFoodTypeDropdownOpen(false);
+                        }}
+                        role="button"
+                        tabIndex={0}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter' || e.key === ' ') {
+                            e.preventDefault();
+                            setActiveEditProperty('price');
+                            setEditCategoryDropdownOpen(false);
+                            setEditFoodTypeDropdownOpen(false);
+                          }
+                        }}
+                      >
+                        <div className="ra-property-row-left">
+                          <span className="ra-property-icon-box">
+                            <IndianRupee size={16} />
+                          </span>
+                          <span className="ra-property-label">Price</span>
+                        </div>
+                        <div className="ra-property-row-right">
+                          {activeEditProperty === 'price' ? (
+                            <div className="ra-property-input-addon-wrap" onClick={(e) => e.stopPropagation()}>
+                              <span className="ra-property-addon-symbol">₹</span>
+                              <input
+                                type="number"
+                                step="0.01"
+                                min="0.01"
+                                className="ra-property-inline-input ra-no-spinner"
+                                autoFocus
+                                placeholder="Enter price"
+                                value={editDishForm.price}
+                                onChange={(e) => setEditDishForm(prev => ({ ...prev, price: e.target.value }))}
+                                onKeyDown={(e) => {
+                                  if (e.key === 'Enter') {
+                                    e.preventDefault();
+                                    setActiveEditProperty('quantity');
+                                    setEditCategoryDropdownOpen(false);
+                                    setEditFoodTypeDropdownOpen(false);
+                                  }
+                                }}
+                              />
+                            </div>
+                          ) : (
+                            <span className={`ra-property-value-text ${!editDishForm.price ? 'is-placeholder' : ''}`}>
+                              {editDishForm.price ? `₹ ${Number(editDishForm.price).toFixed(2)}` : 'Enter price'}
+                            </span>
+                          )}
+                        </div>
+                      </div>
+
+                      {/* 4. Quantity */}
+                      <div
+                        className={`ra-property-row ${activeEditProperty === 'quantity' ? 'is-active' : ''}`}
+                        onClick={() => {
+                          setActiveEditProperty('quantity');
+                          setEditCategoryDropdownOpen(false);
+                          setEditFoodTypeDropdownOpen(false);
+                        }}
+                        role="button"
+                        tabIndex={0}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter' || e.key === ' ') {
+                            e.preventDefault();
+                            setActiveEditProperty('quantity');
+                            setEditCategoryDropdownOpen(false);
+                            setEditFoodTypeDropdownOpen(false);
+                          }
+                        }}
+                      >
+                        <div className="ra-property-row-left">
+                          <span className="ra-property-icon-box">
+                            <Package size={16} />
+                          </span>
+                          <span className="ra-property-label">Quantity</span>
+                        </div>
+                        <div className="ra-property-row-right">
+                          {activeEditProperty === 'quantity' ? (
                             <input
-                              id="ra-edit-price"
                               type="number"
-                              step="0.01"
-                              min="0.01"
-                              className="ra-form-input ra-has-symbol"
-                              placeholder="0.00"
-                              value={editDishForm.price}
-                              onChange={(e) => setEditDishForm(prev => ({ ...prev, price: e.target.value }))}
-                              required
+                              min="0"
+                              max="10000"
+                              step="1"
+                              className="ra-property-inline-input ra-no-spinner"
+                              autoFocus
+                              placeholder="e.g. 50"
+                              value={editDishForm.quantity}
+                              onChange={(e) => setEditDishForm(prev => ({ ...prev, quantity: e.target.value }))}
+                              onClick={(e) => e.stopPropagation()}
+                              onKeyDown={(e) => {
+                                if (e.key === 'Enter') {
+                                  e.preventDefault();
+                                  setActiveEditProperty('serves');
+                                  setEditCategoryDropdownOpen(false);
+                                  setEditFoodTypeDropdownOpen(false);
+                                }
+                              }}
+                            />
+                          ) : (
+                            <span className={`ra-property-value-text ${!editDishForm.quantity ? 'is-placeholder' : ''}`}>
+                              {editDishForm.quantity !== '' ? `${editDishForm.quantity} in stock` : 'e.g. 50'}
+                            </span>
+                          )}
+                        </div>
+                      </div>
+
+                      {/* 5. Serves */}
+                      <div
+                        className={`ra-property-row ${activeEditProperty === 'serves' ? 'is-active' : ''}`}
+                        onClick={() => {
+                          setActiveEditProperty('serves');
+                          setEditCategoryDropdownOpen(false);
+                          setEditFoodTypeDropdownOpen(false);
+                        }}
+                        role="button"
+                        tabIndex={0}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter' || e.key === ' ') {
+                            e.preventDefault();
+                            setActiveEditProperty('serves');
+                            setEditCategoryDropdownOpen(false);
+                            setEditFoodTypeDropdownOpen(false);
+                          }
+                        }}
+                      >
+                        <div className="ra-property-row-left">
+                          <span className="ra-property-icon-box">
+                            <CircleDot size={16} />
+                          </span>
+                          <span className="ra-property-label">Serves</span>
+                        </div>
+                        <div className="ra-property-row-right">
+                          {activeEditProperty === 'serves' ? (
+                            <input
+                              type="number"
+                              min="1"
+                              max="50"
+                              step="1"
+                              className="ra-property-inline-input ra-no-spinner"
+                              autoFocus
+                              placeholder="e.g. 1"
+                              value={editDishForm.serves}
+                              onChange={(e) => setEditDishForm(prev => ({ ...prev, serves: e.target.value }))}
+                              onClick={(e) => e.stopPropagation()}
+                              onKeyDown={(e) => {
+                                if (e.key === 'Enter') {
+                                  e.preventDefault();
+                                  setActiveEditProperty('preparationTime');
+                                  setEditCategoryDropdownOpen(false);
+                                  setEditFoodTypeDropdownOpen(false);
+                                }
+                              }}
+                            />
+                          ) : (
+                            <span className={`ra-property-value-text ${!editDishForm.serves ? 'is-placeholder' : ''}`}>
+                              {editDishForm.serves
+                                ? (Number(editDishForm.serves) === 1 ? '1 person' : `${editDishForm.serves} people`)
+                                : 'e.g. 1'}
+                            </span>
+                          )}
+                        </div>
+                      </div>
+
+                      {/* 6. Preparation time */}
+                      <div
+                        className={`ra-property-row ${activeEditProperty === 'preparationTime' ? 'is-active' : ''}`}
+                        onClick={() => {
+                          setActiveEditProperty('preparationTime');
+                          setEditCategoryDropdownOpen(false);
+                          setEditFoodTypeDropdownOpen(false);
+                        }}
+                        role="button"
+                        tabIndex={0}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter' || e.key === ' ') {
+                            e.preventDefault();
+                            setActiveEditProperty('preparationTime');
+                            setEditCategoryDropdownOpen(false);
+                            setEditFoodTypeDropdownOpen(false);
+                          }
+                        }}
+                      >
+                        <div className="ra-property-row-left">
+                          <span className="ra-property-icon-box">
+                            <Timer size={16} />
+                          </span>
+                          <span className="ra-property-label">Preparation time</span>
+                        </div>
+                        <div className="ra-property-row-right">
+                          {activeEditProperty === 'preparationTime' ? (
+                            <div className="ra-property-input-addon-wrap" onClick={(e) => e.stopPropagation()}>
+                              <input
+                                type="number"
+                                min="1"
+                                max="180"
+                                step="1"
+                                className="ra-property-inline-input ra-no-spinner"
+                                autoFocus
+                                placeholder="e.g. 20 min"
+                                value={editDishForm.preparationTime}
+                                onChange={(e) => setEditDishForm(prev => ({ ...prev, preparationTime: e.target.value }))}
+                                onKeyDown={(e) => {
+                                  if (e.key === 'Enter') {
+                                    e.preventDefault();
+                                    setActiveEditProperty('category');
+                                    setEditCategoryDropdownOpen(true);
+                                    setEditFoodTypeDropdownOpen(false);
+                                  }
+                                }}
+                              />
+                              <span className="ra-property-addon-suffix">min</span>
+                            </div>
+                          ) : (
+                            <span className={`ra-property-value-text ${!editDishForm.preparationTime ? 'is-placeholder' : ''}`}>
+                              {editDishForm.preparationTime ? `${editDishForm.preparationTime} min` : 'e.g. 20 min'}
+                            </span>
+                          )}
+                        </div>
+                      </div>
+
+                      {/* 7. Category Custom Dropdown */}
+                      <div
+                        className={`ra-property-row ra-property-category-row ${activeEditProperty === 'category' ? 'is-active' : ''} ${editCategoryDropdownOpen && activeEditProperty === 'category' ? 'is-dropdown-open' : ''}`}
+                        onClick={() => {
+                          setActiveEditProperty('category');
+                          setEditCategoryDropdownOpen(prev => !prev);
+                          setEditFoodTypeDropdownOpen(false);
+                        }}
+                        role="button"
+                        tabIndex={0}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter' || e.key === ' ') {
+                            e.preventDefault();
+                            setActiveEditProperty('category');
+                            setEditCategoryDropdownOpen(prev => !prev);
+                            setEditFoodTypeDropdownOpen(false);
+                          }
+                        }}
+                      >
+                        <div className="ra-property-row-left">
+                          <span className="ra-property-icon-box">
+                            <Tag size={16} />
+                          </span>
+                          <span className="ra-property-label">Category</span>
+                        </div>
+                        <div className="ra-property-row-right ra-category-trigger-container">
+                          <div className="ra-category-select-display">
+                            <span className={`ra-property-value-text ${!editDishForm.category ? 'is-placeholder' : ''}`}>
+                              {editDishForm.category || 'Choose category'}
+                            </span>
+                            <ChevronDown
+                              size={15}
+                              className={`ra-category-chevron ${editCategoryDropdownOpen && activeEditProperty === 'category' ? 'is-open' : ''}`}
                             />
                           </div>
-                        </div>
 
-                        <div className="ra-form-group">
-                          <label className="ra-form-label" htmlFor="ra-edit-qty">Quantity (Stock) *</label>
-                          <input
-                            id="ra-edit-qty"
-                            type="number"
-                            min="0"
-                            className="ra-form-input"
-                            placeholder="e.g. 50"
-                            value={editDishForm.quantity}
-                            onChange={(e) => setEditDishForm(prev => ({ ...prev, quantity: e.target.value }))}
-                            required
-                          />
+                          {editCategoryDropdownOpen && activeEditProperty === 'category' && (
+                            <div
+                              className="ra-category-dropdown-menu"
+                              onClick={(e) => e.stopPropagation()}
+                              role="listbox"
+                              aria-label="Category Selection"
+                            >
+                              <div className="ra-category-dropdown-scroller">
+                                {MENU_CATEGORIES.map((cat, idx) => {
+                                  const isSelected = editDishForm.category === cat;
+                                  return (
+                                    <div
+                                      key={cat}
+                                      role="option"
+                                      aria-selected={isSelected}
+                                      tabIndex={0}
+                                      className={`ra-category-dropdown-option ${isSelected ? 'is-selected' : ''}`}
+                                      style={{ '--option-index': idx }}
+                                      onClick={(e) => {
+                                        e.stopPropagation();
+                                        setEditDishForm(prev => ({ ...prev, category: cat }));
+                                        setEditCategoryDropdownOpen(false);
+                                      }}
+                                      onKeyDown={(e) => {
+                                        if (e.key === 'Enter' || e.key === ' ') {
+                                          e.preventDefault();
+                                          setEditDishForm(prev => ({ ...prev, category: cat }));
+                                          setEditCategoryDropdownOpen(false);
+                                        }
+                                      }}
+                                    >
+                                      <span>{cat}</span>
+                                      {isSelected && <CheckCircle2 size={14} className="ra-category-option-check" />}
+                                    </div>
+                                  );
+                                })}
+                              </div>
+                            </div>
+                          )}
                         </div>
                       </div>
 
-                      {/* 4. Serves & Preparation Time (2 columns) */}
-                      <div className="ra-form-row-2col">
-                        <div className="ra-form-group">
-                          <label className="ra-form-label" htmlFor="ra-edit-serves">Serves (Persons) *</label>
-                          <input
-                            id="ra-edit-serves"
-                            type="number"
-                            min="1"
-                            className="ra-form-input"
-                            placeholder="e.g. 1"
-                            value={editDishForm.serves}
-                            onChange={(e) => setEditDishForm(prev => ({ ...prev, serves: e.target.value }))}
-                            required
-                          />
+                      {/* 8. Food Type */}
+                      <div
+                        className={`ra-property-row ra-property-category-row ${activeEditProperty === 'foodType' ? 'is-active' : ''} ${editFoodTypeDropdownOpen && activeEditProperty === 'foodType' ? 'is-dropdown-open' : ''}`}
+                        onClick={() => {
+                          setActiveEditProperty('foodType');
+                          setEditFoodTypeDropdownOpen(prev => !prev);
+                          setEditCategoryDropdownOpen(false);
+                        }}
+                        role="button"
+                        tabIndex={0}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter' || e.key === ' ') {
+                            e.preventDefault();
+                            setActiveEditProperty('foodType');
+                            setEditFoodTypeDropdownOpen(prev => !prev);
+                            setEditCategoryDropdownOpen(false);
+                          }
+                        }}
+                      >
+                        <div className="ra-property-row-left">
+                          <span className="ra-property-icon-box">
+                            <Leaf size={16} />
+                          </span>
+                          <span className="ra-property-label">Food type</span>
                         </div>
-
-                        <div className="ra-form-group">
-                          <label className="ra-form-label" htmlFor="ra-edit-prep">Prep Time (mins) *</label>
-                          <input
-                            id="ra-edit-prep"
-                            type="number"
-                            min="1"
-                            className="ra-form-input"
-                            placeholder="e.g. 20"
-                            value={editDishForm.preparationTime}
-                            onChange={(e) => setEditDishForm(prev => ({ ...prev, preparationTime: e.target.value }))}
-                            required
-                          />
-                        </div>
-                      </div>
-
-                      {/* 5. Category & Food Preference (2 columns) */}
-                      <div className="ra-form-row-2col">
-                        <div className="ra-form-group">
-                          <label className="ra-form-label" htmlFor="ra-edit-cat">Category *</label>
-                          <select
-                            id="ra-edit-cat"
-                            className="ra-form-select"
-                            value={editDishForm.category}
-                            onChange={(e) => setEditDishForm(prev => ({ ...prev, category: e.target.value }))}
-                            required
-                          >
-                            <option value="">Select Category</option>
-                            {MENU_CATEGORIES.map(cat => (
-                              <option key={cat} value={cat}>{cat}</option>
-                            ))}
-                          </select>
-                        </div>
-
-                        <div className="ra-form-group">
-                          <label className="ra-form-label">Food Preference *</label>
-                          <div className="ra-food-pref-pills">
-                            <button
-                              type="button"
-                              className={`ra-food-pref-pill is-veg ${editDishForm.foodType === 'veg' ? 'is-selected' : ''}`}
-                              onClick={() => setEditDishForm(prev => ({ ...prev, foodType: 'veg', dietType: 'veg' }))}
-                            >
-                              <FoodTypeSymbol type="veg" />
-                              <span>Veg</span>
-                            </button>
-                            <button
-                              type="button"
-                              className={`ra-food-pref-pill is-non-veg ${editDishForm.foodType === 'non-veg' ? 'is-selected' : ''}`}
-                              onClick={() => setEditDishForm(prev => ({ ...prev, foodType: 'non-veg', dietType: 'non-veg' }))}
-                            >
-                              <FoodTypeSymbol type="non-veg" />
-                              <span>Non-Veg</span>
-                            </button>
-                            <button
-                              type="button"
-                              className={`ra-food-pref-pill is-beverage ${editDishForm.foodType === 'beverage' ? 'is-selected' : ''}`}
-                              onClick={() => setEditDishForm(prev => ({ ...prev, foodType: 'beverage', dietType: 'beverage' }))}
-                            >
-                              <FoodTypeSymbol type="beverage" />
-                              <span>Beverage</span>
-                            </button>
+                        <div className="ra-property-row-right ra-category-trigger-container">
+                          <div className="ra-category-select-display">
+                            <div className="ra-dropdown-selected-preview">
+                              <FoodTypeSymbol type={editDishForm.foodType || 'veg'} />
+                              <span className="ra-property-value-text">
+                                {editDishForm.foodType === 'non-veg' ? 'Non-Veg' : editDishForm.foodType === 'beverage' ? 'Beverage' : 'Veg'}
+                              </span>
+                            </div>
+                            <ChevronDown
+                              size={15}
+                              className={`ra-category-chevron ${editFoodTypeDropdownOpen && activeEditProperty === 'foodType' ? 'is-open' : ''}`}
+                            />
                           </div>
-                        </div>
-                      </div>
 
-                      {/* Form Actions */}
-                      <div className="ra-form-actions-bar">
-                        <button
-                          type="button"
-                          className="ra-property-cancel-btn"
-                          onClick={closeDrawer}
-                          disabled={submitting}
-                        >
-                          Cancel
-                        </button>
-                        <button
-                          type="submit"
-                          className="ra-property-submit-btn"
-                          disabled={submitting}
-                        >
-                          {submitting && <Loader className="ra-spin" size={15} />}
-                          <span>Update Item</span>
-                        </button>
+                          {editFoodTypeDropdownOpen && activeEditProperty === 'foodType' && (
+                            <div
+                              className="ra-category-dropdown-menu"
+                              onClick={(e) => e.stopPropagation()}
+                              role="listbox"
+                              aria-label="Food Type Selection"
+                            >
+                              <div className="ra-category-dropdown-scroller">
+                                {FOOD_TYPE_OPTIONS.map((ft, idx) => {
+                                  const isSelected = (editDishForm.foodType || 'veg') === ft.id;
+                                  return (
+                                    <div
+                                      key={ft.id}
+                                      role="option"
+                                      aria-selected={isSelected}
+                                      tabIndex={0}
+                                      className={`ra-category-dropdown-option ${isSelected ? 'is-selected' : ''}`}
+                                      style={{ '--option-index': idx }}
+                                      onClick={(e) => {
+                                        e.stopPropagation();
+                                        setEditDishForm(prev => ({ ...prev, foodType: ft.id, dietType: ft.id }));
+                                        setEditFoodTypeDropdownOpen(false);
+                                      }}
+                                      onKeyDown={(e) => {
+                                        if (e.key === 'Enter' || e.key === ' ') {
+                                          e.preventDefault();
+                                          setEditDishForm(prev => ({ ...prev, foodType: ft.id, dietType: ft.id }));
+                                          setEditFoodTypeDropdownOpen(false);
+                                        }
+                                      }}
+                                    >
+                                      <div className="ra-dropdown-option-content">
+                                        <FoodTypeSymbol type={ft.id} />
+                                        <span>{ft.label}</span>
+                                      </div>
+                                      {isSelected && <CheckCircle2 size={14} className="ra-category-option-check" />}
+                                    </div>
+                                  );
+                                })}
+                              </div>
+                            </div>
+                          )}
+                        </div>
                       </div>
                     </div>
-                  </form>
+
+                    <div className="ra-property-panel-actions">
+                      <button
+                        type="button"
+                        className="ra-btn ra-property-cancel-btn"
+                        onClick={closeDrawer}
+                        disabled={submitting}
+                      >
+                        Cancel
+                      </button>
+                      <button
+                        type="button"
+                        className="ra-btn ra-property-submit-btn"
+                        onClick={handleUpdateDish}
+                        disabled={submitting}
+                      >
+                        {submitting && <Loader className="ra-spin" size={15} />}
+                        <span>Update Item</span>
+                      </button>
+                    </div>
+                  </div>
                 ) : (
-                  <form className={`ra-drawer-form-standard ${isTransitioningScreen ? 'is-exiting-right' : 'is-entering'}`} onSubmit={handleCreateCombo}>
+                  <div className={`ra-property-panel-screen ${isTransitioningScreen ? 'is-exiting-right' : 'is-entering'}`}>
                     <div className="ra-form-top-bar">
                       <button
                         type="button"
@@ -2762,162 +3451,421 @@ const RestaurantDashboard = () => {
                       </button>
                     </div>
 
-                    <div className="ra-form-body-standard">
-                      {/* 1. Combo Name */}
-                      <div className="ra-form-group">
-                        <label className="ra-form-label" htmlFor="ra-combo-name">Combo Name *</label>
-                        <input
-                          id="ra-combo-name"
-                          type="text"
-                          className="ra-form-input"
-                          placeholder="Enter combo name (e.g. Family Feast Combo)"
-                          value={comboForm.name}
-                          onChange={(e) => setComboForm(prev => ({ ...prev, name: e.target.value }))}
-                          required
-                        />
-                      </div>
+                    <p className="ra-property-panel-hint">
+                      Click any row to edit that property. Changes are retained when you move to another row.
+                    </p>
 
-                      {/* 2. Description */}
-                      <div className="ra-form-group">
-                        <label className="ra-form-label" htmlFor="ra-combo-desc">Description</label>
-                        <textarea
-                          id="ra-combo-desc"
-                          rows={3}
-                          className="ra-form-textarea"
-                          placeholder="Describe what is included in this combo bundle"
-                          value={comboForm.description}
-                          onChange={(e) => setComboForm(prev => ({ ...prev, description: e.target.value }))}
-                        />
-                      </div>
-
-                      {/* 3. Price & Serves (2 columns) */}
-                      <div className="ra-form-row-2col">
-                        <div className="ra-form-group">
-                          <label className="ra-form-label" htmlFor="ra-combo-price">Combo Price (₹) *</label>
-                          <div className="ra-input-with-symbol">
-                            <span className="ra-input-symbol">₹</span>
+                    <div className="ra-property-panel-rows" role="list">
+                      {/* Combo Name */}
+                      <div
+                        className={`ra-property-row ${activeComboProperty === 'name' ? 'is-active' : ''}`}
+                        onClick={() => {
+                          setActiveComboProperty('name');
+                          setComboFoodTypeDropdownOpen(false);
+                        }}
+                        role="button"
+                        tabIndex={0}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter' || e.key === ' ') {
+                            e.preventDefault();
+                            setActiveComboProperty('name');
+                            setComboFoodTypeDropdownOpen(false);
+                          }
+                        }}
+                      >
+                        <div className="ra-property-row-left">
+                          <span className="ra-property-icon-box">
+                            <Utensils size={16} />
+                          </span>
+                          <span className="ra-property-label">Combo name</span>
+                        </div>
+                        <div className="ra-property-row-right">
+                          {activeComboProperty === 'name' ? (
                             <input
-                              id="ra-combo-price"
-                              type="number"
-                              step="0.01"
-                              min="0.01"
-                              className="ra-form-input ra-has-symbol"
-                              placeholder="0.00"
-                              value={comboForm.price}
-                              onChange={(e) => setComboForm(prev => ({ ...prev, price: e.target.value }))}
-                              required
+                              type="text"
+                              className="ra-property-inline-input"
+                              autoFocus
+                              placeholder="Enter combo name"
+                              value={comboForm.name}
+                              onChange={(e) => setComboForm(prev => ({ ...prev, name: e.target.value }))}
+                              onClick={(e) => e.stopPropagation()}
+                              onKeyDown={(e) => {
+                                if (e.key === 'Enter') {
+                                  e.preventDefault();
+                                  setActiveComboProperty('description');
+                                  setComboFoodTypeDropdownOpen(false);
+                                }
+                              }}
                             />
-                          </div>
-                        </div>
-
-                        <div className="ra-form-group">
-                          <label className="ra-form-label" htmlFor="ra-combo-serves">Serves (Persons) *</label>
-                          <input
-                            id="ra-combo-serves"
-                            type="number"
-                            min="1"
-                            className="ra-form-input"
-                            placeholder="e.g. 2"
-                            value={comboForm.serves}
-                            onChange={(e) => setComboForm(prev => ({ ...prev, serves: e.target.value }))}
-                            required
-                          />
-                        </div>
-                      </div>
-
-                      {/* 4. Prep Time & Food Preference (2 columns) */}
-                      <div className="ra-form-row-2col">
-                        <div className="ra-form-group">
-                          <label className="ra-form-label" htmlFor="ra-combo-prep">Prep Time (mins) *</label>
-                          <input
-                            id="ra-combo-prep"
-                            type="number"
-                            min="1"
-                            className="ra-form-input"
-                            placeholder="e.g. 30"
-                            value={comboForm.preparationTime}
-                            onChange={(e) => setComboForm(prev => ({ ...prev, preparationTime: e.target.value }))}
-                            required
-                          />
-                        </div>
-
-                        <div className="ra-form-group">
-                          <label className="ra-form-label">Food Preference *</label>
-                          <div className="ra-food-pref-pills">
-                            <button
-                              type="button"
-                              className={`ra-food-pref-pill is-veg ${comboForm.foodType === 'veg' ? 'is-selected' : ''}`}
-                              onClick={() => setComboForm(prev => ({ ...prev, foodType: 'veg' }))}
-                            >
-                              <FoodTypeSymbol type="veg" />
-                              <span>Veg</span>
-                            </button>
-                            <button
-                              type="button"
-                              className={`ra-food-pref-pill is-non-veg ${comboForm.foodType === 'non-veg' ? 'is-selected' : ''}`}
-                              onClick={() => setComboForm(prev => ({ ...prev, foodType: 'non-veg' }))}
-                            >
-                              <FoodTypeSymbol type="non-veg" />
-                              <span>Non-Veg</span>
-                            </button>
-                            <button
-                              type="button"
-                              className={`ra-food-pref-pill is-beverage ${comboForm.foodType === 'beverage' ? 'is-selected' : ''}`}
-                              onClick={() => setComboForm(prev => ({ ...prev, foodType: 'beverage' }))}
-                            >
-                              <FoodTypeSymbol type="beverage" />
-                              <span>Beverage</span>
-                            </button>
-                          </div>
-                        </div>
-                      </div>
-
-                      {/* 5. Included items in Combo */}
-                      <div className="ra-form-group">
-                        <label className="ra-form-label">Select Menu Items to Bundle *</label>
-                        <div className="ra-combo-picker">
-                          {regularMenuItems.length === 0 ? (
-                            <span className="ra-combo-empty-hint">No regular items available. Add items first.</span>
                           ) : (
-                            regularMenuItems.map(item => {
-                              const isChecked = comboForm.menuIds.includes(item.menuId);
-                              return (
-                                <label key={item.menuId} className="ra-combo-checkbox-label">
-                                  <input
-                                    type="checkbox"
-                                    checked={isChecked}
-                                    onChange={() => toggleComboItem(item.menuId)}
-                                  />
-                                  <span className="ra-combo-item-name">{getMenuName(item)}</span>
-                                  <span className="ra-combo-item-price">₹{Number(item.price).toFixed(2)}</span>
-                                </label>
-                              );
-                            })
+                            <span className={`ra-property-value-text ${!comboForm.name ? 'is-placeholder' : ''}`}>
+                              {comboForm.name || 'Enter combo name'}
+                            </span>
                           )}
                         </div>
                       </div>
 
-                      {/* Form Actions */}
-                      <div className="ra-form-actions-bar">
-                        <button
-                          type="button"
-                          className="ra-property-cancel-btn"
-                          onClick={closeDrawer}
-                          disabled={submitting}
-                        >
-                          Cancel
-                        </button>
-                        <button
-                          type="submit"
-                          className="ra-property-submit-btn"
-                          disabled={submitting}
-                        >
-                          {submitting && <Loader className="ra-spin" size={15} />}
-                          <span>Add Combo</span>
-                        </button>
+                      {/* Combo Description */}
+                      <div
+                        className={`ra-property-row ${activeComboProperty === 'description' ? 'is-active' : ''}`}
+                        onClick={() => {
+                          setActiveComboProperty('description');
+                          setComboFoodTypeDropdownOpen(false);
+                        }}
+                        role="button"
+                        tabIndex={0}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter' || e.key === ' ') {
+                            e.preventDefault();
+                            setActiveComboProperty('description');
+                            setComboFoodTypeDropdownOpen(false);
+                          }
+                        }}
+                      >
+                        <div className="ra-property-row-left">
+                          <span className="ra-property-icon-box">
+                            <FileText size={16} />
+                          </span>
+                          <span className="ra-property-label">Description</span>
+                        </div>
+                        <div className="ra-property-row-right">
+                          {activeComboProperty === 'description' ? (
+                            <textarea
+                              rows={2}
+                              className="ra-property-inline-textarea"
+                              autoFocus
+                              placeholder="Describe the combo"
+                              value={comboForm.description}
+                              onChange={(e) => setComboForm(prev => ({ ...prev, description: e.target.value }))}
+                              onClick={(e) => e.stopPropagation()}
+                            />
+                          ) : (
+                            <span className={`ra-property-value-text ${!comboForm.description ? 'is-placeholder' : ''}`}>
+                              {comboForm.description || 'Describe the combo'}
+                            </span>
+                          )}
+                        </div>
                       </div>
+
+                      {/* Combo Price */}
+                      <div
+                        className={`ra-property-row ${activeComboProperty === 'price' ? 'is-active' : ''}`}
+                        onClick={() => {
+                          setActiveComboProperty('price');
+                          setComboFoodTypeDropdownOpen(false);
+                        }}
+                        role="button"
+                        tabIndex={0}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter' || e.key === ' ') {
+                            e.preventDefault();
+                            setActiveComboProperty('price');
+                            setComboFoodTypeDropdownOpen(false);
+                          }
+                        }}
+                      >
+                        <div className="ra-property-row-left">
+                          <span className="ra-property-icon-box">
+                            <IndianRupee size={16} />
+                          </span>
+                          <span className="ra-property-label">Price</span>
+                        </div>
+                        <div className="ra-property-row-right">
+                          {activeComboProperty === 'price' ? (
+                            <div className="ra-property-input-addon-wrap" onClick={(e) => e.stopPropagation()}>
+                              <span className="ra-property-addon-symbol">₹</span>
+                              <input
+                                type="number"
+                                step="0.01"
+                                min="0.01"
+                                className="ra-property-inline-input ra-no-spinner"
+                                autoFocus
+                                placeholder="Enter price"
+                                value={comboForm.price}
+                                onChange={(e) => setComboForm(prev => ({ ...prev, price: e.target.value }))}
+                                onKeyDown={(e) => {
+                                  if (e.key === 'Enter') {
+                                    e.preventDefault();
+                                    setActiveComboProperty('serves');
+                                    setComboFoodTypeDropdownOpen(false);
+                                  }
+                                }}
+                              />
+                            </div>
+                          ) : (
+                            <span className={`ra-property-value-text ${!comboForm.price ? 'is-placeholder' : ''}`}>
+                              {comboForm.price ? `₹ ${Number(comboForm.price).toFixed(2)}` : 'Enter price'}
+                            </span>
+                          )}
+                        </div>
+                      </div>
+
+                      {/* Combo Serves */}
+                      <div
+                        className={`ra-property-row ${activeComboProperty === 'serves' ? 'is-active' : ''}`}
+                        onClick={() => {
+                          setActiveComboProperty('serves');
+                          setComboFoodTypeDropdownOpen(false);
+                        }}
+                        role="button"
+                        tabIndex={0}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter' || e.key === ' ') {
+                            e.preventDefault();
+                            setActiveComboProperty('serves');
+                            setComboFoodTypeDropdownOpen(false);
+                          }
+                        }}
+                      >
+                        <div className="ra-property-row-left">
+                          <span className="ra-property-icon-box">
+                            <CircleDot size={16} />
+                          </span>
+                          <span className="ra-property-label">Serves</span>
+                        </div>
+                        <div className="ra-property-row-right">
+                          {activeComboProperty === 'serves' ? (
+                            <input
+                              type="number"
+                              min="1"
+                              max="100"
+                              step="1"
+                              className="ra-property-inline-input ra-no-spinner"
+                              autoFocus
+                              placeholder="e.g. 2-4 people"
+                              value={comboForm.serves}
+                              onChange={(e) => setComboForm(prev => ({ ...prev, serves: e.target.value }))}
+                              onClick={(e) => e.stopPropagation()}
+                              onKeyDown={(e) => {
+                                if (e.key === 'Enter') {
+                                  e.preventDefault();
+                                  setActiveComboProperty('preparationTime');
+                                  setComboFoodTypeDropdownOpen(false);
+                                }
+                              }}
+                            />
+                          ) : (
+                            <span className={`ra-property-value-text ${!comboForm.serves ? 'is-placeholder' : ''}`}>
+                              {comboForm.serves
+                                ? (Number(comboForm.serves) === 1 ? '1 person' : `${comboForm.serves} people`)
+                                : 'e.g. 2-4 people'}
+                            </span>
+                          )}
+                        </div>
+                      </div>
+
+                      {/* Combo Prep Time */}
+                      <div
+                        className={`ra-property-row ${activeComboProperty === 'preparationTime' ? 'is-active' : ''}`}
+                        onClick={() => {
+                          setActiveComboProperty('preparationTime');
+                          setComboFoodTypeDropdownOpen(false);
+                        }}
+                        role="button"
+                        tabIndex={0}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter' || e.key === ' ') {
+                            e.preventDefault();
+                            setActiveComboProperty('preparationTime');
+                            setComboFoodTypeDropdownOpen(false);
+                          }
+                        }}
+                      >
+                        <div className="ra-property-row-left">
+                          <span className="ra-property-icon-box">
+                            <Timer size={16} />
+                          </span>
+                          <span className="ra-property-label">Preparation time</span>
+                        </div>
+                        <div className="ra-property-row-right">
+                          {activeComboProperty === 'preparationTime' ? (
+                            <div className="ra-property-input-addon-wrap" onClick={(e) => e.stopPropagation()}>
+                              <input
+                                type="number"
+                                min="1"
+                                max="300"
+                                step="1"
+                                className="ra-property-inline-input ra-no-spinner"
+                                autoFocus
+                                placeholder="e.g. 30 min"
+                                value={comboForm.preparationTime}
+                                onChange={(e) => setComboForm(prev => ({ ...prev, preparationTime: e.target.value }))}
+                                onKeyDown={(e) => {
+                                  if (e.key === 'Enter') {
+                                    e.preventDefault();
+                                    setActiveComboProperty('foodType');
+                                    setComboFoodTypeDropdownOpen(true);
+                                  }
+                                }}
+                              />
+                              <span className="ra-property-addon-suffix">min</span>
+                            </div>
+                          ) : (
+                            <span className={`ra-property-value-text ${!comboForm.preparationTime ? 'is-placeholder' : ''}`}>
+                              {comboForm.preparationTime ? `${comboForm.preparationTime} min` : 'e.g. 30 min'}
+                            </span>
+                          )}
+                        </div>
+                      </div>
+
+                      {/* Combo Food Type */}
+                      <div
+                        className={`ra-property-row ra-property-category-row ${activeComboProperty === 'foodType' ? 'is-active' : ''} ${comboFoodTypeDropdownOpen && activeComboProperty === 'foodType' ? 'is-dropdown-open' : ''}`}
+                        onClick={() => {
+                          setActiveComboProperty('foodType');
+                          setComboFoodTypeDropdownOpen(prev => !prev);
+                        }}
+                        role="button"
+                        tabIndex={0}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter' || e.key === ' ') {
+                            e.preventDefault();
+                            setActiveComboProperty('foodType');
+                            setComboFoodTypeDropdownOpen(prev => !prev);
+                          }
+                        }}
+                      >
+                        <div className="ra-property-row-left">
+                          <span className="ra-property-icon-box">
+                            <Leaf size={16} />
+                          </span>
+                          <span className="ra-property-label">Food type</span>
+                        </div>
+                        <div className="ra-property-row-right ra-category-trigger-container">
+                          <div className="ra-category-select-display">
+                            <div className="ra-dropdown-selected-preview">
+                              <FoodTypeSymbol type={comboForm.foodType || 'veg'} />
+                              <span className="ra-property-value-text">
+                                {comboForm.foodType === 'non-veg' ? 'Non-Veg' : comboForm.foodType === 'beverage' ? 'Beverage' : 'Veg'}
+                              </span>
+                            </div>
+                            <ChevronDown
+                              size={15}
+                              className={`ra-category-chevron ${comboFoodTypeDropdownOpen && activeComboProperty === 'foodType' ? 'is-open' : ''}`}
+                            />
+                          </div>
+
+                          {comboFoodTypeDropdownOpen && activeComboProperty === 'foodType' && (
+                            <div
+                              className="ra-category-dropdown-menu"
+                              onClick={(e) => e.stopPropagation()}
+                              role="listbox"
+                              aria-label="Combo Food Type Selection"
+                            >
+                              <div className="ra-category-dropdown-scroller">
+                                {FOOD_TYPE_OPTIONS.map((ft, idx) => {
+                                  const isSelected = (comboForm.foodType || 'veg') === ft.id;
+                                  return (
+                                    <div
+                                      key={ft.id}
+                                      role="option"
+                                      aria-selected={isSelected}
+                                      tabIndex={0}
+                                      className={`ra-category-dropdown-option ${isSelected ? 'is-selected' : ''}`}
+                                      style={{ '--option-index': idx }}
+                                      onClick={(e) => {
+                                        e.stopPropagation();
+                                        setComboForm(prev => ({ ...prev, foodType: ft.id }));
+                                        setComboFoodTypeDropdownOpen(false);
+                                      }}
+                                      onKeyDown={(e) => {
+                                        if (e.key === 'Enter' || e.key === ' ') {
+                                          e.preventDefault();
+                                          setComboForm(prev => ({ ...prev, foodType: ft.id }));
+                                          setComboFoodTypeDropdownOpen(false);
+                                        }
+                                      }}
+                                    >
+                                      <div className="ra-dropdown-option-content">
+                                        <FoodTypeSymbol type={ft.id} />
+                                        <span>{ft.label}</span>
+                                      </div>
+                                      {isSelected && <CheckCircle2 size={14} className="ra-category-option-check" />}
+                                    </div>
+                                  );
+                                })}
+                              </div>
+                            </div>
+                          )}
+                        </div>
+                      </div>
+
+                      {/* Combo Items Selection */}
+                      <div
+                        className={`ra-property-row ${activeComboProperty === 'items' ? 'is-active' : ''}`}
+                        onClick={() => {
+                          setActiveComboProperty('items');
+                          setComboFoodTypeDropdownOpen(false);
+                        }}
+                        role="button"
+                        tabIndex={0}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter' || e.key === ' ') {
+                            e.preventDefault();
+                            setActiveComboProperty('items');
+                          }
+                        }}
+                      >
+                        <div className="ra-property-row-left">
+                          <span className="ra-property-icon-box">
+                            <Layers size={16} />
+                          </span>
+                          <span className="ra-property-label">Included items</span>
+                        </div>
+                        <div className="ra-property-row-right">
+                          <span className={`ra-property-value-text ${comboForm.menuIds.length === 0 ? 'is-placeholder' : ''}`}>
+                            {comboForm.menuIds.length === 0
+                              ? 'Select items'
+                              : `${comboForm.menuIds.length} ${comboForm.menuIds.length === 1 ? 'item' : 'items'} selected`}
+                          </span>
+                        </div>
+                      </div>
+
+                      {activeComboProperty === 'items' && (
+                        <div className="ra-property-combo-items-panel" onClick={(e) => e.stopPropagation()}>
+                          <div className="ra-combo-picker">
+                            {regularMenuItems.length === 0 ? (
+                              <span className="ra-combo-empty-hint">No regular items available. Add items first.</span>
+                            ) : (
+                              regularMenuItems.map(item => {
+                                const isChecked = comboForm.menuIds.includes(item.menuId);
+                                return (
+                                  <label key={item.menuId} className="ra-combo-checkbox-label">
+                                    <input
+                                      type="checkbox"
+                                      checked={isChecked}
+                                      onChange={() => toggleComboItem(item.menuId)}
+                                    />
+                                    <span>{getMenuName(item)}</span>
+                                  </label>
+                                );
+                              })
+                            )}
+                          </div>
+                        </div>
+                      )}
                     </div>
-                  </form>
+
+                    <div className="ra-property-panel-actions">
+                      <button
+                        type="button"
+                        className="ra-btn ra-property-cancel-btn"
+                        onClick={closeDrawer}
+                        disabled={submitting}
+                      >
+                        Cancel
+                      </button>
+                      <button
+                        type="button"
+                        className="ra-btn ra-property-submit-btn"
+                        onClick={handleCreateCombo}
+                        disabled={submitting}
+                      >
+                        {submitting && <Loader className="ra-spin" size={15} />}
+                        <span>Add Combo</span>
+                      </button>
+                    </div>
+                  </div>
                 )}
               </div>
             </section>
@@ -5286,186 +6234,449 @@ const restaurantAdminStyles = `
     box-shadow: 4px 6px 14px rgba(0, 0, 0, 0.55);
   }
 
-  /* ── Plain Normal Borderless Form Inputs ── */
-  .ra-drawer-form-standard {
+  .ra-property-panel-screen {
+    animation: raFormEnter 350ms cubic-bezier(0.16, 1, 0.3, 1) both;
     display: flex;
     flex-direction: column;
     gap: 16px;
-    animation: raFormEnter 320ms cubic-bezier(0.16, 1, 0.3, 1) both;
-  }
-
-  .ra-form-body-standard {
-    display: flex;
-    flex-direction: column;
-    gap: 16px;
-  }
-
-  .ra-form-group {
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-    width: 100%;
-  }
-
-  .ra-form-label {
-    font-size: 0.86rem;
-    font-weight: 700;
-    color: #e4e4e7;
-    margin: 0;
-    letter-spacing: -0.01em;
-  }
-
-  [data-theme='light'] .ra-form-label {
-    color: #3f3f46;
-  }
-
-  .ra-form-input,
-  .ra-form-textarea,
-  .ra-form-select {
-    width: 100%;
+    background: transparent;
+    padding: 0;
     border: none !important;
-    outline: none !important;
-    font-family: inherit;
-    font-size: 0.92rem;
-    padding: 12px 16px;
-    border-radius: 14px;
-    background: #191b22;
-    color: #ffffff;
-    box-shadow: inset 1.5px 1.5px 4px rgba(0, 0, 0, 0.55), inset -1px -1px 3px rgba(255, 255, 255, 0.025);
+    box-shadow: none;
     box-sizing: border-box;
-    transition: box-shadow 180ms ease, background 180ms ease;
   }
 
-  [data-theme='light'] .ra-form-input,
-  [data-theme='light'] .ra-form-textarea,
-  [data-theme='light'] .ra-form-select {
-    background: #f1f4f9;
-    color: #18181b;
-    box-shadow: inset 1.5px 1.5px 3px rgba(180, 188, 205, 0.5), inset -1.5px -1.5px 3px rgba(255, 255, 255, 0.9);
-  }
-
-  .ra-form-input:focus,
-  .ra-form-textarea:focus,
-  .ra-form-select:focus {
-    box-shadow: inset 1.5px 1.5px 4px rgba(0, 0, 0, 0.7), 0 0 0 2px rgba(247, 55, 79, 0.4);
-  }
-
-  .ra-form-textarea {
-    resize: vertical;
-    min-height: 74px;
+  .ra-property-panel-hint {
+    font-size: 0.82rem;
+    color: #71717a;
+    margin: 0 0 4px 2px;
     line-height: 1.45;
   }
 
-  .ra-form-select {
-    appearance: none;
+  [data-theme='light'] .ra-property-panel-hint {
+    color: #8e95a5;
+  }
+
+  .ra-property-panel-rows {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    position: relative;
+    z-index: 10;
+  }
+
+  .ra-property-row {
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+    padding: 16px 20px;
+    border-radius: 18px;
+    border: none !important;
+    outline: none;
+    background: #191b22;
+    box-shadow: 6px 8px 20px rgba(0, 0, 0, 0.45), -3px -3px 10px rgba(255, 255, 255, 0.025);
     cursor: pointer;
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23888894' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
-    background-repeat: no-repeat;
-    background-position: right 14px center;
-    padding-right: 38px;
+    position: relative;
+    z-index: 1;
+    transition: transform 180ms ease, box-shadow 180ms ease, background 180ms ease;
+    user-select: none;
   }
 
-  .ra-form-row-2col {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
+  [data-theme='light'] .ra-property-row {
+    background: #ffffff;
+    box-shadow: 6px 8px 20px rgba(190, 198, 215, 0.55), -4px -4px 12px rgba(255, 255, 255, 0.95);
+  }
+
+  .ra-property-row:hover {
+    background: #1e212b;
+    transform: translateY(-1px);
+    box-shadow: 8px 10px 24px rgba(0, 0, 0, 0.55), -3px -3px 10px rgba(255, 255, 255, 0.035);
+  }
+
+  [data-theme='light'] .ra-property-row:hover {
+    background: #ffffff;
+    transform: translateY(-1px);
+    box-shadow: 8px 10px 24px rgba(185, 194, 212, 0.7);
+  }
+
+  .ra-property-row.is-active {
+    background: #20232d !important;
+    box-shadow: 8px 12px 28px rgba(0, 0, 0, 0.6), -2px -2px 8px rgba(255, 255, 255, 0.035);
+    z-index: 5;
+  }
+
+  [data-theme='light'] .ra-property-row.is-active {
+    background: #ffffff !important;
+    box-shadow: 8px 12px 26px rgba(185, 194, 212, 0.8);
+  }
+
+  .ra-property-row.is-dropdown-open {
+    z-index: 200 !important;
+  }
+
+  .ra-property-row-left {
+    display: flex;
+    align-items: center;
     gap: 14px;
+    width: 190px;
+    flex-shrink: 0;
+  }
+
+  .ra-property-icon-box {
+    width: 40px;
+    height: 40px;
+    border-radius: 12px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    color: #ffffff;
+    background: linear-gradient(145deg, #222530 0%, #171922 100%);
+    box-shadow: 3px 3px 8px rgba(0, 0, 0, 0.45), -1.5px -1.5px 5px rgba(255, 255, 255, 0.035);
+    border: none !important;
+    transition: transform 180ms ease, box-shadow 180ms ease;
+  }
+
+  [data-theme='light'] .ra-property-icon-box {
+    background: linear-gradient(145deg, #ffffff 0%, #f0f3f8 100%);
+    color: #18181b;
+    box-shadow: 3px 3px 8px rgba(180, 188, 205, 0.5), -2px -2px 5px rgba(255, 255, 255, 0.9);
+  }
+
+  .ra-property-row:hover .ra-property-icon-box,
+  .ra-property-row.is-active .ra-property-icon-box {
+    transform: scale(1.06);
+    color: var(--brand-red, #F7374F);
+  }
+
+  .ra-property-label {
+    font-size: 0.94rem;
+    font-weight: 700;
+    color: #ffffff;
+    letter-spacing: -0.01em;
+  }
+
+  [data-theme='light'] .ra-property-label {
+    color: #18181b;
+  }
+
+  .ra-property-row-right {
+    flex: 1;
+    display: flex;
+    justify-content: flex-start;
+    align-items: center;
+    min-width: 0;
+  }
+
+  .ra-property-value-text {
+    font-size: 0.92rem;
+    color: #ffffff;
+    text-align: left;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    max-width: 100%;
+    font-weight: 500;
+  }
+
+  [data-theme='light'] .ra-property-value-text {
+    color: #18181b;
+  }
+
+  .ra-property-value-text.is-placeholder {
+    color: #52525b;
+    font-weight: 400;
+  }
+
+  [data-theme='light'] .ra-property-value-text.is-placeholder {
+    color: #94a3b8;
+  }
+
+  .ra-property-inline-input {
     width: 100%;
+    max-width: 290px;
+    padding: 9px 14px;
+    font-size: 0.92rem;
+    font-family: inherit;
+    color: #ffffff;
+    background: #13141a;
+    box-shadow: inset 2px 2px 5px rgba(0, 0, 0, 0.65), inset -1px -1px 3px rgba(255, 255, 255, 0.03);
+    border: none !important;
+    border-radius: 12px;
+    outline: none;
+    transition: all 180ms ease;
+    text-align: left;
+    box-sizing: border-box;
   }
 
-  @media (max-width: 576px) {
-    .ra-form-row-2col {
-      grid-template-columns: 1fr;
-    }
+  [data-theme='light'] .ra-property-inline-input {
+    background: #eef1f6;
+    color: #18181b;
+    box-shadow: inset 2px 2px 4px rgba(180, 188, 205, 0.55), inset -2px -2px 4px rgba(255, 255, 255, 0.9);
   }
 
-  .ra-input-with-symbol {
+  .ra-property-inline-input:focus {
+    box-shadow: inset 2px 2px 5px rgba(0, 0, 0, 0.7), 0 0 0 2px rgba(247, 55, 79, 0.4);
+  }
+
+  .ra-property-inline-textarea {
+    width: 100%;
+    max-width: 320px;
+    padding: 9px 14px;
+    font-size: 0.88rem;
+    font-family: inherit;
+    color: #ffffff;
+    background: #13141a;
+    box-shadow: inset 2px 2px 5px rgba(0, 0, 0, 0.65), inset -1px -1px 3px rgba(255, 255, 255, 0.03);
+    border: none !important;
+    border-radius: 12px;
+    outline: none;
+    resize: vertical;
+    min-height: 54px;
+    transition: all 180ms ease;
+    text-align: left;
+    box-sizing: border-box;
+  }
+
+  [data-theme='light'] .ra-property-inline-textarea {
+    background: #eef1f6;
+    color: #18181b;
+    box-shadow: inset 2px 2px 4px rgba(180, 188, 205, 0.55), inset -2px -2px 4px rgba(255, 255, 255, 0.9);
+  }
+
+  .ra-property-inline-textarea:focus {
+    box-shadow: inset 2px 2px 5px rgba(0, 0, 0, 0.7), 0 0 0 2px rgba(247, 55, 79, 0.4);
+  }
+
+  .ra-no-spinner::-webkit-outer-spin-button,
+  .ra-no-spinner::-webkit-inner-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+  }
+
+  .ra-no-spinner {
+    -moz-appearance: textfield;
+  }
+
+  .ra-property-input-addon-wrap {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    max-width: 290px;
+    width: 100%;
+    justify-content: flex-start;
+  }
+
+  .ra-property-addon-symbol,
+  .ra-property-addon-suffix {
+    font-size: 0.92rem;
+    font-weight: 700;
+    color: var(--brand-red, #F7374F);
+    flex-shrink: 0;
+  }
+
+  .ra-category-trigger-container {
     position: relative;
     width: 100%;
     display: flex;
-    align-items: center;
+    justify-content: flex-start;
   }
 
-  .ra-input-symbol {
-    position: absolute;
-    left: 14px;
-    font-size: 0.95rem;
-    font-weight: 700;
-    color: var(--brand-red, #F7374F);
-    pointer-events: none;
-  }
-
-  .ra-form-input.ra-has-symbol {
-    padding-left: 32px;
-  }
-
-  .ra-food-pref-pills {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    width: 100%;
-  }
-
-  .ra-food-pref-pill {
-    flex: 1;
+  .ra-category-select-display {
     display: inline-flex;
     align-items: center;
-    justify-content: center;
-    gap: 6px;
-    padding: 10px 12px;
-    border-radius: 12px;
-    font-size: 0.84rem;
+    gap: 8px;
+    cursor: pointer;
+    padding: 6px 10px;
+    border-radius: 10px;
+    background: #13141a;
+    box-shadow: inset 1.5px 1.5px 3px rgba(0, 0, 0, 0.6), inset -1px -1px 2px rgba(255, 255, 255, 0.03);
+    transition: background 150ms ease;
+  }
+
+  [data-theme='light'] .ra-category-select-display {
+    background: #eef1f6;
+    box-shadow: inset 1.5px 1.5px 3px rgba(180, 188, 205, 0.5), inset -1.5px -1.5px 3px rgba(255, 255, 255, 0.9);
+  }
+
+  .ra-category-chevron {
+    color: #71717a;
+    transition: transform 220ms cubic-bezier(0.25, 1, 0.5, 1), color 180ms ease;
+    flex-shrink: 0;
+  }
+
+  .ra-category-chevron.is-open {
+    transform: rotate(180deg);
+    color: var(--brand-red, #F7374F);
+  }
+
+  .ra-category-dropdown-menu {
+    position: absolute;
+    top: calc(100% + 8px);
+    left: 0;
+    width: 250px;
+    background: #1a1d26;
+    border: none !important;
+    border-radius: 18px;
+    box-shadow: 0 20px 48px rgba(0, 0, 0, 0.85);
+    z-index: 9999;
+    overflow: hidden;
+    animation: raCategoryDropEnter 200ms cubic-bezier(0.25, 1, 0.5, 1) both;
+    transform-origin: top left;
+  }
+
+  [data-theme='light'] .ra-category-dropdown-menu {
+    background: #ffffff;
+    box-shadow: 0 18px 44px rgba(180, 190, 210, 0.7);
+  }
+
+  @keyframes raCategoryDropEnter {
+    from {
+      opacity: 0;
+      transform: translateY(-8px) scale(0.98);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+    }
+  }
+
+  .ra-category-dropdown-scroller {
+    max-height: 230px;
+    overflow-y: auto;
+    padding: 8px;
+    scrollbar-width: thin;
+    scrollbar-color: #F7374F transparent;
+  }
+
+  .ra-category-dropdown-scroller::-webkit-scrollbar {
+    width: 4px;
+  }
+
+  .ra-category-dropdown-scroller::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  .ra-category-dropdown-scroller::-webkit-scrollbar-thumb {
+    background: rgba(247, 55, 79, 0.35);
+    border-radius: 4px;
+  }
+
+  .ra-category-dropdown-option {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 9px 14px;
+    font-size: 0.86rem;
+    font-weight: 500;
+    color: #ffffff;
+    border-radius: 10px;
+    border: none !important;
+    cursor: pointer;
+    transition: background 150ms ease, color 150ms ease, transform 150ms ease;
+    animation: raOptionStagger 180ms ease both;
+    animation-delay: calc(var(--option-index, 0) * 12ms);
+  }
+
+  [data-theme='light'] .ra-category-dropdown-option {
+    color: #18181b;
+  }
+
+  @keyframes raOptionStagger {
+    from {
+      opacity: 0;
+      transform: translateX(-4px);
+    }
+    to {
+      opacity: 1;
+      transform: translateX(0);
+    }
+  }
+
+  .ra-category-dropdown-option:hover {
+    background: rgba(247, 55, 79, 0.14);
+    color: var(--brand-red, #F7374F);
+    transform: translateX(2px);
+  }
+
+  .ra-category-dropdown-option.is-selected {
+    background: rgba(247, 55, 79, 0.2);
+    color: var(--brand-red, #F7374F);
+    font-weight: 700;
+  }
+
+  .ra-category-option-check {
+    color: var(--brand-red, #F7374F);
+    flex-shrink: 0;
+  }
+
+  .ra-property-chips-wrap {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+
+  .ra-property-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 7px 14px;
+    border-radius: 999px;
+    font-size: 0.82rem;
     font-weight: 600;
     cursor: pointer;
     border: none !important;
-    outline: none !important;
-    background: #191b22;
+    background: #13141a;
+    box-shadow: inset 1px 1px 3px rgba(0, 0, 0, 0.6), 2px 2px 5px rgba(0, 0, 0, 0.3);
     color: #71717a;
-    box-shadow: inset 1px 1px 3px rgba(0, 0, 0, 0.5), 2px 2px 5px rgba(0, 0, 0, 0.25);
-    transition: transform 160ms ease, box-shadow 160ms ease, color 160ms ease, background 160ms ease;
+    transition: all 160ms cubic-bezier(0.25, 1, 0.5, 1);
+    outline: none;
   }
 
-  [data-theme='light'] .ra-food-pref-pill {
-    background: #f1f4f9;
+  [data-theme='light'] .ra-property-chip {
+    background: #eef1f6;
     box-shadow: 2px 2px 5px rgba(180, 188, 205, 0.5), -2px -2px 5px rgba(255, 255, 255, 0.9);
     color: #64748b;
   }
 
-  .ra-food-pref-pill.is-veg.is-selected {
+  .ra-property-chip:hover {
+    color: #ffffff;
+    transform: translateY(-1px);
+  }
+
+  [data-theme='light'] .ra-property-chip:hover {
+    color: #18181b;
+  }
+
+  .ra-property-chip.is-veg.is-selected {
     background: linear-gradient(135deg, rgba(34, 197, 94, 0.25), rgba(34, 197, 94, 0.12));
     color: #4ade80;
     box-shadow: 0 0 12px rgba(34, 197, 94, 0.35);
   }
 
-  .ra-food-pref-pill.is-non-veg.is-selected {
+  .ra-property-chip.is-non-veg.is-selected {
     background: linear-gradient(135deg, rgba(239, 68, 68, 0.25), rgba(239, 68, 68, 0.12));
     color: #f87171;
     box-shadow: 0 0 12px rgba(239, 68, 68, 0.35);
   }
 
-  .ra-food-pref-pill.is-beverage.is-selected {
+  .ra-property-chip.is-beverage.is-selected {
     background: linear-gradient(135deg, rgba(59, 130, 246, 0.25), rgba(59, 130, 246, 0.12));
     color: #60a5fa;
     box-shadow: 0 0 12px rgba(59, 130, 246, 0.35);
   }
 
-  .ra-form-actions-bar {
+  .ra-property-panel-actions {
     display: flex;
     justify-content: flex-end;
     align-items: center;
     gap: 14px;
-    margin-top: 10px;
-    padding-top: 8px;
-  }
-
-  .ra-combo-item-name {
-    flex: 1;
-    font-weight: 500;
-  }
-
-  .ra-combo-item-price {
-    font-weight: 700;
-    color: var(--brand-red, #F7374F);
-    font-size: 0.86rem;
+    margin-top: 24px;
+    padding-bottom: 8px;
+    position: relative;
+    z-index: 1;
   }
 
   .ra-property-cancel-btn {
@@ -5513,6 +6724,11 @@ const restaurantAdminStyles = `
   .ra-property-submit-btn:hover:not(:disabled) {
     box-shadow: 6px 8px 24px rgba(247, 55, 79, 0.6);
     transform: translateY(-2px);
+  }
+
+  .ra-property-combo-items-panel {
+    margin-top: -4px;
+    padding: 4px 0 10px 0;
   }
 
   @media (max-width: 1100px) {
