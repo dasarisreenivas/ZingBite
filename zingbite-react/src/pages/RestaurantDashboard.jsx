@@ -5731,8 +5731,8 @@ const restaurantAdminStyles = `
     box-sizing: border-box;
     border: none !important;
     outline: none;
-    background: #4A4A4A;
-    box-shadow: 6px 8px 20px rgba(0, 0, 0, 0.35), -3px -3px 10px rgba(255, 255, 255, 0.08);
+    background: #191b22;
+    box-shadow: 8px 10px 26px rgba(0, 0, 0, 0.45), -4px -4px 14px rgba(255, 255, 255, 0.025);
     transition: transform 220ms cubic-bezier(0.16, 1, 0.3, 1), box-shadow 220ms cubic-bezier(0.16, 1, 0.3, 1);
   }
 
@@ -5764,7 +5764,7 @@ const restaurantAdminStyles = `
   /* Card Hover Interactions */
   .ra-drawer-neumorph-card:hover {
     transform: translateY(-3px);
-    box-shadow: 8px 12px 28px rgba(0, 0, 0, 0.45), -4px -4px 14px rgba(255, 255, 255, 0.1);
+    box-shadow: 12px 16px 36px rgba(0, 0, 0, 0.6), -4px -4px 18px rgba(255, 255, 255, 0.04);
   }
 
   [data-theme='light'] .ra-drawer-neumorph-card:hover {
@@ -6075,19 +6075,19 @@ const restaurantAdminStyles = `
 
   /* ── Dark Mode Tokens for Drawer ── */
   [data-theme='dark'] .ra-slide-drawer {
-    background: #4A4A4A;
+    background: #191919;
     border: none !important;
-    box-shadow: -16px 0 55px rgba(0, 0, 0, 0.4);
+    box-shadow: -16px 0 55px rgba(0, 0, 0, 0.55);
   }
 
   [data-theme='dark'] .ra-drawer-body {
-    background: #4A4A4A;
+    background: #191919;
     border: none !important;
   }
 
   [data-theme='dark'] .ra-combo-picker {
-    background: #3e3e3e;
-    border-color: rgba(255, 255, 255, 0.12);
+    background: #121212;
+    border-color: rgba(255, 255, 255, 0.08);
   }
 
   /* ── Responsive & Reduced Motion for Drawer (Section 15) ── */
@@ -6215,8 +6215,8 @@ const restaurantAdminStyles = `
     align-items: center;
     justify-content: center;
     border: none !important;
-    background: linear-gradient(145deg, #585858 0%, #444444 100%);
-    box-shadow: 3px 4px 10px rgba(0, 0, 0, 0.35), -1.5px -1.5px 5px rgba(255, 255, 255, 0.08);
+    background: linear-gradient(145deg, #222530 0%, #171922 100%);
+    box-shadow: 3px 4px 10px rgba(0, 0, 0, 0.45), -1.5px -1.5px 5px rgba(255, 255, 255, 0.035);
     color: #ffffff;
     cursor: pointer;
     flex-shrink: 0;
@@ -6248,7 +6248,7 @@ const restaurantAdminStyles = `
 
   .ra-property-panel-hint {
     font-size: 0.82rem;
-    color: #e2e2e2;
+    color: #71717a;
     margin: 0 0 4px 2px;
     line-height: 1.45;
   }
@@ -6273,8 +6273,8 @@ const restaurantAdminStyles = `
     border-radius: 18px;
     border: none !important;
     outline: none;
-    background: #4A4A4A;
-    box-shadow: 6px 8px 20px rgba(0, 0, 0, 0.35), -3px -3px 10px rgba(255, 255, 255, 0.08);
+    background: #191b22;
+    box-shadow: 6px 8px 20px rgba(0, 0, 0, 0.45), -3px -3px 10px rgba(255, 255, 255, 0.025);
     cursor: pointer;
     position: relative;
     z-index: 1;
@@ -6288,9 +6288,9 @@ const restaurantAdminStyles = `
   }
 
   .ra-property-row:hover {
-    background: #525252;
+    background: #1e212b;
     transform: translateY(-1px);
-    box-shadow: 8px 10px 24px rgba(0, 0, 0, 0.45), -3px -3px 10px rgba(255, 255, 255, 0.1);
+    box-shadow: 8px 10px 24px rgba(0, 0, 0, 0.55), -3px -3px 10px rgba(255, 255, 255, 0.035);
   }
 
   [data-theme='light'] .ra-property-row:hover {
@@ -6300,8 +6300,8 @@ const restaurantAdminStyles = `
   }
 
   .ra-property-row.is-active {
-    background: #565656 !important;
-    box-shadow: 8px 12px 28px rgba(0, 0, 0, 0.45), -2px -2px 8px rgba(255, 255, 255, 0.1);
+    background: #20232d !important;
+    box-shadow: 8px 12px 28px rgba(0, 0, 0, 0.6), -2px -2px 8px rgba(255, 255, 255, 0.035);
     z-index: 5;
   }
 
@@ -6331,8 +6331,8 @@ const restaurantAdminStyles = `
     justify-content: center;
     flex-shrink: 0;
     color: #ffffff;
-    background: linear-gradient(145deg, #585858 0%, #444444 100%);
-    box-shadow: 3px 3px 8px rgba(0, 0, 0, 0.35), -1.5px -1.5px 5px rgba(255, 255, 255, 0.08);
+    background: linear-gradient(145deg, #222530 0%, #171922 100%);
+    box-shadow: 3px 3px 8px rgba(0, 0, 0, 0.45), -1.5px -1.5px 5px rgba(255, 255, 255, 0.035);
     border: none !important;
     transition: transform 180ms ease, box-shadow 180ms ease;
   }

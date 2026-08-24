@@ -508,28 +508,28 @@ export default function AIAssistant() {
         }
 
         [data-theme="dark"] .zingbot-panel {
-          background: linear-gradient(180deg, rgba(74, 74, 74, 0.98), rgba(60, 60, 60, 0.98));
+          background: linear-gradient(180deg, rgba(25, 25, 25, 0.98), rgba(18, 18, 18, 0.98));
           border-color: rgba(255, 77, 106, 0.18);
-          box-shadow: 0 34px 90px rgba(0, 0, 0, 0.45);
+          box-shadow: 0 34px 90px rgba(0, 0, 0, 0.58);
         }
 
         [data-theme="dark"] .zingbot-status-strip,
         [data-theme="dark"] .zingbot-input-bar {
-          background: rgba(66, 66, 66, 0.96);
-          border-color: rgba(255, 255, 255, 0.12);
+          background: rgba(20, 20, 20, 0.96);
+          border-color: rgba(255, 255, 255, 0.08);
         }
 
         [data-theme="dark"] .zingbot-prompt,
         [data-theme="dark"] .zingbot-message-bubble.bot,
         [data-theme="dark"] .zingbot-input,
         [data-theme="dark"] .zingbot-voice {
-          background: rgba(82, 82, 82, 0.96);
-          border-color: rgba(255, 255, 255, 0.14);
+          background: rgba(25, 25, 25, 0.96);
+          border-color: rgba(255, 255, 255, 0.09);
           color: var(--text-primary);
         }
 
         [data-theme="dark"] .zingbot-messages {
-          background: rgba(58, 58, 58, 0.96);
+          background: rgba(16, 16, 16, 0.96);
         }
 
         @keyframes zingbotPanelIn {
