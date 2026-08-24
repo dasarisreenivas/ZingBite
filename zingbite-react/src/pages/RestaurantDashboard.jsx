@@ -428,6 +428,14 @@ const RestaurantDashboard = () => {
   const [drawerScreen, setDrawerScreen] = useState('select');
   const [isTransitioningScreen, setIsTransitioningScreen] = useState(false);
   const [newItemForm, setNewItemForm] = useState(EMPTY_MENU_ITEM_FORM);
+  const [activeProperty, setActiveProperty] = useState(null);
+  const [categoryDropdownOpen, setCategoryDropdownOpen] = useState(false);
+  const [foodTypeDropdownOpen, setFoodTypeDropdownOpen] = useState(false);
+  const [activeEditProperty, setActiveEditProperty] = useState(null);
+  const [editCategoryDropdownOpen, setEditCategoryDropdownOpen] = useState(false);
+  const [editFoodTypeDropdownOpen, setEditFoodTypeDropdownOpen] = useState(false);
+  const [activeComboProperty, setActiveComboProperty] = useState(null);
+  const [comboFoodTypeDropdownOpen, setComboFoodTypeDropdownOpen] = useState(false);
   const [comboForm, setComboForm] = useState(EMPTY_COMBO_FORM);
   const [editItem, setEditItem] = useState(null);
   const [editDishForm, setEditDishForm] = useState(EMPTY_DISH_FORM);
@@ -455,11 +463,17 @@ const RestaurantDashboard = () => {
     setShowDrawer(true);
     if (screen === 'item') {
       setNewItemForm(EMPTY_MENU_ITEM_FORM);
+      setActiveProperty(null);
+      setCategoryDropdownOpen(false);
+      setFoodTypeDropdownOpen(false);
     }
   }, []);
 
   const openEditDrawer = useCallback((item) => {
     setEditItem(item);
+    setActiveEditProperty(null);
+    setEditCategoryDropdownOpen(false);
+    setEditFoodTypeDropdownOpen(false);
     setEditDishForm({
       name: getMenuName(item),
       price: String(item.price ?? ''),
@@ -485,6 +499,14 @@ const RestaurantDashboard = () => {
       setEditItem(null);
       setEditDishForm(EMPTY_DISH_FORM);
       setNewItemForm(EMPTY_MENU_ITEM_FORM);
+      setActiveProperty(null);
+      setCategoryDropdownOpen(false);
+      setFoodTypeDropdownOpen(false);
+      setActiveEditProperty(null);
+      setEditCategoryDropdownOpen(false);
+      setEditFoodTypeDropdownOpen(false);
+      setActiveComboProperty(null);
+      setComboFoodTypeDropdownOpen(false);
       setIsTransitioningScreen(false);
     }, 380);
   }, []);
@@ -496,8 +518,13 @@ const RestaurantDashboard = () => {
       setIsTransitioningScreen(false);
       if (targetScreen === 'item') {
         setNewItemForm(EMPTY_MENU_ITEM_FORM);
+        setActiveProperty(null);
+        setCategoryDropdownOpen(false);
+        setFoodTypeDropdownOpen(false);
       } else if (targetScreen === 'combo') {
         setComboForm(EMPTY_COMBO_FORM);
+        setActiveComboProperty(null);
+        setComboFoodTypeDropdownOpen(false);
       }
     }, 220);
   }, []);
@@ -508,6 +535,11 @@ const RestaurantDashboard = () => {
       setDrawerScreen('select');
       setIsTransitioningScreen(false);
       setNewItemForm(EMPTY_MENU_ITEM_FORM);
+      setActiveProperty(null);
+      setCategoryDropdownOpen(false);
+      setFoodTypeDropdownOpen(false);
+      setActiveComboProperty(null);
+      setComboFoodTypeDropdownOpen(false);
     }, 220);
   }, []);
 
@@ -926,26 +958,33 @@ const RestaurantDashboard = () => {
 
     if (!itemName) {
       showAlert('Item name is required.', 'warning');
+      setActiveProperty('itemName');
       return;
     }
     if (!newItemForm.price || !Number.isFinite(price) || price <= 0) {
       showAlert('Price must be greater than zero.', 'warning');
+      setActiveProperty('price');
       return;
     }
     if (!newItemForm.quantity || !Number.isInteger(quantity) || quantity < 1) {
       showAlert('Quantity must be an integer of at least 1.', 'warning');
+      setActiveProperty('quantity');
       return;
     }
     if (!newItemForm.serves || !Number.isInteger(serves) || serves < 1) {
       showAlert('Serves must be at least 1 person.', 'warning');
+      setActiveProperty('serves');
       return;
     }
     if (!newItemForm.preparationTime || !Number.isInteger(preparationTime) || preparationTime < 1) {
       showAlert('Preparation time must be a positive duration in minutes.', 'warning');
+      setActiveProperty('preparationTime');
       return;
     }
     if (!category || !MENU_CATEGORIES.includes(category)) {
       showAlert('Please select a valid category from the list.', 'warning');
+      setActiveProperty('category');
+      setCategoryDropdownOpen(true);
       return;
     }
 
@@ -966,6 +1005,8 @@ const RestaurantDashboard = () => {
       }, { timeout: 15000 });
       closeDrawer();
       setNewItemForm(EMPTY_MENU_ITEM_FORM);
+      setActiveProperty(null);
+      setCategoryDropdownOpen(false);
       await fetchRestaurantData(true);
       showAlert('Menu item added successfully.', 'success');
     } catch (err) {
@@ -988,22 +1029,27 @@ const RestaurantDashboard = () => {
 
     if (!name) {
       showAlert('Item name is required.', 'warning');
+      setActiveEditProperty('name');
       return;
     }
     if (!editDishForm.price || !Number.isFinite(price) || price <= 0) {
       showAlert('Price must be greater than zero.', 'warning');
+      setActiveEditProperty('price');
       return;
     }
     if (!Number.isInteger(quantity) || quantity < 0) {
       showAlert('Stock quantity must be a non-negative integer.', 'warning');
+      setActiveEditProperty('quantity');
       return;
     }
     if (!Number.isInteger(serves) || serves < 1) {
       showAlert('Serves must be at least 1 person.', 'warning');
+      setActiveEditProperty('serves');
       return;
     }
     if (!Number.isInteger(preparationTime) || preparationTime < 1) {
       showAlert('Preparation time must be a positive duration in minutes.', 'warning');
+      setActiveEditProperty('preparationTime');
       return;
     }
 
@@ -1027,6 +1073,8 @@ const RestaurantDashboard = () => {
       closeDrawer();
       setEditItem(null);
       setEditDishForm(EMPTY_DISH_FORM);
+      setActiveEditProperty(null);
+      setEditCategoryDropdownOpen(false);
       await fetchRestaurantData(true);
       showAlert('Menu item updated successfully.', 'success');
     } catch (err) {
@@ -1046,26 +1094,32 @@ const RestaurantDashboard = () => {
 
     if (!name) {
       showAlert('Combo name is required.', 'warning');
+      setActiveComboProperty('name');
       return;
     }
     if (!comboForm.price || !Number.isFinite(price) || price <= 0) {
       showAlert('Price must be greater than zero.', 'warning');
+      setActiveComboProperty('price');
       return;
     }
     if (!description) {
       showAlert('Combo description is required.', 'warning');
+      setActiveComboProperty('description');
       return;
     }
     if (!Number.isInteger(serves) || serves < 1) {
       showAlert('Serves must be at least 1 person.', 'warning');
+      setActiveComboProperty('serves');
       return;
     }
     if (!Number.isInteger(preparationTime) || preparationTime < 1) {
       showAlert('Preparation time must be a positive duration in minutes.', 'warning');
+      setActiveComboProperty('preparationTime');
       return;
     }
     if (!comboForm.menuIds || comboForm.menuIds.length === 0) {
       showAlert('Please select at least one included item for this combo.', 'warning');
+      setActiveComboProperty('items');
       return;
     }
 
@@ -1074,17 +1128,18 @@ const RestaurantDashboard = () => {
       await axios.post('/api/restaurant-admin', {
         action: 'createCombo',
         name,
-        comboName: name,
         price,
-        description,
         serves,
         preparationTime,
-        foodType: comboForm.foodType || 'veg',
-        menuIds: comboForm.menuIds,
-        restaurantId
+        foodType: comboForm.foodType || 'non-veg',
+        description,
+        imagePath: comboForm.imagePath || undefined,
+        restaurantId,
+        menuIds: comboForm.menuIds
       }, { timeout: 15000 });
       closeDrawer();
       setComboForm(EMPTY_COMBO_FORM);
+      setActiveComboProperty(null);
       await fetchRestaurantData(true);
       showAlert('Combo meal created successfully.', 'success');
     } catch (err) {
@@ -2301,14 +2356,14 @@ const RestaurantDashboard = () => {
                           <h3 className="ra-drawer-card-title">Add Combo</h3>
                           <p className="ra-drawer-card-subtitle">Bundled meal</p>
                         </div>
-                        <div className="ra-drawer-card-arrow-neumorph" aria-hidden="true">
+                    <div className="ra-drawer-card-arrow-neumorph" aria-hidden="true">
                           <ChevronRight size={16} />
                         </div>
                       </button>
                     </div>
                   </div>
                 ) : drawerScreen === 'item' ? (
-                  <div className={`ra-property-panel-screen ${isTransitioningScreen ? 'is-exiting-right' : 'is-entering'}`}>
+                  <form className={`ra-drawer-form-standard ${isTransitioningScreen ? 'is-exiting-right' : 'is-entering'}`} onSubmit={handleAddDish}>
                     <div className="ra-form-top-bar">
                       <button
                         type="button"
@@ -2331,128 +2386,112 @@ const RestaurantDashboard = () => {
                       </button>
                     </div>
 
-                    <div className="ra-normal-form-body">
+                    <div className="ra-form-body-standard">
                       {/* 1. Item Name */}
                       <div className="ra-form-group">
-                        <label className="ra-form-label">
-                          <Utensils size={15} />
-                          <span>Item Name <span className="ra-required-star">*</span></span>
-                        </label>
+                        <label className="ra-form-label" htmlFor="ra-item-name">Item Name *</label>
                         <input
+                          id="ra-item-name"
                           type="text"
-                          className="ra-standard-input"
+                          className="ra-form-input"
                           placeholder="e.g. Butter Chicken"
                           value={newItemForm.itemName}
                           onChange={(e) => setNewItemForm(prev => ({ ...prev, itemName: e.target.value }))}
+                          required
                         />
                       </div>
 
                       {/* 2. Description */}
                       <div className="ra-form-group">
-                        <label className="ra-form-label">
-                          <FileText size={15} />
-                          <span>Description</span>
-                        </label>
+                        <label className="ra-form-label" htmlFor="ra-item-desc">Description</label>
                         <textarea
+                          id="ra-item-desc"
                           rows={3}
-                          className="ra-standard-textarea"
-                          placeholder="Describe ingredients, taste, or portion size..."
+                          className="ra-form-textarea"
+                          placeholder="Describe ingredients, taste, and portion details"
                           value={newItemForm.description}
                           onChange={(e) => setNewItemForm(prev => ({ ...prev, description: e.target.value }))}
                         />
                       </div>
 
-                      {/* 3. Price & Quantity */}
-                      <div className="ra-form-grid-2">
+                      {/* 3. Price & Quantity (2 columns) */}
+                      <div className="ra-form-row-2col">
                         <div className="ra-form-group">
-                          <label className="ra-form-label">
-                            <IndianRupee size={15} />
-                            <span>Price (₹) <span className="ra-required-star">*</span></span>
-                          </label>
+                          <label className="ra-form-label" htmlFor="ra-item-price">Price (₹) *</label>
                           <div className="ra-input-with-symbol">
                             <span className="ra-input-symbol">₹</span>
                             <input
+                              id="ra-item-price"
                               type="number"
                               step="0.01"
                               min="0.01"
-                              className="ra-standard-input ra-no-spinner has-symbol"
+                              className="ra-form-input ra-has-symbol"
                               placeholder="0.00"
                               value={newItemForm.price}
                               onChange={(e) => setNewItemForm(prev => ({ ...prev, price: e.target.value }))}
+                              required
                             />
                           </div>
                         </div>
 
                         <div className="ra-form-group">
-                          <label className="ra-form-label">
-                            <Package size={15} />
-                            <span>Quantity</span>
-                          </label>
+                          <label className="ra-form-label" htmlFor="ra-item-qty">Quantity (Stock) *</label>
                           <input
+                            id="ra-item-qty"
                             type="number"
                             min="1"
-                            step="1"
-                            className="ra-standard-input ra-no-spinner"
+                            className="ra-form-input"
                             placeholder="e.g. 50"
                             value={newItemForm.quantity}
                             onChange={(e) => setNewItemForm(prev => ({ ...prev, quantity: e.target.value }))}
+                            required
                           />
                         </div>
                       </div>
 
-                      {/* 4. Serves & Preparation Time */}
-                      <div className="ra-form-grid-2">
+                      {/* 4. Serves & Preparation Time (2 columns) */}
+                      <div className="ra-form-row-2col">
                         <div className="ra-form-group">
-                          <label className="ra-form-label">
-                            <CircleDot size={15} />
-                            <span>Serves</span>
-                          </label>
+                          <label className="ra-form-label" htmlFor="ra-item-serves">Serves (Persons) *</label>
                           <input
+                            id="ra-item-serves"
                             type="number"
                             min="1"
-                            max="100"
-                            step="1"
-                            className="ra-standard-input ra-no-spinner"
-                            placeholder="e.g. 1-2 people"
+                            className="ra-form-input"
+                            placeholder="e.g. 1"
                             value={newItemForm.serves}
                             onChange={(e) => setNewItemForm(prev => ({ ...prev, serves: e.target.value }))}
+                            required
                           />
                         </div>
 
                         <div className="ra-form-group">
-                          <label className="ra-form-label">
-                            <Timer size={15} />
-                            <span>Prep Time (mins)</span>
-                          </label>
-                          <div className="ra-input-with-symbol">
-                            <input
-                              type="number"
-                              min="1"
-                              max="300"
-                              step="1"
-                              className="ra-standard-input ra-no-spinner has-suffix"
-                              placeholder="e.g. 20"
-                              value={newItemForm.preparationTime}
-                              onChange={(e) => setNewItemForm(prev => ({ ...prev, preparationTime: e.target.value }))}
-                            />
-                            <span className="ra-input-suffix">min</span>
-                          </div>
+                          <label className="ra-form-label" htmlFor="ra-item-prep">Prep Time (mins) *</label>
+                          <input
+                            id="ra-item-prep"
+                            type="number"
+                            min="1"
+                            className="ra-form-input"
+                            placeholder="e.g. 20"
+                            value={newItemForm.preparationTime}
+                            onChange={(e) => setNewItemForm(prev => ({ ...prev, preparationTime: e.target.value }))}
+                            required
+                          />
                         </div>
                       </div>
 
-                      {/* 5. Category & Food Preference */}
-                      <div className="ra-form-grid-2">
+                      {/* 5. Category & Food Preference (2 columns) */}
+                      <div className="ra-form-row-2col">
                         <div className="ra-form-group">
-                          <label className="ra-form-label">
-                            <Tag size={15} />
-                            <span>Category <span className="ra-required-star">*</span></span>
-                          </label>
+                          <label className="ra-form-label" htmlFor="ra-item-cat">Category *</label>
                           <select
-                            className="ra-standard-select"
+                            id="ra-item-cat"
+                            className="ra-form-select"
                             value={newItemForm.category}
                             onChange={(e) => setNewItemForm(prev => ({ ...prev, category: e.target.value }))}
+                            required
                           >
-                            <option value="" disabled>Select category</option>
+                            <option value="">Select Category</option>
                             {MENU_CATEGORIES.map(cat => (
                               <option key={cat} value={cat}>{cat}</option>
                             ))}
@@ -2460,45 +2499,59 @@ const RestaurantDashboard = () => {
                         </div>
 
                         <div className="ra-form-group">
-                          <label className="ra-form-label">
-                            <Leaf size={15} />
-                            <span>Food Preference <span className="ra-required-star">*</span></span>
-                          </label>
-                          <select
-                            className="ra-standard-select"
-                            value={newItemForm.foodType || 'veg'}
-                            onChange={(e) => setNewItemForm(prev => ({ ...prev, foodType: e.target.value }))}
-                          >
-                            {FOOD_TYPE_OPTIONS.map(ft => (
-                              <option key={ft.id} value={ft.id}>{ft.label}</option>
-                            ))}
-                          </select>
+                          <label className="ra-form-label">Food Preference *</label>
+                          <div className="ra-food-pref-pills">
+                            <button
+                              type="button"
+                              className={`ra-food-pref-pill is-veg ${newItemForm.foodType === 'veg' ? 'is-selected' : ''}`}
+                              onClick={() => setNewItemForm(prev => ({ ...prev, foodType: 'veg' }))}
+                            >
+                              <FoodTypeSymbol type="veg" />
+                              <span>Veg</span>
+                            </button>
+                            <button
+                              type="button"
+                              className={`ra-food-pref-pill is-non-veg ${newItemForm.foodType === 'non-veg' ? 'is-selected' : ''}`}
+                              onClick={() => setNewItemForm(prev => ({ ...prev, foodType: 'non-veg' }))}
+                            >
+                              <FoodTypeSymbol type="non-veg" />
+                              <span>Non-Veg</span>
+                            </button>
+                            <button
+                              type="button"
+                              className={`ra-food-pref-pill is-beverage ${newItemForm.foodType === 'beverage' ? 'is-selected' : ''}`}
+                              onClick={() => setNewItemForm(prev => ({ ...prev, foodType: 'beverage' }))}
+                            >
+                              <FoodTypeSymbol type="beverage" />
+                              <span>Beverage</span>
+                            </button>
+                          </div>
                         </div>
                       </div>
-                    </div>
 
-                    <div className="ra-property-panel-actions">
-                      <button
-                        type="button"
-                        className="ra-btn ra-property-cancel-btn"
-                        onClick={closeDrawer}
-                        disabled={submitting}
-                      >
-                        Cancel
-                      </button>
-                      <button
-                        type="button"
-                        className="ra-btn ra-property-submit-btn"
-                        onClick={handleAddDish}
-                        disabled={submitting}
-                      >
-                        {submitting && <Loader className="ra-spin" size={15} />}
-                        <span>Add Item</span>
-                      </button>
+                      {/* Form Actions */}
+                      <div className="ra-form-actions-bar">
+                        <button
+                          type="button"
+                          className="ra-property-cancel-btn"
+                          onClick={closeDrawer}
+                          disabled={submitting}
+                        >
+                          Cancel
+                        </button>
+                        <button
+                          type="submit"
+                          className="ra-property-submit-btn"
+                          disabled={submitting}
+                        >
+                          {submitting && <Loader className="ra-spin" size={15} />}
+                          <span>Add Item</span>
+                        </button>
+                      </div>
                     </div>
-                  </div>
+                  </form>
                 ) : drawerScreen === 'edit_item' ? (
-                  <div className={`ra-property-panel-screen ${isTransitioningScreen ? 'is-exiting-right' : 'is-entering'}`}>
+                  <form className={`ra-drawer-form-standard ${isTransitioningScreen ? 'is-exiting-right' : 'is-entering'}`} onSubmit={handleUpdateDish}>
                     <div className="ra-form-top-bar">
                       <button
                         type="button"
@@ -2521,129 +2574,112 @@ const RestaurantDashboard = () => {
                       </button>
                     </div>
 
-                    <div className="ra-normal-form-body">
+                    <div className="ra-form-body-standard">
                       {/* 1. Item Name */}
                       <div className="ra-form-group">
-                        <label className="ra-form-label">
-                          <Utensils size={15} />
-                          <span>Item Name <span className="ra-required-star">*</span></span>
-                        </label>
+                        <label className="ra-form-label" htmlFor="ra-edit-name">Item Name *</label>
                         <input
+                          id="ra-edit-name"
                           type="text"
-                          className="ra-standard-input"
+                          className="ra-form-input"
                           placeholder="Enter item name"
                           value={editDishForm.name}
                           onChange={(e) => setEditDishForm(prev => ({ ...prev, name: e.target.value }))}
+                          required
                         />
                       </div>
 
                       {/* 2. Description */}
                       <div className="ra-form-group">
-                        <label className="ra-form-label">
-                          <FileText size={15} />
-                          <span>Description</span>
-                        </label>
+                        <label className="ra-form-label" htmlFor="ra-edit-desc">Description</label>
                         <textarea
+                          id="ra-edit-desc"
                           rows={3}
-                          className="ra-standard-textarea"
-                          placeholder="Describe the dish..."
+                          className="ra-form-textarea"
+                          placeholder="Describe ingredients, taste, and portion details"
                           value={editDishForm.description}
                           onChange={(e) => setEditDishForm(prev => ({ ...prev, description: e.target.value }))}
                         />
                       </div>
 
-                      {/* 3. Price & Quantity */}
-                      <div className="ra-form-grid-2">
+                      {/* 3. Price & Quantity (2 columns) */}
+                      <div className="ra-form-row-2col">
                         <div className="ra-form-group">
-                          <label className="ra-form-label">
-                            <IndianRupee size={15} />
-                            <span>Price (₹) <span className="ra-required-star">*</span></span>
-                          </label>
+                          <label className="ra-form-label" htmlFor="ra-edit-price">Price (₹) *</label>
                           <div className="ra-input-with-symbol">
                             <span className="ra-input-symbol">₹</span>
                             <input
+                              id="ra-edit-price"
                               type="number"
                               step="0.01"
                               min="0.01"
-                              className="ra-standard-input ra-no-spinner has-symbol"
+                              className="ra-form-input ra-has-symbol"
                               placeholder="0.00"
                               value={editDishForm.price}
                               onChange={(e) => setEditDishForm(prev => ({ ...prev, price: e.target.value }))}
+                              required
                             />
                           </div>
                         </div>
 
                         <div className="ra-form-group">
-                          <label className="ra-form-label">
-                            <Package size={15} />
-                            <span>Quantity (Stock)</span>
-                          </label>
+                          <label className="ra-form-label" htmlFor="ra-edit-qty">Quantity (Stock) *</label>
                           <input
+                            id="ra-edit-qty"
                             type="number"
                             min="0"
-                            max="10000"
-                            step="1"
-                            className="ra-standard-input ra-no-spinner"
+                            className="ra-form-input"
                             placeholder="e.g. 50"
                             value={editDishForm.quantity}
                             onChange={(e) => setEditDishForm(prev => ({ ...prev, quantity: e.target.value }))}
+                            required
                           />
                         </div>
                       </div>
 
-                      {/* 4. Serves & Preparation Time */}
-                      <div className="ra-form-grid-2">
+                      {/* 4. Serves & Preparation Time (2 columns) */}
+                      <div className="ra-form-row-2col">
                         <div className="ra-form-group">
-                          <label className="ra-form-label">
-                            <CircleDot size={15} />
-                            <span>Serves</span>
-                          </label>
+                          <label className="ra-form-label" htmlFor="ra-edit-serves">Serves (Persons) *</label>
                           <input
+                            id="ra-edit-serves"
                             type="number"
                             min="1"
-                            max="50"
-                            step="1"
-                            className="ra-standard-input ra-no-spinner"
+                            className="ra-form-input"
                             placeholder="e.g. 1"
                             value={editDishForm.serves}
                             onChange={(e) => setEditDishForm(prev => ({ ...prev, serves: e.target.value }))}
+                            required
                           />
                         </div>
 
                         <div className="ra-form-group">
-                          <label className="ra-form-label">
-                            <Timer size={15} />
-                            <span>Prep Time (mins)</span>
-                          </label>
-                          <div className="ra-input-with-symbol">
-                            <input
-                              type="number"
-                              min="1"
-                              max="180"
-                              step="1"
-                              className="ra-standard-input ra-no-spinner has-suffix"
-                              placeholder="e.g. 20"
-                              value={editDishForm.preparationTime}
-                              onChange={(e) => setEditDishForm(prev => ({ ...prev, preparationTime: e.target.value }))}
-                            />
-                            <span className="ra-input-suffix">min</span>
-                          </div>
+                          <label className="ra-form-label" htmlFor="ra-edit-prep">Prep Time (mins) *</label>
+                          <input
+                            id="ra-edit-prep"
+                            type="number"
+                            min="1"
+                            className="ra-form-input"
+                            placeholder="e.g. 20"
+                            value={editDishForm.preparationTime}
+                            onChange={(e) => setEditDishForm(prev => ({ ...prev, preparationTime: e.target.value }))}
+                            required
+                          />
                         </div>
                       </div>
 
-                      {/* 5. Category & Food Preference */}
-                      <div className="ra-form-grid-2">
+                      {/* 5. Category & Food Preference (2 columns) */}
+                      <div className="ra-form-row-2col">
                         <div className="ra-form-group">
-                          <label className="ra-form-label">
-                            <Tag size={15} />
-                            <span>Category <span className="ra-required-star">*</span></span>
-                          </label>
+                          <label className="ra-form-label" htmlFor="ra-edit-cat">Category *</label>
                           <select
-                            className="ra-standard-select"
+                            id="ra-edit-cat"
+                            className="ra-form-select"
                             value={editDishForm.category}
                             onChange={(e) => setEditDishForm(prev => ({ ...prev, category: e.target.value }))}
+                            required
                           >
-                            <option value="" disabled>Select category</option>
+                            <option value="">Select Category</option>
                             {MENU_CATEGORIES.map(cat => (
                               <option key={cat} value={cat}>{cat}</option>
                             ))}
@@ -2651,45 +2687,59 @@ const RestaurantDashboard = () => {
                         </div>
 
                         <div className="ra-form-group">
-                          <label className="ra-form-label">
-                            <Leaf size={15} />
-                            <span>Food Preference <span className="ra-required-star">*</span></span>
-                          </label>
-                          <select
-                            className="ra-standard-select"
-                            value={editDishForm.foodType || 'veg'}
-                            onChange={(e) => setEditDishForm(prev => ({ ...prev, foodType: e.target.value, dietType: e.target.value }))}
-                          >
-                            {FOOD_TYPE_OPTIONS.map(ft => (
-                              <option key={ft.id} value={ft.id}>{ft.label}</option>
-                            ))}
-                          </select>
+                          <label className="ra-form-label">Food Preference *</label>
+                          <div className="ra-food-pref-pills">
+                            <button
+                              type="button"
+                              className={`ra-food-pref-pill is-veg ${editDishForm.foodType === 'veg' ? 'is-selected' : ''}`}
+                              onClick={() => setEditDishForm(prev => ({ ...prev, foodType: 'veg', dietType: 'veg' }))}
+                            >
+                              <FoodTypeSymbol type="veg" />
+                              <span>Veg</span>
+                            </button>
+                            <button
+                              type="button"
+                              className={`ra-food-pref-pill is-non-veg ${editDishForm.foodType === 'non-veg' ? 'is-selected' : ''}`}
+                              onClick={() => setEditDishForm(prev => ({ ...prev, foodType: 'non-veg', dietType: 'non-veg' }))}
+                            >
+                              <FoodTypeSymbol type="non-veg" />
+                              <span>Non-Veg</span>
+                            </button>
+                            <button
+                              type="button"
+                              className={`ra-food-pref-pill is-beverage ${editDishForm.foodType === 'beverage' ? 'is-selected' : ''}`}
+                              onClick={() => setEditDishForm(prev => ({ ...prev, foodType: 'beverage', dietType: 'beverage' }))}
+                            >
+                              <FoodTypeSymbol type="beverage" />
+                              <span>Beverage</span>
+                            </button>
+                          </div>
                         </div>
                       </div>
-                    </div>
 
-                    <div className="ra-property-panel-actions">
-                      <button
-                        type="button"
-                        className="ra-btn ra-property-cancel-btn"
-                        onClick={closeDrawer}
-                        disabled={submitting}
-                      >
-                        Cancel
-                      </button>
-                      <button
-                        type="button"
-                        className="ra-btn ra-property-submit-btn"
-                        onClick={handleUpdateDish}
-                        disabled={submitting}
-                      >
-                        {submitting && <Loader className="ra-spin" size={15} />}
-                        <span>Update Item</span>
-                      </button>
+                      {/* Form Actions */}
+                      <div className="ra-form-actions-bar">
+                        <button
+                          type="button"
+                          className="ra-property-cancel-btn"
+                          onClick={closeDrawer}
+                          disabled={submitting}
+                        >
+                          Cancel
+                        </button>
+                        <button
+                          type="submit"
+                          className="ra-property-submit-btn"
+                          disabled={submitting}
+                        >
+                          {submitting && <Loader className="ra-spin" size={15} />}
+                          <span>Update Item</span>
+                        </button>
+                      </div>
                     </div>
-                  </div>
+                  </form>
                 ) : (
-                  <div className={`ra-property-panel-screen ${isTransitioningScreen ? 'is-exiting-right' : 'is-entering'}`}>
+                  <form className={`ra-drawer-form-standard ${isTransitioningScreen ? 'is-exiting-right' : 'is-entering'}`} onSubmit={handleCreateCombo}>
                     <div className="ra-form-top-bar">
                       <button
                         type="button"
@@ -2712,121 +2762,119 @@ const RestaurantDashboard = () => {
                       </button>
                     </div>
 
-                    <div className="ra-normal-form-body">
+                    <div className="ra-form-body-standard">
                       {/* 1. Combo Name */}
                       <div className="ra-form-group">
-                        <label className="ra-form-label">
-                          <Utensils size={15} />
-                          <span>Combo Name <span className="ra-required-star">*</span></span>
-                        </label>
+                        <label className="ra-form-label" htmlFor="ra-combo-name">Combo Name *</label>
                         <input
+                          id="ra-combo-name"
                           type="text"
-                          className="ra-standard-input"
-                          placeholder="e.g. Family Feast Combo"
+                          className="ra-form-input"
+                          placeholder="Enter combo name (e.g. Family Feast Combo)"
                           value={comboForm.name}
                           onChange={(e) => setComboForm(prev => ({ ...prev, name: e.target.value }))}
+                          required
                         />
                       </div>
 
                       {/* 2. Description */}
                       <div className="ra-form-group">
-                        <label className="ra-form-label">
-                          <FileText size={15} />
-                          <span>Description</span>
-                        </label>
+                        <label className="ra-form-label" htmlFor="ra-combo-desc">Description</label>
                         <textarea
+                          id="ra-combo-desc"
                           rows={3}
-                          className="ra-standard-textarea"
-                          placeholder="Describe what is bundled in this combo deal..."
+                          className="ra-form-textarea"
+                          placeholder="Describe what is included in this combo bundle"
                           value={comboForm.description}
                           onChange={(e) => setComboForm(prev => ({ ...prev, description: e.target.value }))}
                         />
                       </div>
 
-                      {/* 3. Price & Serves */}
-                      <div className="ra-form-grid-2">
+                      {/* 3. Price & Serves (2 columns) */}
+                      <div className="ra-form-row-2col">
                         <div className="ra-form-group">
-                          <label className="ra-form-label">
-                            <IndianRupee size={15} />
-                            <span>Combo Price (₹) <span className="ra-required-star">*</span></span>
-                          </label>
+                          <label className="ra-form-label" htmlFor="ra-combo-price">Combo Price (₹) *</label>
                           <div className="ra-input-with-symbol">
                             <span className="ra-input-symbol">₹</span>
                             <input
+                              id="ra-combo-price"
                               type="number"
                               step="0.01"
                               min="0.01"
-                              className="ra-standard-input ra-no-spinner has-symbol"
+                              className="ra-form-input ra-has-symbol"
                               placeholder="0.00"
                               value={comboForm.price}
                               onChange={(e) => setComboForm(prev => ({ ...prev, price: e.target.value }))}
+                              required
                             />
                           </div>
                         </div>
 
                         <div className="ra-form-group">
-                          <label className="ra-form-label">
-                            <CircleDot size={15} />
-                            <span>Serves</span>
-                          </label>
+                          <label className="ra-form-label" htmlFor="ra-combo-serves">Serves (Persons) *</label>
                           <input
+                            id="ra-combo-serves"
                             type="number"
                             min="1"
-                            max="100"
-                            step="1"
-                            className="ra-standard-input ra-no-spinner"
-                            placeholder="e.g. 2-4 people"
+                            className="ra-form-input"
+                            placeholder="e.g. 2"
                             value={comboForm.serves}
                             onChange={(e) => setComboForm(prev => ({ ...prev, serves: e.target.value }))}
+                            required
                           />
                         </div>
                       </div>
 
-                      {/* 4. Prep Time & Food Preference */}
-                      <div className="ra-form-grid-2">
+                      {/* 4. Prep Time & Food Preference (2 columns) */}
+                      <div className="ra-form-row-2col">
                         <div className="ra-form-group">
-                          <label className="ra-form-label">
-                            <Timer size={15} />
-                            <span>Prep Time (mins)</span>
-                          </label>
-                          <div className="ra-input-with-symbol">
-                            <input
-                              type="number"
-                              min="1"
-                              max="300"
-                              step="1"
-                              className="ra-standard-input ra-no-spinner has-suffix"
-                              placeholder="e.g. 30"
-                              value={comboForm.preparationTime}
-                              onChange={(e) => setComboForm(prev => ({ ...prev, preparationTime: e.target.value }))}
-                            />
-                            <span className="ra-input-suffix">min</span>
-                          </div>
+                          <label className="ra-form-label" htmlFor="ra-combo-prep">Prep Time (mins) *</label>
+                          <input
+                            id="ra-combo-prep"
+                            type="number"
+                            min="1"
+                            className="ra-form-input"
+                            placeholder="e.g. 30"
+                            value={comboForm.preparationTime}
+                            onChange={(e) => setComboForm(prev => ({ ...prev, preparationTime: e.target.value }))}
+                            required
+                          />
                         </div>
 
                         <div className="ra-form-group">
-                          <label className="ra-form-label">
-                            <Leaf size={15} />
-                            <span>Food Preference <span className="ra-required-star">*</span></span>
-                          </label>
-                          <select
-                            className="ra-standard-select"
-                            value={comboForm.foodType || 'veg'}
-                            onChange={(e) => setComboForm(prev => ({ ...prev, foodType: e.target.value }))}
-                          >
-                            {FOOD_TYPE_OPTIONS.map(ft => (
-                              <option key={ft.id} value={ft.id}>{ft.label}</option>
-                            ))}
-                          </select>
+                          <label className="ra-form-label">Food Preference *</label>
+                          <div className="ra-food-pref-pills">
+                            <button
+                              type="button"
+                              className={`ra-food-pref-pill is-veg ${comboForm.foodType === 'veg' ? 'is-selected' : ''}`}
+                              onClick={() => setComboForm(prev => ({ ...prev, foodType: 'veg' }))}
+                            >
+                              <FoodTypeSymbol type="veg" />
+                              <span>Veg</span>
+                            </button>
+                            <button
+                              type="button"
+                              className={`ra-food-pref-pill is-non-veg ${comboForm.foodType === 'non-veg' ? 'is-selected' : ''}`}
+                              onClick={() => setComboForm(prev => ({ ...prev, foodType: 'non-veg' }))}
+                            >
+                              <FoodTypeSymbol type="non-veg" />
+                              <span>Non-Veg</span>
+                            </button>
+                            <button
+                              type="button"
+                              className={`ra-food-pref-pill is-beverage ${comboForm.foodType === 'beverage' ? 'is-selected' : ''}`}
+                              onClick={() => setComboForm(prev => ({ ...prev, foodType: 'beverage' }))}
+                            >
+                              <FoodTypeSymbol type="beverage" />
+                              <span>Beverage</span>
+                            </button>
+                          </div>
                         </div>
                       </div>
 
-                      {/* 5. Included Menu Items Checklist */}
+                      {/* 5. Included items in Combo */}
                       <div className="ra-form-group">
-                        <label className="ra-form-label">
-                          <Layers size={15} />
-                          <span>Select Included Menu Items <span className="ra-required-star">*</span></span>
-                        </label>
+                        <label className="ra-form-label">Select Menu Items to Bundle *</label>
                         <div className="ra-combo-picker">
                           {regularMenuItems.length === 0 ? (
                             <span className="ra-combo-empty-hint">No regular items available. Add items first.</span>
@@ -2840,35 +2888,36 @@ const RestaurantDashboard = () => {
                                     checked={isChecked}
                                     onChange={() => toggleComboItem(item.menuId)}
                                   />
-                                  <span>{getMenuName(item)}</span>
+                                  <span className="ra-combo-item-name">{getMenuName(item)}</span>
+                                  <span className="ra-combo-item-price">₹{Number(item.price).toFixed(2)}</span>
                                 </label>
                               );
                             })
                           )}
                         </div>
                       </div>
-                    </div>
 
-                    <div className="ra-property-panel-actions">
-                      <button
-                        type="button"
-                        className="ra-btn ra-property-cancel-btn"
-                        onClick={closeDrawer}
-                        disabled={submitting}
-                      >
-                        Cancel
-                      </button>
-                      <button
-                        type="button"
-                        className="ra-btn ra-property-submit-btn"
-                        onClick={handleCreateCombo}
-                        disabled={submitting}
-                      >
-                        {submitting && <Loader className="ra-spin" size={15} />}
-                        <span>Add Combo</span>
-                      </button>
+                      {/* Form Actions */}
+                      <div className="ra-form-actions-bar">
+                        <button
+                          type="button"
+                          className="ra-property-cancel-btn"
+                          onClick={closeDrawer}
+                          disabled={submitting}
+                        >
+                          Cancel
+                        </button>
+                        <button
+                          type="submit"
+                          className="ra-property-submit-btn"
+                          disabled={submitting}
+                        >
+                          {submitting && <Loader className="ra-spin" size={15} />}
+                          <span>Add Combo</span>
+                        </button>
+                      </div>
                     </div>
-                  </div>
+                  </form>
                 )}
               </div>
             </section>
@@ -5237,150 +5286,103 @@ const restaurantAdminStyles = `
     box-shadow: 4px 6px 14px rgba(0, 0, 0, 0.55);
   }
 
-  .ra-property-panel-screen {
-    animation: raFormEnter 350ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  /* ── Plain Normal Borderless Form Inputs ── */
+  .ra-drawer-form-standard {
     display: flex;
     flex-direction: column;
     gap: 16px;
-    background: transparent;
-    padding: 0;
-    border: none !important;
-    box-shadow: none;
-    box-sizing: border-box;
+    animation: raFormEnter 320ms cubic-bezier(0.16, 1, 0.3, 1) both;
   }
 
-  .ra-normal-form-body {
+  .ra-form-body-standard {
     display: flex;
     flex-direction: column;
     gap: 16px;
-    margin-top: 4px;
-    position: relative;
-    z-index: 10;
-  }
-
-  .ra-form-grid-2 {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 14px;
-  }
-
-  @media (max-width: 580px) {
-    .ra-form-grid-2 {
-      grid-template-columns: 1fr;
-    }
   }
 
   .ra-form-group {
     display: flex;
     flex-direction: column;
-    gap: 7px;
+    gap: 6px;
     width: 100%;
-    box-sizing: border-box;
   }
 
   .ra-form-label {
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-    font-size: 0.88rem;
+    font-size: 0.86rem;
     font-weight: 700;
     color: #e4e4e7;
+    margin: 0;
     letter-spacing: -0.01em;
   }
 
   [data-theme='light'] .ra-form-label {
-    color: #27272a;
+    color: #3f3f46;
   }
 
-  .ra-form-label svg {
-    color: var(--brand-red, #F7374F);
-    flex-shrink: 0;
-  }
-
-  .ra-required-star {
-    color: var(--brand-red, #F7374F);
-    font-weight: 800;
-    margin-left: 2px;
-  }
-
-  .ra-standard-input,
-  .ra-standard-textarea,
-  .ra-standard-select {
+  .ra-form-input,
+  .ra-form-textarea,
+  .ra-form-select {
     width: 100%;
-    padding: 13px 16px;
-    font-size: 0.92rem;
-    font-family: inherit;
-    color: #ffffff;
-    background: #14161d;
-    box-shadow: inset 3px 3px 7px rgba(0, 0, 0, 0.65), inset -1.5px -1.5px 5px rgba(255, 255, 255, 0.025);
     border: none !important;
+    outline: none !important;
+    font-family: inherit;
+    font-size: 0.92rem;
+    padding: 12px 16px;
     border-radius: 14px;
-    outline: none;
-    transition: box-shadow 180ms ease, background 180ms ease;
+    background: #191b22;
+    color: #ffffff;
+    box-shadow: inset 1.5px 1.5px 4px rgba(0, 0, 0, 0.55), inset -1px -1px 3px rgba(255, 255, 255, 0.025);
     box-sizing: border-box;
+    transition: box-shadow 180ms ease, background 180ms ease;
   }
 
-  [data-theme='light'] .ra-standard-input,
-  [data-theme='light'] .ra-standard-textarea,
-  [data-theme='light'] .ra-standard-select {
+  [data-theme='light'] .ra-form-input,
+  [data-theme='light'] .ra-form-textarea,
+  [data-theme='light'] .ra-form-select {
     background: #f1f4f9;
     color: #18181b;
-    box-shadow: inset 2.5px 2.5px 6px rgba(180, 188, 205, 0.55), inset -2px -2px 5px rgba(255, 255, 255, 0.9);
+    box-shadow: inset 1.5px 1.5px 3px rgba(180, 188, 205, 0.5), inset -1.5px -1.5px 3px rgba(255, 255, 255, 0.9);
   }
 
-  .ra-standard-input::placeholder,
-  .ra-standard-textarea::placeholder {
-    color: #52525b;
+  .ra-form-input:focus,
+  .ra-form-textarea:focus,
+  .ra-form-select:focus {
+    box-shadow: inset 1.5px 1.5px 4px rgba(0, 0, 0, 0.7), 0 0 0 2px rgba(247, 55, 79, 0.4);
   }
 
-  [data-theme='light'] .ra-standard-input::placeholder,
-  [data-theme='light'] .ra-standard-textarea::placeholder {
-    color: #94a3b8;
-  }
-
-  .ra-standard-input:focus,
-  .ra-standard-textarea:focus,
-  .ra-standard-select:focus {
-    box-shadow: inset 2px 2px 6px rgba(0, 0, 0, 0.7), 0 0 0 2px rgba(247, 55, 79, 0.5);
-  }
-
-  [data-theme='light'] .ra-standard-input:focus,
-  [data-theme='light'] .ra-standard-textarea:focus,
-  [data-theme='light'] .ra-standard-select:focus {
-    box-shadow: inset 2px 2px 5px rgba(180, 188, 205, 0.6), 0 0 0 2px rgba(247, 55, 79, 0.5);
-  }
-
-  .ra-standard-textarea {
+  .ra-form-textarea {
     resize: vertical;
-    min-height: 80px;
-    line-height: 1.5;
+    min-height: 74px;
+    line-height: 1.45;
   }
 
-  .ra-standard-select {
-    cursor: pointer;
+  .ra-form-select {
     appearance: none;
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23F7374F' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'%3E%3C/polyline%3E%3C/svg%3E");
+    cursor: pointer;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23888894' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
     background-repeat: no-repeat;
     background-position: right 14px center;
     padding-right: 38px;
   }
 
-  .ra-standard-select option {
-    background: #191b22;
-    color: #ffffff;
-    padding: 8px;
+  .ra-form-row-2col {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 14px;
+    width: 100%;
   }
 
-  [data-theme='light'] .ra-standard-select option {
-    background: #ffffff;
-    color: #18181b;
+  @media (max-width: 576px) {
+    .ra-form-row-2col {
+      grid-template-columns: 1fr;
+    }
   }
 
   .ra-input-with-symbol {
     position: relative;
+    width: 100%;
     display: flex;
     align-items: center;
-    width: 100%;
   }
 
   .ra-input-symbol {
@@ -5390,99 +5392,80 @@ const restaurantAdminStyles = `
     font-weight: 700;
     color: var(--brand-red, #F7374F);
     pointer-events: none;
-    z-index: 2;
   }
 
-  .ra-input-suffix {
-    position: absolute;
-    right: 14px;
-    font-size: 0.85rem;
-    font-weight: 700;
-    color: #71717a;
-    pointer-events: none;
-    z-index: 2;
-  }
-
-  .ra-standard-input.has-symbol {
+  .ra-form-input.ra-has-symbol {
     padding-left: 32px;
   }
 
-  .ra-standard-input.has-suffix {
-    padding-right: 48px;
-  }
-
-  .ra-no-spinner::-webkit-outer-spin-button,
-  .ra-no-spinner::-webkit-inner-spin-button {
-    -webkit-appearance: none;
-    margin: 0;
-  }
-
-  .ra-no-spinner {
-    -moz-appearance: textfield;
-  }
-
-  .ra-combo-picker {
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-    max-height: 200px;
-    overflow-y: auto;
-    padding: 12px;
-    background: #14161d;
-    box-shadow: inset 3px 3px 7px rgba(0, 0, 0, 0.65), inset -1.5px -1.5px 5px rgba(255, 255, 255, 0.025);
-    border-radius: 14px;
-    scrollbar-width: thin;
-    scrollbar-color: var(--brand-red, #F7374F) transparent;
-  }
-
-  [data-theme='light'] .ra-combo-picker {
-    background: #f1f4f9;
-    box-shadow: inset 2.5px 2.5px 6px rgba(180, 188, 205, 0.55), inset -2px -2px 5px rgba(255, 255, 255, 0.9);
-  }
-
-  .ra-combo-checkbox-label {
+  .ra-food-pref-pills {
     display: flex;
     align-items: center;
-    gap: 10px;
-    padding: 8px 10px;
-    border-radius: 8px;
-    font-size: 0.88rem;
-    font-weight: 500;
-    color: #e4e4e7;
+    gap: 8px;
+    width: 100%;
+  }
+
+  .ra-food-pref-pill {
+    flex: 1;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    padding: 10px 12px;
+    border-radius: 12px;
+    font-size: 0.84rem;
+    font-weight: 600;
     cursor: pointer;
-    transition: background 150ms ease;
-  }
-
-  [data-theme='light'] .ra-combo-checkbox-label {
-    color: #27272a;
-  }
-
-  .ra-combo-checkbox-label:hover {
-    background: rgba(247, 55, 79, 0.1);
-  }
-
-  .ra-combo-checkbox-label input[type='checkbox'] {
-    accent-color: var(--brand-red, #F7374F);
-    width: 16px;
-    height: 16px;
-    cursor: pointer;
-  }
-
-  .ra-combo-empty-hint {
-    font-size: 0.85rem;
+    border: none !important;
+    outline: none !important;
+    background: #191b22;
     color: #71717a;
-    padding: 8px;
+    box-shadow: inset 1px 1px 3px rgba(0, 0, 0, 0.5), 2px 2px 5px rgba(0, 0, 0, 0.25);
+    transition: transform 160ms ease, box-shadow 160ms ease, color 160ms ease, background 160ms ease;
   }
 
-  .ra-property-panel-actions {
+  [data-theme='light'] .ra-food-pref-pill {
+    background: #f1f4f9;
+    box-shadow: 2px 2px 5px rgba(180, 188, 205, 0.5), -2px -2px 5px rgba(255, 255, 255, 0.9);
+    color: #64748b;
+  }
+
+  .ra-food-pref-pill.is-veg.is-selected {
+    background: linear-gradient(135deg, rgba(34, 197, 94, 0.25), rgba(34, 197, 94, 0.12));
+    color: #4ade80;
+    box-shadow: 0 0 12px rgba(34, 197, 94, 0.35);
+  }
+
+  .ra-food-pref-pill.is-non-veg.is-selected {
+    background: linear-gradient(135deg, rgba(239, 68, 68, 0.25), rgba(239, 68, 68, 0.12));
+    color: #f87171;
+    box-shadow: 0 0 12px rgba(239, 68, 68, 0.35);
+  }
+
+  .ra-food-pref-pill.is-beverage.is-selected {
+    background: linear-gradient(135deg, rgba(59, 130, 246, 0.25), rgba(59, 130, 246, 0.12));
+    color: #60a5fa;
+    box-shadow: 0 0 12px rgba(59, 130, 246, 0.35);
+  }
+
+  .ra-form-actions-bar {
     display: flex;
     justify-content: flex-end;
     align-items: center;
     gap: 14px;
-    margin-top: 24px;
-    padding-bottom: 8px;
-    position: relative;
-    z-index: 1;
+    margin-top: 10px;
+    padding-top: 8px;
+  }
+
+  .ra-combo-item-name {
+    flex: 1;
+    font-weight: 500;
+  }
+
+  .ra-combo-item-price {
+    font-weight: 700;
+    color: var(--brand-red, #F7374F);
+    font-size: 0.86rem;
   }
 
   .ra-property-cancel-btn {
@@ -5530,11 +5513,6 @@ const restaurantAdminStyles = `
   .ra-property-submit-btn:hover:not(:disabled) {
     box-shadow: 6px 8px 24px rgba(247, 55, 79, 0.6);
     transform: translateY(-2px);
-  }
-
-  .ra-property-combo-items-panel {
-    margin-top: -4px;
-    padding: 4px 0 10px 0;
   }
 
   @media (max-width: 1100px) {
