@@ -209,8 +209,8 @@ const ChatWindow = ({ type, targetId, peerLabel, onClose }) => {
           font-family: 'Inter', sans-serif;
         }
         [data-theme="dark"] .zb-chat-window {
-          --chat-surface: #191919;
-          --chat-canvas: #121212;
+          --chat-surface: #111111;
+          --chat-canvas: #0c0c0c;
           --chat-border: rgba(255, 255, 255, 0.08);
           --chat-muted: #9ca3af;
           box-shadow: 0 24px 58px rgba(0, 0, 0, 0.55);
@@ -356,11 +356,11 @@ const ChatWindow = ({ type, targetId, peerLabel, onClose }) => {
         }
         [data-theme="dark"] .zb-chat-bubble {
           border-color: rgba(255, 255, 255, 0.08);
-          background: #1f1f1f;
+          background: #181818;
           color: #f4f4f5;
         }
         [data-theme="dark"] .zb-chat-row.is-support .zb-chat-bubble {
-          background: linear-gradient(180deg, #1f1f1f, #151515);
+          background: linear-gradient(180deg, #181818, #0c0c0c);
         }
         .zb-chat-text {
           margin: 0;

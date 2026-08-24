@@ -695,10 +695,10 @@ const Menu = () => {
 
         :root,
         [data-theme='dark'] {
-          --menu-bg-page: #191919;
-          --menu-bg-card: #191919;
-          --menu-bg-surface-sec: #151515;
-          --menu-bg-surface-tri: #222222;
+          --menu-bg-page: #111111;
+          --menu-bg-card: #111111;
+          --menu-bg-surface-sec: #0c0c0c;
+          --menu-bg-surface-tri: #181818;
           --menu-text-primary: #FFFFFF;
           --menu-text-secondary: #858187;
           --menu-text-muted: #6F6B71;
@@ -708,17 +708,17 @@ const Menu = () => {
           --menu-shadow: 0 14px 34px rgba(0, 0, 0, 0.22);
           --menu-shadow-hover: 0 18px 40px rgba(0, 0, 0, 0.29);
           --menu-btn-shadow-hover: 0 7px 17px rgba(247, 55, 79, 0.22);
-          --menu-img-gradient: linear-gradient(90deg, transparent 58%, #191919 100%);
-          --menu-wishlist-bg: #222222;
+          --menu-img-gradient: linear-gradient(90deg, transparent 58%, #111111 100%);
+          --menu-wishlist-bg: #181818;
           --menu-wishlist-icon: #FFFFFF;
           --menu-wishlist-border: rgba(255, 255, 255, 0.09);
-          --menu-category-bg: #151515;
+          --menu-category-bg: #0c0c0c;
           --menu-category-text: #9D999E;
           --menu-category-border: rgba(255, 255, 255, 0.08);
-          --menu-skeleton-start: #191919;
-          --menu-skeleton-mid: #252525;
-          --menu-skeleton-end: #191919;
-          --menu-group-bg: linear-gradient(135deg, #191919 0%, #151515 100%);
+          --menu-skeleton-start: #111111;
+          --menu-skeleton-mid: #1c1c1c;
+          --menu-skeleton-end: #111111;
+          --menu-group-bg: linear-gradient(135deg, #111111 0%, #0c0c0c 100%);
           --menu-group-border: rgba(255, 255, 255, 0.08);
           --menu-group-input-bg: rgba(255, 255, 255, 0.06);
           --menu-group-input-border: rgba(255, 255, 255, 0.12);

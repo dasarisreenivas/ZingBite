@@ -55,10 +55,10 @@
   --brand-tint: rgba(255, 77, 106, 0.08);
   --brand-tint-soft: rgba(255, 77, 106, 0.04);
   --brand-tint-medium: rgba(255, 77, 106, 0.12);
-  --bg-main: #191919;
-  --bg-surface: #141414;
-  --bg-surface-hover: #222222;
-  --bg-card: #191919;
+  --bg-main: #111111;
+  --bg-surface: #0c0c0c;
+  --bg-surface-hover: #181818;
+  --bg-card: #111111;
   --text-primary: #f3f4f6;
   --text-secondary: #9ca3af;
   --text-muted: #6b7280;
@@ -67,11 +67,11 @@
   --success: #4ade80;
   --danger: #ff4757;
   
-  --surface-card: rgba(25, 25, 25, 0.96);
-  --surface-overlay: rgba(25, 25, 25, 0.98);
+  --surface-card: rgba(17, 17, 17, 0.96);
+  --surface-overlay: rgba(17, 17, 17, 0.98);
   --card-border: rgba(255, 77, 106, 0.15);
   --card-shadow: 0 14px 40px rgba(0, 0, 0, 0.45);
-  --surface-tab-bar: rgba(25, 25, 25, 0.94);
+  --surface-tab-bar: rgba(17, 17, 17, 0.94);
   
   --shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.35);
   --shadow-md: 0 4px 16px rgba(0, 0, 0, 0.45);
@@ -156,7 +156,7 @@ main {
 }
 
 [data-theme="dark"] .theme-surface {
-  background: #191919;
+  background: #111111;
   border-color: rgba(255, 255, 255, 0.08);
   box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
 }
@@ -164,8 +164,8 @@ main {
 [data-theme="dark"] input,
 [data-theme="dark"] textarea,
 [data-theme="dark"] select {
-  background: #121212 !important;
-  border-color: #282828 !important;
+  background: #0a0a0a !important;
+  border-color: #222222 !important;
   color: #f3f4f6 !important;
 }
 

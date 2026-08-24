@@ -457,7 +457,6 @@ const RestaurantDashboard = () => {
   const [stockReqSearch, setStockReqSearch] = useState('');
 
   const bodyRefs = useRef([]);
-  bodyRefs.current = [];
 
   const handleDrawerScroll = useCallback((e) => {
     const st = e.target.scrollTop;
@@ -5514,7 +5513,7 @@ const restaurantAdminStyles = `
   .ra-drawer-surface-root {
     width: 100%;
     height: 100%;
-    background: #191919;
+    background: #111111;
     box-shadow: -16px 0 50px rgba(0, 0, 0, 0.45);
     display: flex;
     flex-direction: column;
@@ -5829,7 +5828,7 @@ const restaurantAdminStyles = `
     box-sizing: border-box;
     border: none !important;
     outline: none;
-    background: #191b22;
+    background: #111111;
     box-shadow: 8px 10px 26px rgba(0, 0, 0, 0.45), -4px -4px 14px rgba(255, 255, 255, 0.025);
     transition: transform 220ms cubic-bezier(0.16, 1, 0.3, 1), box-shadow 220ms cubic-bezier(0.16, 1, 0.3, 1);
   }
@@ -6153,18 +6152,18 @@ const restaurantAdminStyles = `
 
   /* ── Dark Mode Tokens for Drawer ── */
   [data-theme='dark'] .ra-drawer-surface-root {
-    background: #191919;
+    background: #111111;
     border: none !important;
     box-shadow: -16px 0 55px rgba(0, 0, 0, 0.55);
   }
 
   [data-theme='dark'] .ra-drawer-body {
-    background: #191919;
+    background: #111111;
     border: none !important;
   }
 
   [data-theme='dark'] .ra-combo-picker {
-    background: #121212;
+    background: #0a0a0a;
     border-color: rgba(255, 255, 255, 0.08);
   }
 
