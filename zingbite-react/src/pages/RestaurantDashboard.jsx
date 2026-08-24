@@ -456,6 +456,18 @@ const RestaurantDashboard = () => {
   const [stockReqStatus, setStockReqStatus] = useState('all');
   const [stockReqSearch, setStockReqSearch] = useState('');
 
+  const bodyRefs = useRef([]);
+  bodyRefs.current = [];
+
+  const handleDrawerScroll = useCallback((e) => {
+    const st = e.target.scrollTop;
+    bodyRefs.current.forEach(ref => {
+      if (ref && ref !== e.target && Math.abs(ref.scrollTop - st) > 0.5) {
+        ref.scrollTop = st;
+      }
+    });
+  }, []);
+
   const openDrawer = useCallback((screen = 'select') => {
     setIsClosingDrawer(false);
     setDrawerScreen(screen);
@@ -508,7 +520,7 @@ const RestaurantDashboard = () => {
       setActiveComboProperty(null);
       setComboFoodTypeDropdownOpen(false);
       setIsTransitioningScreen(false);
-    }, 380);
+    }, 360);
   }, []);
 
   const navigateToForm = useCallback((targetScreen) => {
@@ -2279,45 +2291,60 @@ const RestaurantDashboard = () => {
             aria-label="Add Menu Item or Combo Drawer"
           >
             <section
-              className={`ra-slide-drawer ${isClosingDrawer ? 'is-closing' : ''}`}
+              className={`ra-slide-drawer ${isClosingDrawer ? 'is-closing' : 'is-opening'}`}
               onClick={event => event.stopPropagation()}
             >
-              {/* Full-Bleed Red Header with Neumorphic Logo, Title, and Close Button - Only on selection screen */}
-              {drawerScreen === 'select' && (
-                <header className="ra-drawer-hero-header">
-                  {/* Embossed Neumorphic ZingBite Logo */}
-                  <div className="ra-drawer-logo-embossed" aria-hidden="true">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-                      <path d="M12 3q1 4 4 6.5t3 5.5a1 1 0 0 1-14 0 5 5 0 0 1 1-3 1 1 0 0 0 5 0c0-2-1.5-3-1.5-5q0-2 2.5-4" />
-                    </svg>
-                  </div>
+              {[1, 2, 3, 4, 5, 6].map((sliceIndex) => (
+                <div
+                  key={sliceIndex}
+                  className={`ra-drawer-slice ra-slice-${sliceIndex}`}
+                  aria-hidden={sliceIndex !== 1}
+                >
+                  <div className="ra-drawer-surface-root">
+                    {/* Full-Bleed Red Header with Neumorphic Logo, Title, and Close Button - Only on selection screen */}
+                    {drawerScreen === 'select' && (
+                      <header className="ra-drawer-hero-header">
+                        {/* Embossed Neumorphic ZingBite Logo */}
+                        <div className="ra-drawer-logo-embossed" aria-hidden="true">
+                          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                            <path d="M12 3q1 4 4 6.5t3 5.5a1 1 0 0 1-14 0 5 5 0 0 1 1-3 1 1 0 0 0 5 0c0-2-1.5-3-1.5-5q0-2 2.5-4" />
+                          </svg>
+                        </div>
 
-                  {/* Top Row: Close Button */}
-                  <div className="ra-drawer-hero-top">
-                    <div />
-                    <button
-                      type="button"
-                      className="ra-drawer-hero-close-btn"
-                      onClick={closeDrawer}
-                      aria-label="Close"
-                      title="Close"
+                        {/* Top Row: Close Button */}
+                        <div className="ra-drawer-hero-top">
+                          <div />
+                          <button
+                            type="button"
+                            className="ra-drawer-hero-close-btn"
+                            onClick={closeDrawer}
+                            aria-label="Close"
+                            title="Close"
+                          >
+                            <X size={20} />
+                          </button>
+                        </div>
+
+                        {/* Header Title & Subtitle with Neumorphic Embossed Capsule */}
+                        <div className="ra-drawer-hero-content">
+                          <div className="ra-drawer-hero-title-box">
+                            <h2 className="ra-drawer-hero-title">Add to Menu</h2>
+                            <p className="ra-drawer-hero-subtitle">A branded visual opening.</p>
+                          </div>
+                        </div>
+                      </header>
+                    )}
+
+                    {/* Drawer Content */}
+                    <div
+                      className="ra-drawer-body"
+                      ref={el => {
+                        if (el && !bodyRefs.current.includes(el)) {
+                          bodyRefs.current.push(el);
+                        }
+                      }}
+                      onScroll={handleDrawerScroll}
                     >
-                      <X size={20} />
-                    </button>
-                  </div>
-
-                  {/* Header Title & Subtitle with Neumorphic Embossed Capsule */}
-                  <div className="ra-drawer-hero-content">
-                    <div className="ra-drawer-hero-title-box">
-                      <h2 className="ra-drawer-hero-title">Add to Menu</h2>
-                      <p className="ra-drawer-hero-subtitle">A branded visual opening.</p>
-                    </div>
-                  </div>
-                </header>
-              )}
-
-              {/* Drawer Content */}
-              <div className="ra-drawer-body">
                 {drawerScreen === 'select' ? (
                   <div className={`ra-drawer-select-screen ${isTransitioningScreen ? 'is-exiting-left' : 'is-entering'}`}>
                     <div className="ra-drawer-action-label">CHOOSE AN ACTION</div>
@@ -3867,7 +3894,10 @@ const RestaurantDashboard = () => {
                     </div>
                   </div>
                 )}
-              </div>
+                    </div>
+                  </div>
+                </div>
+              ))}
             </section>
           </div>,
           document.body
@@ -5418,7 +5448,7 @@ const restaurantAdminStyles = `
     padding-bottom: 20px;
   }
 
-  /* ── 1. Drawer Backdrop & Soft Blur Overlay (Section 1 & 2) ── */
+  /* ── 1. Drawer Backdrop & Soft Blur Overlay (Section 1 & 18) ── */
   .ra-drawer-backdrop {
     position: fixed !important;
     top: 0 !important;
@@ -5433,19 +5463,16 @@ const restaurantAdminStyles = `
     background: rgba(10, 12, 18, 0.52);
     backdrop-filter: blur(6px);
     -webkit-backdrop-filter: blur(6px);
-    opacity: 0;
-    transition: opacity 320ms cubic-bezier(0.16, 1, 0.3, 1);
+    overflow: hidden;
   }
 
   .ra-drawer-backdrop.is-opening {
-    opacity: 1;
-    animation: raBackdropFadeIn 320ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    animation: raBackdropFadeIn 400ms cubic-bezier(0.16, 1, 0.3, 1) both;
   }
 
   .ra-drawer-backdrop.is-closing {
-    opacity: 0;
+    animation: raBackdropFadeOut 350ms cubic-bezier(0.65, 0, 0.82, 1) both;
     pointer-events: none;
-    transition: opacity 280ms cubic-bezier(0.16, 1, 0.3, 1);
   }
 
   @keyframes raBackdropFadeIn {
@@ -5453,40 +5480,135 @@ const restaurantAdminStyles = `
     to { opacity: 1; }
   }
 
-  /* ── 2. Flat Drawer Container (Section 1 & 8 - Container Stays Flat, No Borders) ── */
+  @keyframes raBackdropFadeOut {
+    from { opacity: 1; }
+    to { opacity: 0; }
+  }
+
+  /* ── 2. Physical 6-Slice Drawer Container (Section 1–15) ── */
   .ra-slide-drawer {
     width: clamp(320px, 90vw, 650px);
     max-width: 100vw;
     height: 100vh !important;
-    background: #111217;
+    background: transparent !important;
     border: none !important;
     border-radius: 0 !important;
+    box-shadow: none !important;
+    display: block;
+    position: relative;
+    overflow: visible;
+    box-sizing: border-box;
+    pointer-events: none;
+  }
+
+  .ra-drawer-slice {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    will-change: transform;
+    pointer-events: auto;
+    overflow: hidden;
+  }
+
+  .ra-drawer-surface-root {
+    width: 100%;
+    height: 100%;
+    background: #191919;
     box-shadow: -16px 0 50px rgba(0, 0, 0, 0.45);
     display: flex;
     flex-direction: column;
     overflow: hidden;
     position: relative;
     box-sizing: border-box;
-    transform: translateX(100%);
-    animation: raDrawerSlideIn 420ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
   }
 
-  [data-theme='light'] .ra-slide-drawer {
+  [data-theme='light'] .ra-drawer-surface-root {
     background: #f5f6fa;
     box-shadow: -14px 0 45px rgba(0, 0, 0, 0.18);
   }
 
-  .ra-slide-drawer.is-closing {
-    transform: translateX(100%);
-    transition: transform 320ms cubic-bezier(0.16, 1, 0.3, 1);
+  /* ── 6 Equal Physical Slices Clipping Insets (with 0.5px subpixel overlap) ── */
+  .ra-slice-1 {
+    clip-path: inset(0% 0% calc(83.33333% - 0.5px) 0%);
+  }
+  .ra-slice-2 {
+    clip-path: inset(16.66667% 0% calc(66.66667% - 0.5px) 0%);
+  }
+  .ra-slice-3 {
+    clip-path: inset(33.33333% 0% calc(50% - 0.5px) 0%);
+  }
+  .ra-slice-4 {
+    clip-path: inset(50% 0% calc(33.33333% - 0.5px) 0%);
+  }
+  .ra-slice-5 {
+    clip-path: inset(66.66667% 0% calc(16.66667% - 0.5px) 0%);
+  }
+  .ra-slice-6 {
+    clip-path: inset(83.33333% 0% 0% 0%);
   }
 
-  @keyframes raDrawerSlideIn {
-    from {
-      transform: translateX(100%);
+  /* ── OPENING ANIMATION: TOP TO BOTTOM (RIGHT → LEFT) ── */
+  .ra-slide-drawer.is-opening .ra-slice-1 {
+    animation: raSliceEnter 560ms cubic-bezier(0.16, 1, 0.3, 1) 0ms both;
+  }
+  .ra-slide-drawer.is-opening .ra-slice-2 {
+    animation: raSliceEnter 560ms cubic-bezier(0.16, 1, 0.3, 1) 22ms both;
+  }
+  .ra-slide-drawer.is-opening .ra-slice-3 {
+    animation: raSliceEnter 560ms cubic-bezier(0.16, 1, 0.3, 1) 44ms both;
+  }
+  .ra-slide-drawer.is-opening .ra-slice-4 {
+    animation: raSliceEnter 560ms cubic-bezier(0.16, 1, 0.3, 1) 66ms both;
+  }
+  .ra-slide-drawer.is-opening .ra-slice-5 {
+    animation: raSliceEnter 560ms cubic-bezier(0.16, 1, 0.3, 1) 88ms both;
+  }
+  .ra-slide-drawer.is-opening .ra-slice-6 {
+    animation: raSliceEnter 560ms cubic-bezier(0.16, 1, 0.3, 1) 110ms both;
+  }
+
+  @keyframes raSliceEnter {
+    0% {
+      transform: translate3d(110%, 0, 0);
     }
-    to {
-      transform: translateX(0);
+    70% {
+      transform: translate3d(-4px, 0, 0);
+    }
+    87% {
+      transform: translate3d(1px, 0, 0);
+    }
+    100% {
+      transform: translate3d(0, 0, 0);
+    }
+  }
+
+  /* ── CLOSING ANIMATION: BOTTOM TO TOP (LEFT → RIGHT) ── */
+  .ra-slide-drawer.is-closing .ra-slice-6 {
+    animation: raSliceExit 300ms cubic-bezier(0.65, 0, 0.82, 1) 0ms both;
+  }
+  .ra-slide-drawer.is-closing .ra-slice-5 {
+    animation: raSliceExit 300ms cubic-bezier(0.65, 0, 0.82, 1) 10ms both;
+  }
+  .ra-slide-drawer.is-closing .ra-slice-4 {
+    animation: raSliceExit 300ms cubic-bezier(0.65, 0, 0.82, 1) 20ms both;
+  }
+  .ra-slide-drawer.is-closing .ra-slice-3 {
+    animation: raSliceExit 300ms cubic-bezier(0.65, 0, 0.82, 1) 30ms both;
+  }
+  .ra-slide-drawer.is-closing .ra-slice-2 {
+    animation: raSliceExit 300ms cubic-bezier(0.65, 0, 0.82, 1) 40ms both;
+  }
+  .ra-slide-drawer.is-closing .ra-slice-1 {
+    animation: raSliceExit 300ms cubic-bezier(0.65, 0, 0.82, 1) 50ms both;
+  }
+
+  @keyframes raSliceExit {
+    0% {
+      transform: translate3d(0, 0, 0);
+    }
+    100% {
+      transform: translate3d(110%, 0, 0);
     }
   }
 
@@ -5505,18 +5627,6 @@ const restaurantAdminStyles = `
     display: flex;
     flex-direction: column;
     justify-content: space-between;
-    animation: raHeroEnter 380ms cubic-bezier(0.16, 1, 0.3, 1) both;
-  }
-
-  @keyframes raHeroEnter {
-    from {
-      opacity: 0;
-      transform: translateY(-8px);
-    }
-    to {
-      opacity: 1;
-      transform: translateY(0);
-    }
   }
 
   /* ── 4. Embossed Neumorphic ZingBite Logo (Right Side of Header) ── */
@@ -5532,23 +5642,11 @@ const restaurantAdminStyles = `
     opacity: 0.38;
     color: #D81C35;
     filter: drop-shadow(-3px -3px 5px rgba(255, 140, 160, 0.45)) drop-shadow(4px 6px 16px rgba(70, 0, 10, 0.8));
-    animation: raLogoScaleFade 500ms cubic-bezier(0.16, 1, 0.3, 1) both;
   }
 
   .ra-drawer-logo-embossed svg {
     width: 100%;
     height: 100%;
-  }
-
-  @keyframes raLogoScaleFade {
-    from {
-      opacity: 0;
-      transform: translateY(-50%) scale(0.88);
-    }
-    to {
-      opacity: 0.38;
-      transform: translateY(-50%) scale(1);
-    }
   }
 
   /* ── 5. Header Top Row: Back button / Close Button (No Borders) ── */
@@ -5739,26 +5837,6 @@ const restaurantAdminStyles = `
   [data-theme='light'] .ra-drawer-neumorph-card {
     background: #ffffff;
     box-shadow: 8px 10px 24px rgba(190, 198, 215, 0.6), -6px -6px 18px rgba(255, 255, 255, 0.95);
-  }
-
-  /* Staggered entrance for cards */
-  .ra-stagger-card-1 {
-    animation: raCardSlideUp 380ms cubic-bezier(0.16, 1, 0.3, 1) 80ms both;
-  }
-
-  .ra-stagger-card-2 {
-    animation: raCardSlideUp 380ms cubic-bezier(0.16, 1, 0.3, 1) 160ms both;
-  }
-
-  @keyframes raCardSlideUp {
-    from {
-      opacity: 0;
-      transform: translateY(14px);
-    }
-    to {
-      opacity: 1;
-      transform: translateY(0);
-    }
   }
 
   /* Card Hover Interactions */
@@ -6074,7 +6152,7 @@ const restaurantAdminStyles = `
   }
 
   /* ── Dark Mode Tokens for Drawer ── */
-  [data-theme='dark'] .ra-slide-drawer {
+  [data-theme='dark'] .ra-drawer-surface-root {
     background: #191919;
     border: none !important;
     box-shadow: -16px 0 55px rgba(0, 0, 0, 0.55);
@@ -6135,19 +6213,12 @@ const restaurantAdminStyles = `
   @media (prefers-reduced-motion: reduce) {
     .ra-drawer-backdrop,
     .ra-slide-drawer,
+    .ra-drawer-slice,
     .ra-drawer-hero-header,
     .ra-drawer-logo-embossed,
     .ra-drawer-hero-content,
     .ra-drawer-select-screen,
-    .ra-drawer-form-screen,
-    .ra-stagger-card-1,
-    .ra-stagger-card-2,
-    .ra-stagger-1,
-    .ra-stagger-2,
-    .ra-stagger-3,
-    .ra-stagger-4,
-    .ra-stagger-5,
-    .ra-stagger-6 {
+    .ra-drawer-form-screen {
       animation: none !important;
       transition: opacity 120ms ease !important;
       transform: none !important;
