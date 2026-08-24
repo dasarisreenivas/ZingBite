@@ -2282,64 +2282,39 @@ const RestaurantDashboard = () => {
               className={`ra-slide-drawer ${isClosingDrawer ? 'is-closing' : ''}`}
               onClick={event => event.stopPropagation()}
             >
-              {/* Full-Bleed Red Header with Neumorphic Logo, Badge, Title, and Close Button */}
-              <header className="ra-drawer-hero-header">
-                {/* Embossed Neumorphic ZingBite Logo */}
-                <div className="ra-drawer-logo-embossed" aria-hidden="true">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-                    <path d="M12 3q1 4 4 6.5t3 5.5a1 1 0 0 1-14 0 5 5 0 0 1 1-3 1 1 0 0 0 5 0c0-2-1.5-3-1.5-5q0-2 2.5-4" />
-                  </svg>
-                </div>
+              {/* Full-Bleed Red Header with Neumorphic Logo, Title, and Close Button - Only on selection screen */}
+              {drawerScreen === 'select' && (
+                <header className="ra-drawer-hero-header">
+                  {/* Embossed Neumorphic ZingBite Logo */}
+                  <div className="ra-drawer-logo-embossed" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                      <path d="M12 3q1 4 4 6.5t3 5.5a1 1 0 0 1-14 0 5 5 0 0 1 1-3 1 1 0 0 0 5 0c0-2-1.5-3-1.5-5q0-2 2.5-4" />
+                    </svg>
+                  </div>
 
-                {/* Top Row: Back button (when in form) & Neumorphic Close Button */}
-                <div className="ra-drawer-hero-top">
-                  {drawerScreen !== 'select' ? (
+                  {/* Top Row: Close Button */}
+                  <div className="ra-drawer-hero-top">
+                    <div />
                     <button
                       type="button"
-                      className="ra-drawer-hero-back-btn"
-                      onClick={drawerScreen === 'edit_item' ? closeDrawer : navigateBackToSelect}
-                      aria-label={drawerScreen === 'edit_item' ? 'Close drawer' : 'Back to selection'}
+                      className="ra-drawer-hero-close-btn"
+                      onClick={closeDrawer}
+                      aria-label="Close"
+                      title="Close"
                     >
-                      <ArrowLeft size={15} />
-                      <span>{drawerScreen === 'edit_item' ? 'Close' : 'Back'}</span>
+                      <X size={20} />
                     </button>
-                  ) : <div />}
-
-                  <button
-                    type="button"
-                    className="ra-drawer-hero-close-btn"
-                    onClick={closeDrawer}
-                    aria-label="Close"
-                    title="Close"
-                  >
-                    <X size={20} />
-                  </button>
-                </div>
-
-                {/* Header Title & Subtitle with Neumorphic Embossed Capsule */}
-                <div className="ra-drawer-hero-content">
-                  <div className="ra-drawer-hero-title-box">
-                    <h2 className="ra-drawer-hero-title">
-                      {drawerScreen === 'edit_item'
-                        ? 'Update Menu Item'
-                        : drawerScreen === 'item'
-                        ? 'Add Item'
-                        : drawerScreen === 'combo'
-                        ? 'Add Combo'
-                        : 'Add to Menu'}
-                    </h2>
-                    <p className="ra-drawer-hero-subtitle">
-                      {drawerScreen === 'edit_item'
-                        ? 'Update your dish parameters and inventory.'
-                        : drawerScreen === 'item'
-                        ? 'Configure individual menu item details and pricing.'
-                        : drawerScreen === 'combo'
-                        ? 'Bundle meal items for combined savings.'
-                        : 'A branded visual opening.'}
-                    </p>
                   </div>
-                </div>
-              </header>
+
+                  {/* Header Title & Subtitle with Neumorphic Embossed Capsule */}
+                  <div className="ra-drawer-hero-content">
+                    <div className="ra-drawer-hero-title-box">
+                      <h2 className="ra-drawer-hero-title">Add to Menu</h2>
+                      <p className="ra-drawer-hero-subtitle">A branded visual opening.</p>
+                    </div>
+                  </div>
+                </header>
+              )}
 
               {/* Drawer Content */}
               <div className="ra-drawer-body">
@@ -2389,6 +2364,28 @@ const RestaurantDashboard = () => {
                   </div>
                 ) : drawerScreen === 'item' ? (
                   <div className={`ra-property-panel-screen ${isTransitioningScreen ? 'is-exiting-right' : 'is-entering'}`}>
+                    <div className="ra-form-top-bar">
+                      <button
+                        type="button"
+                        className="ra-drawer-form-back-btn"
+                        onClick={navigateBackToSelect}
+                        aria-label="Back to selection"
+                      >
+                        <ArrowLeft size={16} />
+                        <span>Back</span>
+                      </button>
+                      <h3 className="ra-form-top-title">Add Item</h3>
+                      <button
+                        type="button"
+                        className="ra-drawer-form-close-btn"
+                        onClick={closeDrawer}
+                        aria-label="Close drawer"
+                        title="Close"
+                      >
+                        <X size={18} />
+                      </button>
+                    </div>
+
                     <p className="ra-property-panel-hint">
                       Click any row to edit that property. Changes are retained when you move to another row.
                     </p>
@@ -2899,6 +2896,28 @@ const RestaurantDashboard = () => {
                   </div>
                 ) : drawerScreen === 'edit_item' ? (
                   <div className={`ra-property-panel-screen ${isTransitioningScreen ? 'is-exiting-right' : 'is-entering'}`}>
+                    <div className="ra-form-top-bar">
+                      <button
+                        type="button"
+                        className="ra-drawer-form-back-btn"
+                        onClick={closeDrawer}
+                        aria-label="Close drawer"
+                      >
+                        <ArrowLeft size={16} />
+                        <span>Close</span>
+                      </button>
+                      <h3 className="ra-form-top-title">Update Menu Item</h3>
+                      <button
+                        type="button"
+                        className="ra-drawer-form-close-btn"
+                        onClick={closeDrawer}
+                        aria-label="Close drawer"
+                        title="Close"
+                      >
+                        <X size={18} />
+                      </button>
+                    </div>
+
                     <p className="ra-property-panel-hint">
                       Click any row to edit that property. Changes are retained when you move to another row.
                     </p>
@@ -3410,6 +3429,28 @@ const RestaurantDashboard = () => {
                   </div>
                 ) : (
                   <div className={`ra-property-panel-screen ${isTransitioningScreen ? 'is-exiting-right' : 'is-entering'}`}>
+                    <div className="ra-form-top-bar">
+                      <button
+                        type="button"
+                        className="ra-drawer-form-back-btn"
+                        onClick={navigateBackToSelect}
+                        aria-label="Back to selection"
+                      >
+                        <ArrowLeft size={16} />
+                        <span>Back</span>
+                      </button>
+                      <h3 className="ra-form-top-title">Add Combo</h3>
+                      <button
+                        type="button"
+                        className="ra-drawer-form-close-btn"
+                        onClick={closeDrawer}
+                        aria-label="Close drawer"
+                        title="Close"
+                      >
+                        <X size={18} />
+                      </button>
+                    </div>
+
                     <p className="ra-property-panel-hint">
                       Click any row to edit that property. Changes are retained when you move to another row.
                     </p>
@@ -6114,6 +6155,85 @@ const restaurantAdminStyles = `
   }
 
   /* ── Property Panel Forms (Borderless Neumorphic UI) ── */
+  /* Form Top Bar (when red hero header is omitted) */
+  .ra-form-top-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 8px;
+    padding: 4px 0 10px 0;
+    position: relative;
+    z-index: 2;
+  }
+
+  .ra-drawer-form-back-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 16px;
+    border-radius: 14px;
+    border: none !important;
+    background: linear-gradient(145deg, #222530 0%, #171922 100%);
+    box-shadow: 3px 4px 10px rgba(0, 0, 0, 0.45), -1.5px -1.5px 5px rgba(255, 255, 255, 0.035);
+    color: #ffffff;
+    font-size: 0.86rem;
+    font-weight: 700;
+    cursor: pointer;
+    transition: transform 160ms ease, box-shadow 160ms ease;
+  }
+
+  [data-theme='light'] .ra-drawer-form-back-btn {
+    background: linear-gradient(145deg, #ffffff 0%, #f0f3f8 100%);
+    color: #18181b;
+    box-shadow: 3px 4px 10px rgba(180, 188, 205, 0.5), -2px -2px 5px rgba(255, 255, 255, 0.9);
+  }
+
+  .ra-drawer-form-back-btn:hover {
+    transform: translateX(-2px);
+    box-shadow: 4px 6px 14px rgba(0, 0, 0, 0.55);
+  }
+
+  .ra-form-top-title {
+    font-family: 'Outfit', sans-serif;
+    font-size: 1.3rem;
+    font-weight: 800;
+    color: #ffffff;
+    margin: 0;
+    letter-spacing: -0.015em;
+  }
+
+  [data-theme='light'] .ra-form-top-title {
+    color: #18181b;
+  }
+
+  .ra-drawer-form-close-btn {
+    width: 40px;
+    height: 40px;
+    border-radius: 12px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border: none !important;
+    background: linear-gradient(145deg, #222530 0%, #171922 100%);
+    box-shadow: 3px 4px 10px rgba(0, 0, 0, 0.45), -1.5px -1.5px 5px rgba(255, 255, 255, 0.035);
+    color: #ffffff;
+    cursor: pointer;
+    flex-shrink: 0;
+    transition: transform 160ms ease, box-shadow 160ms ease;
+  }
+
+  [data-theme='light'] .ra-drawer-form-close-btn {
+    background: linear-gradient(145deg, #ffffff 0%, #f0f3f8 100%);
+    color: #18181b;
+    box-shadow: 3px 4px 10px rgba(180, 188, 205, 0.5), -2px -2px 5px rgba(255, 255, 255, 0.9);
+  }
+
+  .ra-drawer-form-close-btn:hover {
+    transform: translateY(-2px);
+    box-shadow: 4px 6px 14px rgba(0, 0, 0, 0.55);
+  }
+
   .ra-property-panel-screen {
     animation: raFormEnter 350ms cubic-bezier(0.16, 1, 0.3, 1) both;
     display: flex;
