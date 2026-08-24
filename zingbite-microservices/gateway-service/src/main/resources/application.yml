@@ -51,7 +51,7 @@ spring:
         - id: restaurant-service
           uri: ${ZINGBITE_RESTAURANT_SERVICE_URL:http://localhost:8083}
           predicates:
-            - Path=/zingbite/api/home, /zingbite/api/menu, /zingbite/api/restaurant-admin, /zingbite/api/sdui/**
+            - Path=/zingbite/api/home, /zingbite/api/menu, /zingbite/api/restaurant-admin, /zingbite/api/stock-requests, /zingbite/api/sdui/**
           filters:
             - StripPrefix=1
 

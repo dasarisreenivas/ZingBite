@@ -51,11 +51,26 @@ public class HomeServlet extends HttpServlet {
         Map<Integer, Double> searchScores = null;
         String suggestion = null;
 
+        List<Menu> allMenuItems = menuSearchCache.get("all", key -> {
+            MenuDAO menuDAO = new MenuDAOImplementation();
+            return menuDAO.getAllMenu();
+        });
+
+        // Map actual lowest and highest menu item prices by restaurantId
+        Map<Integer, Double> minPrices = new HashMap<>();
+        Map<Integer, Double> maxPrices = new HashMap<>();
+        if (allMenuItems != null) {
+            for (Menu menu : allMenuItems) {
+                if (menu != null && menu.getPrice() > 0 && menu.getRestaurantId() > 0) {
+                    int restId = menu.getRestaurantId();
+                    double price = menu.getPrice();
+                    minPrices.merge(restId, price, Math::min);
+                    maxPrices.merge(restId, price, Math::max);
+                }
+            }
+        }
+
         if (isSearch) {
-            List<Menu> allMenuItems = menuSearchCache.get("all", key -> {
-                MenuDAO menuDAO = new MenuDAOImplementation();
-                return menuDAO.getAllMenu();
-            });
             List<SearchResult> results = SearchEngine.search(query, restaurants, allMenuItems);
             searchScores = new HashMap<>();
             for (SearchResult result : results) {
@@ -91,17 +106,44 @@ public class HomeServlet extends HttpServlet {
             locationSource = "fallback";
         }
 
+        // Map actual review counts and average ratings from Review table
+        Map<Integer, Integer> reviewCounts = new HashMap<>();
+        Map<Integer, Double> avgRatings = new HashMap<>();
+        try (org.hibernate.Session dbSession = com.app.zingbiteutils.DBUtils.openSession()) {
+            String hql = "SELECT r.restaurantId, count(r), avg(r.rating) FROM Review r GROUP BY r.restaurantId";
+            List<Object[]> rows = dbSession.createQuery(hql, Object[].class).list();
+            if (rows != null) {
+                for (Object[] row : rows) {
+                    if (row != null && row.length >= 3 && row[0] != null) {
+                        int restId = ((Number) row[0]).intValue();
+                        int count = row[1] != null ? ((Number) row[1]).intValue() : 0;
+                        double avg = row[2] != null ? ((Number) row[2]).doubleValue() : 0.0;
+                        reviewCounts.put(restId, count);
+                        avgRatings.put(restId, avg);
+                    }
+                }
+            }
+        } catch (Exception e) {
+            // Fallback safely if table is empty or connection issues
+        }
+
         List<Restaurant> rankedRestaurants =
                 RestaurantRanker.rank(matchingRestaurants, latitude, longitude, searchScores);
         List<Restaurant> responseRestaurants = new ArrayList<>();
         for (Restaurant restaurant : rankedRestaurants) {
+            float restaurantRating = restaurant.getRating();
+            Double avgRat = avgRatings.get(restaurant.getRestaurantId());
+            if (avgRat != null && avgRat > 0) {
+                restaurantRating = avgRat.floatValue();
+            }
+
             Restaurant responseRestaurant = new Restaurant(
                     restaurant.getRestaurantId(),
                     restaurant.getRestaurantName(),
                     restaurant.getDeliveryTime(),
                     restaurant.getCusineType(),
                     restaurant.getAddress(),
-                    restaurant.getRating(),
+                    restaurantRating,
                     restaurant.isActive(),
                     restaurant.getAdminId() != null ? restaurant.getAdminId() : 0,
                     restaurant.getImagePath());
@@ -110,6 +152,22 @@ public class HomeServlet extends HttpServlet {
             responseRestaurant.setOpen(restaurant.isOpen());
             responseRestaurant.setTotalOrders(restaurant.getTotalOrders());
             responseRestaurant.setTotalImpressions(restaurant.getTotalImpressions());
+            
+            Double min = minPrices.get(restaurant.getRestaurantId());
+            Double max = maxPrices.get(restaurant.getRestaurantId());
+            if (min != null && max != null) {
+                responseRestaurant.setMinPrice(min);
+                responseRestaurant.setMaxPrice(max);
+                responseRestaurant.setPriceRange(min.equals(max)
+                        ? "₹" + Math.round(min)
+                        : "₹" + Math.round(min) + " – ₹" + Math.round(max));
+            }
+
+            Integer count = reviewCounts.get(restaurant.getRestaurantId());
+            int finalReviewCount = (count != null) ? count : 0;
+            responseRestaurant.setReviewCount(finalReviewCount);
+            responseRestaurant.setTotalRatings(finalReviewCount);
+
             responseRestaurants.add(responseRestaurant);
         }
 

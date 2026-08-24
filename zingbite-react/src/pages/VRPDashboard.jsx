@@ -5,9 +5,10 @@ import { AuthContext } from '../context/AuthContext';
 import useSSE from '../hooks/useSSE';
 import { 
   Compass, CloudRain, Sun, Sliders, BarChart3, Activity, RotateCcw, 
-  MapPin, AlertTriangle, Thermometer, IndianRupee, Loader, ChevronRight, 
+  MapPin, AlertTriangle, Thermometer, IndianRupee, ChevronRight, 
   Map, HelpCircle, AlertCircle
 } from 'lucide-react';
+import ZingBiteInlineLoader from '../components/loader/ZingBiteInlineLoader';
 
 // Anchor Coordinates mapping (shared with backend)
 const RIDER_LAT = 12.9580;
@@ -292,8 +293,11 @@ const VRPDashboard = () => {
   if (loading) {
     return (
       <div style={{ display: 'flex', flexDirection: 'column', justifyContent: 'center', alignItems: 'center', flex: 1, minHeight: '500px', background: '#0a0a0f', color: '#fff' }}>
-        <Loader size={48} className="spin" style={{ color: '#06b6d4', marginBottom: '16px' }} />
-        <span style={{ fontSize: '1rem', fontWeight: 600, letterSpacing: '1px' }}>INITIALIZING DYNAMIC VRP SYSTEM...</span>
+        <ZingBiteInlineLoader
+          title="INITIALIZING DYNAMIC VRP SYSTEM"
+          message="Calculating optimal routes and cluster telemetry..."
+          minHeight="350px"
+        />
       </div>
     );
   }
@@ -561,8 +565,7 @@ const VRPDashboard = () => {
               />
               {!leafletLoaded && (
                 <div style={{ position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', justifyContent: 'center', alignItems: 'center', background: '#14141e', gap: '8px', zIndex: 5 }}>
-                  <Loader size={24} className="spin" style={{ color: '#38bdf8' }} />
-                  <span style={{ fontSize: '0.8rem', fontWeight: 600 }}>Loading map layers...</span>
+                  <ZingBiteInlineLoader logoSize={34} message="Loading map layers..." minHeight="120px" />
                 </div>
               )}
               {updating && (

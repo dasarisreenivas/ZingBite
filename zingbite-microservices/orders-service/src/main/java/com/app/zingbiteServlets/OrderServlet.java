@@ -27,8 +27,10 @@ import com.app.zingbitemodels.Restaurant;
 import com.app.zingbitemodels.Menu;
 import com.app.zingbitemodels.OrderStatus;
 import com.app.zingbitemodels.ComboMapping;
+import com.app.zingbitemodels.StockRequest;
 import com.app.zingbiteutils.DBUtils;
 import com.app.zingbiteutils.AuthorizationUtils;
+import com.app.zingbiteutils.RedisCacheService;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -62,8 +64,58 @@ public class OrderServlet extends HttpServlet {
         }
 
         try {
-            Integer restaurantId = (Integer) session.getAttribute("restaurantId");
-            resp.getWriter().write(new OrderQueryService().getOrdersForUser(user, restaurantId).toString());
+            String singleOrderIdParam = req.getParameter("orderId");
+            if (singleOrderIdParam == null || singleOrderIdParam.trim().isEmpty()) {
+                singleOrderIdParam = req.getParameter("id");
+            }
+            if (singleOrderIdParam != null && !singleOrderIdParam.trim().isEmpty()) {
+                try {
+                    int singleId = Integer.parseInt(singleOrderIdParam.replace("ZB-", "").trim());
+                    JsonObject singleOrder = new OrderQueryService().getSingleOrderForUser(user, singleId);
+                    if (singleOrder != null) {
+                        resp.getWriter().write(singleOrder.toString());
+                        return;
+                    } else {
+                        resp.setStatus(HttpServletResponse.SC_NOT_FOUND);
+                        resp.getWriter().write("{\"error\":\"Order not found\"}");
+                        return;
+                    }
+                } catch (NumberFormatException ignored) {}
+            }
+
+            String restIdParam = req.getParameter("restaurantId");
+            Integer restaurantId = null;
+            if (restIdParam != null && !restIdParam.trim().isEmpty()) {
+                try {
+                    restaurantId = Integer.parseInt(restIdParam.trim());
+                } catch (NumberFormatException ignored) {}
+            }
+            if (restaurantId == null) {
+                restaurantId = (Integer) session.getAttribute("restaurantId");
+            }
+
+            String limitParam = req.getParameter("limit");
+            Integer limit = null;
+            if (limitParam != null && !limitParam.trim().isEmpty()) {
+                try {
+                    limit = Integer.parseInt(limitParam.trim());
+                } catch (NumberFormatException ignored) {}
+            }
+
+            String cacheKey = "zingbite:user:orders:" + user.getUserID() + ":"
+                    + (restaurantId != null ? restaurantId : "all") + ":"
+                    + (limit != null ? limit : "all");
+
+            RedisCacheService cache = RedisCacheService.getInstance();
+            String cachedJson = cache.get(cacheKey);
+            if (cachedJson != null && !cachedJson.isEmpty()) {
+                resp.getWriter().write(cachedJson);
+                return;
+            }
+
+            String ordersJson = new OrderQueryService().getOrdersForUser(user, restaurantId, limit).toString();
+            cache.set(cacheKey, ordersJson, 300); // 5-minute in-memory Redis cache
+            resp.getWriter().write(ordersJson);
         } catch (Exception e) {
             LOGGER.error("Unexpected servlet error", e);
             resp.setStatus(HttpServletResponse.SC_INTERNAL_SERVER_ERROR);
@@ -190,6 +242,7 @@ public class OrderServlet extends HttpServlet {
                     double subtotal = 0.0;
                     List<Menu> validatedMenus = new ArrayList<>();
                     List<Integer> validatedQuantities = new ArrayList<>();
+                    List<StockRequest> approvedRequestsToFulfill = new ArrayList<>();
                     for (JsonElement itemEl : itemsArray) {
                         if (!itemEl.isJsonObject()) {
                             throw new IllegalArgumentException("Each order item must be an object");
@@ -211,15 +264,31 @@ public class OrderServlet extends HttpServlet {
                             } catch (Exception ignored) {}
                         }
                         int qty = itemObj.get("qty").getAsInt();
-                        if (qty < 1 || qty > 50) {
-                            throw new IllegalArgumentException("Item quantity must be between 1 and 50");
+                        if (qty < 1 || qty > 500) {
+                            throw new IllegalArgumentException("Item quantity must be between 1 and 500");
                         }
                         Menu menu = dbSession.get(Menu.class, itemId);
                         if (menu == null || menu.getRestaurant() == null
                                 || menu.getRestaurant().getRestaurantId() != restaurant.getRestaurantId()) {
                             throw new IllegalArgumentException("Item does not belong to the selected restaurant");
                         }
-                        if (!menu.isAvailable()) {
+                        boolean hasApprovedRequest = false;
+                        if (qty > menu.getQuantity()) {
+                            String reqHql = "from StockRequest where customerId = :cid and menuItemId = :mid and status = 'APPROVED' and requestedQuantity >= :qty order by id desc";
+                            StockRequest approvedReq = dbSession.createQuery(reqHql, StockRequest.class)
+                                .setParameter("cid", user.getUserID())
+                                .setParameter("mid", itemId)
+                                .setParameter("qty", qty)
+                                .setMaxResults(1)
+                                .uniqueResult();
+                            if (approvedReq != null) {
+                                hasApprovedRequest = true;
+                                approvedRequestsToFulfill.add(approvedReq);
+                            } else {
+                                throw new IllegalArgumentException("Requested quantity (" + qty + ") for " + menu.getMenuName() + " exceeds available stock (" + menu.getQuantity() + ") and requires restaurant approval.");
+                            }
+                        }
+                        if (!menu.isAvailable() && !hasApprovedRequest) {
                             throw new IllegalArgumentException("Item is currently unavailable: " + menu.getMenuName());
                         }
                         if (!Double.isFinite(menu.getPrice()) || menu.getPrice() < 0.0) {
@@ -266,6 +335,14 @@ public class OrderServlet extends HttpServlet {
                         OrderItem orderItem = new OrderItem(orderId, itemId, qty, menu.getPrice() * qty);
                         dbSession.persist(orderItem);
 
+                        // Deduct stock quantity in database for every successful order
+                        int updatedQty = Math.max(0, menu.getQuantity() - qty);
+                        menu.setQuantity(updatedQty);
+                        if (updatedQty <= 0) {
+                            menu.setAvailable(false);
+                        }
+                        dbSession.merge(menu);
+
                         if ("COMBO".equals(menu.getType())) {
                             List<ComboMapping> mappings = dbSession.createQuery("from ComboMapping where comboMenuId = :comboId", ComboMapping.class)
                                 .setParameter("comboId", itemId)
@@ -273,6 +350,16 @@ public class OrderServlet extends HttpServlet {
                             for (ComboMapping mapping : mappings) {
                                 OrderItem constituentItem = new OrderItem(orderId, mapping.getConstituentMenuId(), qty, 0.0);
                                 dbSession.persist(constituentItem);
+
+                                Menu constMenu = dbSession.get(Menu.class, mapping.getConstituentMenuId());
+                                if (constMenu != null) {
+                                    int constUpdatedQty = Math.max(0, constMenu.getQuantity() - qty);
+                                    constMenu.setQuantity(constUpdatedQty);
+                                    if (constUpdatedQty <= 0) {
+                                        constMenu.setAvailable(false);
+                                    }
+                                    dbSession.merge(constMenu);
+                                }
                             }
                         }
                     }
@@ -297,6 +384,12 @@ public class OrderServlet extends HttpServlet {
                         dbSession.merge(restaurant);
                     }
 
+                    for (StockRequest sr : approvedRequestsToFulfill) {
+                        sr.setStatus("FULFILLED");
+                        sr.setUpdatedAt(new Date());
+                        dbSession.merge(sr);
+                    }
+
                     tx.commit();
                 } catch (IllegalArgumentException e) {
                     if (tx != null && tx.isActive()) {
@@ -318,6 +411,11 @@ public class OrderServlet extends HttpServlet {
                 }
 
                 if (orderId > 0) {
+                    try {
+                        RedisCacheService.getInstance().delPattern("zingbite:user:orders:" + user.getUserID() + "*");
+                        RedisCacheService.getInstance().delPattern("zingbite:restaurant:orders:*");
+                    } catch (Exception ignored) {}
+
                     jsonResponse.addProperty("success", true);
                     jsonResponse.addProperty("orderId", "ZB-" + orderId);
                     jsonResponse.addProperty("amount", total);
@@ -343,11 +441,16 @@ public class OrderServlet extends HttpServlet {
                             }
                         } catch (Exception rpEx) {
                             LOGGER.warn("[OrderServlet] Failed to create Razorpay Order: " + rpEx.getMessage());
-                            com.app.zingbiteutils.PaymentService.getInstance().processOrderCancellation(
-                                    orderId, "Unable to initialize Razorpay checkout");
-                            jsonResponse.addProperty("success", false);
-                            jsonResponse.addProperty("error", "Unable to initialize payment checkout");
-                            resp.setStatus(HttpServletResponse.SC_BAD_GATEWAY);
+                            if (com.app.zingbiteutils.PaymentService.isPaymentTestMode()) {
+                                String mockRazorpayOrderId = "order_mock_" + System.currentTimeMillis() + "_" + orderId;
+                                jsonResponse.addProperty("razorpayOrderId", mockRazorpayOrderId);
+                            } else {
+                                com.app.zingbiteutils.PaymentService.getInstance().processOrderCancellation(
+                                        orderId, "Unable to initialize Razorpay checkout");
+                                jsonResponse.addProperty("success", false);
+                                jsonResponse.addProperty("error", "Unable to initialize payment checkout: " + rpEx.getMessage());
+                                resp.setStatus(HttpServletResponse.SC_BAD_GATEWAY);
+                            }
                         }
                     }
                 } else {

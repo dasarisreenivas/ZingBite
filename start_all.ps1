@@ -2,7 +2,7 @@
 # PowerShell script to start the local ZingBite stack with readiness gating.
 
 param(
-    [ValidateSet("1", "2", "3")]
+    [ValidateSet("1", "2", "3", "4")]
     [string]$Mode,
 
     [ValidateRange(15, 600)]
@@ -21,9 +21,6 @@ $startupLogRoot = Join-Path $repoRoot ("logs\startup-" + (Get-Date -Format "yyyy
 
 Import-ZingBiteEnv -EnvFile $envFile
 New-Item -ItemType Directory -Force -Path $startupLogRoot | Out-Null
-if (-not (Ensure-ZingBiteRedisReady)) {
-    exit 1
-}
 
 $mvn = $null
 $serviceCatalog = @(New-ZingBiteServiceCatalog)
@@ -42,12 +39,12 @@ function Ensure-ZingBiteMaven {
 function Invoke-ZingBiteFrontendBuild {
     Write-Host "Building the frontend..." -ForegroundColor Yellow
     Push-Location $frontendRoot
-    & npm.cmd run build
+    cmd.exe /c "npm run build"
     $exitCode = $LASTEXITCODE
     Pop-Location
 
     if ($exitCode -ne 0) {
-        Write-Error "Frontend build failed! Cannot launch services."
+        Write-Error "Frontend build failed!"
         exit $exitCode
     }
 }
@@ -168,7 +165,18 @@ Write-Host "=============================================" -ForegroundColor Cyan
 Write-Host "1. Start via Maven (Dev Mode - slower startup, no manual build required)"
 Write-Host "2. Build & Start via JARs (Fast Mode - fast startup, builds all projects first)"
 Write-Host "3. Start via JARs directly (Fastest - starts existing built JARs immediately)"
-$choice = if ($Mode) { $Mode } else { Read-Host "Select option [1-3]" }
+Write-Host "4. Build Frontend Only (Builds React frontend without stopping services)"
+$choice = if ($Mode) { $Mode } else { Read-Host "Select option [1-4]" }
+
+if ($choice -eq "4") {
+    Invoke-ZingBiteFrontendBuild
+    Write-Host "ZingBite frontend build completed successfully." -ForegroundColor Green
+    exit 0
+}
+
+if (-not (Ensure-ZingBiteRedisReady)) {
+    exit 1
+}
 
 if ($choice -eq "2") {
     Invoke-ZingBiteFrontendBuild

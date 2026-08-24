@@ -1,5 +1,6 @@
 import { useState, useEffect, useContext, useRef, useCallback } from 'react';
 import axios from 'axios';
+import ZingBiteInlineLoader from '../components/loader/ZingBiteInlineLoader';
 import {
   Mail,
   Loader,
@@ -439,8 +440,7 @@ const Mailbox = () => {
             <div className="mailbox-message-list">
               {loading ? (
                 <div className="mailbox-list-state" role="status" aria-live="polite">
-                  <Loader size={24} className="spin" />
-                  <p>Loading mailbox...</p>
+                  <ZingBiteInlineLoader message="Loading mailbox..." logoSize={32} minHeight="200px" />
                 </div>
               ) : error ? (
                 <div className="mailbox-list-state error" role="alert">

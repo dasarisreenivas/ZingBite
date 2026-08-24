@@ -49,6 +49,7 @@ class MenuServletTest {
                 50);
 
         assertEquals(18, json.get("deliveryTime").getAsInt());
+        assertEquals("veg", json.get("foodType").getAsString());
         assertEquals(25, json.get("orderCount").getAsLong());
         assertEquals(50, json.get("popularity").getAsLong());
         assertEquals(25.0, json.get("discount").getAsDouble());

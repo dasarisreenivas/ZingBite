@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Search, Loader, X } from 'lucide-react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { HiMinus, HiPlus } from 'react-icons/hi2';
+import ZingBiteInlineLoader from '../loader/ZingBiteInlineLoader';
 
 export function cx(...classes) { return classes.filter(Boolean).join(' '); }
 
@@ -40,7 +41,7 @@ export function Badge({ variant = 'default', children, className }) {
 }
 
 export function LoadingSpinner({ text = 'Loading...' }) {
-  return <div className="flex flex-col items-center justify-center py-12 gap-3"><Loader size={24} className="animate-spin text-brand" /><p className="text-sm text-gray-500">{text}</p></div>;
+  return <ZingBiteInlineLoader message={text} logoSize={32} minHeight="200px" />;
 }
 
 export function EmptyState({ icon: Icon, title, description, action }) {
@@ -263,3 +264,12 @@ export function Avatar({ src, name, size = 'md', className }) {
 }
 
 export { FilterPopover, DEFAULT_FILTER_SECTIONS } from '../FilterPopover';
+export { AnimatedSearchBar } from './AnimatedSearchBar';
+export { AnimatedList } from './AnimatedList';
+export { default as Pagination6 } from './pagination-06';
+export { default as MorphSlider, DEFAULT_MORPH_IMAGES } from './MorphSlider';
+export { default as CircularText, ZingBiteLogo } from './CircularText';
+export { default as ClickSpark } from './ClickSpark';
+export { default as RestaurantCard } from '../restaurant/RestaurantCard';
+
+

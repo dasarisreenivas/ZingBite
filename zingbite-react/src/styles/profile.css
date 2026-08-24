@@ -632,6 +632,124 @@
   }
 }
 
+/* ── Restaurant & Statutory Credentials ── */
+.profile-restaurant-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  margin-top: 14px;
+}
+
+.profile-restaurant-card {
+  background: var(--profile-muted);
+  border: 1px solid var(--profile-line);
+  border-radius: 14px;
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  position: relative;
+  transition: transform 180ms ease, border-color 180ms ease;
+}
+
+.profile-restaurant-card:hover {
+  border-color: rgba(247, 55, 79, 0.35);
+  transform: translateY(-2px);
+}
+
+.profile-restaurant-card.wide {
+  grid-column: 1 / -1;
+}
+
+.profile-restaurant-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.profile-restaurant-card-title {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-weight: 800;
+  font-size: 0.95rem;
+  color: var(--text-primary);
+}
+
+.profile-restaurant-card-title svg {
+  color: var(--profile-accent);
+}
+
+.profile-badge-verified {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 9px;
+  border-radius: 20px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  background: rgba(34, 197, 94, 0.12);
+  color: #16a34a;
+  border: 1px solid rgba(34, 197, 94, 0.25);
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+[data-theme='dark'] .profile-badge-verified {
+  background: rgba(34, 197, 94, 0.18);
+  color: #4ade80;
+  border-color: rgba(34, 197, 94, 0.35);
+}
+
+.profile-badge-active {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 9px;
+  border-radius: 20px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  background: rgba(59, 130, 246, 0.12);
+  color: #2563eb;
+  border: 1px solid rgba(59, 130, 246, 0.25);
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+[data-theme='dark'] .profile-badge-active {
+  background: rgba(59, 130, 246, 0.18);
+  color: #60a5fa;
+  border-color: rgba(59, 130, 246, 0.35);
+}
+
+.profile-stat-number {
+  font-family: 'Outfit', monospace, sans-serif;
+  font-size: 1.15rem;
+  font-weight: 800;
+  color: var(--text-primary);
+  letter-spacing: 0.05em;
+  background: var(--bg-card);
+  padding: 10px 14px;
+  border-radius: 8px;
+  border: 1px solid var(--profile-line);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.profile-stat-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  font-size: 0.84rem;
+  color: var(--text-secondary);
+}
+
+.profile-stat-meta span b {
+  color: var(--text-primary);
+}
+
 @media (max-width: 720px) {
   .zb-profile {
     width: min(94%, 680px);
@@ -664,7 +782,8 @@
   .profile-detail-list,
   .profile-form-grid,
   .profile-access-grid,
-  .profile-address-grid {
+  .profile-address-grid,
+  .profile-restaurant-grid {
     grid-template-columns: 1fr;
   }
 

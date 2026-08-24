@@ -1,40 +1,27 @@
 import {
-  Beef,
-  CakeSlice,
   ChevronLeft,
-  ChevronRight,
-  Coffee,
-  CookingPot,
-  EggFried,
-  Fish,
-  Flame,
-  Leaf,
-  Pizza,
-  Salad,
-  Sandwich,
-  Soup,
-  UtensilsCrossed,
-  Wheat
+  ChevronRight
 } from 'lucide-react';
+import CircularText from '../ui/CircularText';
 
-const CATEGORY_LABELS = {
-  Biryani: { icon: CookingPot, accent: '#c2410c' },
-  Burger: { icon: Beef, accent: '#dc2626' },
-  Pizza: { icon: Pizza, accent: '#e5484d' },
-  Chinese: { icon: Soup, accent: '#c0262d' },
-  Indian: { icon: UtensilsCrossed, accent: '#d97706' },
-  Desserts: { icon: CakeSlice, accent: '#db2777' },
-  Healthy: { icon: Salad, accent: '#16a34a' },
-  Pasta: { icon: Wheat, accent: '#ca8a04' },
-  Sandwich: { icon: Sandwich, accent: '#0f766e' },
-  Sushi: { icon: Fish, accent: '#e76f51' },
-  Cafe: { icon: Coffee, accent: '#8b5e3c' },
-  Breakfast: { icon: EggFried, accent: '#d97706' },
-  Mexican: { icon: Flame, accent: '#ea580c' },
-  Thai: { icon: Leaf, accent: '#15803d' }
+const CATEGORY_ACCENTS = {
+  Biryani: '#c2410c',
+  Burger: '#dc2626',
+  Pizza: '#e5484d',
+  Chinese: '#c0262d',
+  Indian: '#d97706',
+  Desserts: '#db2777',
+  Healthy: '#16a34a',
+  Pasta: '#ca8a04',
+  Sandwich: '#0f766e',
+  Sushi: '#e76f51',
+  Cafe: '#8b5e3c',
+  Breakfast: '#d97706',
+  Mexican: '#ea580c',
+  Thai: '#15803d'
 };
 
-const DEFAULT_CATEGORY_LABEL = { icon: UtensilsCrossed, accent: '#f7374f' };
+const DEFAULT_ACCENT = '#f7374f';
 
 export function CategoryRail({
   title = 'In the Mood for...',
@@ -60,8 +47,7 @@ export function CategoryRail({
         </button>
         <div ref={railRef} className="cuisine-filters" aria-label="Food category filters">
           {categories.map((category, index) => {
-            const label = CATEGORY_LABELS[category.name] || DEFAULT_CATEGORY_LABEL;
-            const CategoryIcon = label.icon;
+            const accent = CATEGORY_ACCENTS[category.name] || DEFAULT_ACCENT;
 
             return (
               <button
@@ -70,40 +56,46 @@ export function CategoryRail({
                 className={`category-card ${activeCategory === category.name ? 'active' : ''}`}
                 onClick={() => onOpenCategory(category.name)}
                 style={{
-                  '--category-accent': label.accent,
+                  '--category-accent': accent,
                   animation: `premiumFadeIn 0.4s var(--ease-premium) ${index * 0.06}s both`,
                   padding: 0
                 }}
+                aria-label={`Select ${category.name} category`}
               >
-                {category.ingredients?.length > 0 && (
-                  <span className="category-ingredient-layer" aria-hidden="true">
-                    {category.ingredients.map((ingredient) => (
-                      <img
-                        key={ingredient.image}
-                        src={ingredient.image}
-                        alt=""
-                        className={`category-ingredient ${ingredient.layer}`}
-                        loading="lazy"
-                        style={{
-                          '--ingredient-left': ingredient.left,
-                          '--ingredient-top': ingredient.top,
-                          '--ingredient-size': `${ingredient.size}px`,
-                          '--ingredient-rotate': `${ingredient.rotate}deg`,
-                          '--ingredient-hover-x': `${ingredient.hoverX}px`,
-                          '--ingredient-hover-y': `${ingredient.hoverY}px`,
-                          '--ingredient-hover-rotate': `${ingredient.hoverRotate}deg`
-                        }}
-                      />
-                    ))}
-                  </span>
-                )}
-                <img src={category.image} alt={category.name} className="category-card-img" loading="lazy" />
-                <div className="category-card-overlay">
-                  <h3 className="category-card-name">
-                    <CategoryIcon className="category-card-icon" size={16} strokeWidth={2.4} aria-hidden="true" />
-                    <span>{category.name}</span>
-                  </h3>
-                </div>
+                <CircularText
+                  text={category.name}
+                  spinDuration={20}
+                  onHover="speedUp"
+                  radius={70}
+                  logoSize={15}
+                  logoColor={accent}
+                >
+                  <div className="category-image-wrapper">
+                    {category.ingredients?.length > 0 && (
+                      <span className="category-ingredient-layer" aria-hidden="true">
+                        {category.ingredients.map((ingredient) => (
+                          <img
+                            key={ingredient.image}
+                            src={ingredient.image}
+                            alt=""
+                            className={`category-ingredient ${ingredient.layer}`}
+                            loading="lazy"
+                            style={{
+                              '--ingredient-left': ingredient.left,
+                              '--ingredient-top': ingredient.top,
+                              '--ingredient-size': `${ingredient.size}px`,
+                              '--ingredient-rotate': `${ingredient.rotate}deg`,
+                              '--ingredient-hover-x': `${ingredient.hoverX}px`,
+                              '--ingredient-hover-y': `${ingredient.hoverY}px`,
+                              '--ingredient-hover-rotate': `${ingredient.hoverRotate}deg`
+                            }}
+                          />
+                        ))}
+                      </span>
+                    )}
+                    <img src={category.image} alt="" className="category-card-img" loading="lazy" />
+                  </div>
+                </CircularText>
               </button>
             );
           })}

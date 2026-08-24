@@ -17,11 +17,14 @@ import { MENU_SORT_OPTIONS } from '../constants/sortOptions';
 import { useSDUI } from '../hooks/useSDUI';
 import { getMenuItemDisplayText, isVegDish } from '../utils/menuDisplay';
 import {
+  getCachedRecentOrders,
+  setCachedRecentOrders,
   getRecentOrderPopupPosition,
   selectRecentOrderItems,
   selectRecentRestaurantOrders
 } from '../utils/recentRestaurantOrders';
-import { QuantityStepper } from '../components/ui';
+import { getCachedData, setCachedData } from '../utils/clientCache';
+import MenuItemCard from '../components/menu/MenuItemCard';
 
 const DEFAULT_RESTAURANT_IMAGE = 'https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?q=80&w=2070&auto=format&fit=crop';
 const DEFAULT_DISH_IMAGE = 'https://images.unsplash.com/photo-1546069901-ba9599a7e63c?q=80&w=1760&auto=format&fit=crop';
@@ -51,14 +54,24 @@ const Menu = () => {
       .sort((a, b) => (a.order || 0) - (b.order || 0));
   }, [sduiConfig]);
 
-  const [menuList, setMenuList] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const [menuList, setMenuList] = useState(() => {
+    if (!restaurantId) return [];
+    const cached = getCachedData(`menu_${restaurantId}`);
+    if (!cached) return [];
+    return Array.isArray(cached.menuList) ? cached.menuList : (Array.isArray(cached) ? cached : []);
+  });
+  const [loading, setLoading] = useState(() => {
+    if (!restaurantId) return true;
+    return !getCachedData(`menu_${restaurantId}`);
+  });
   const [searchTerm, setSearchTerm] = useState('');
   const [filterType, setFilterType] = useState('All');
   const [sortBy, setSortBy] = useState('recommended');
   const [currentSlide, setCurrentSlide] = useState(0);
-  const [recentOrders, setRecentOrders] = useState([]);
-  const [recentOrdersLoading, setRecentOrdersLoading] = useState(true);
+  const [recentOrders, setRecentOrders] = useState(() => getCachedRecentOrders(restaurantId));
+  const [recentOrdersLoading, setRecentOrdersLoading] = useState(() => (
+    Boolean(restaurantId) && getCachedRecentOrders(restaurantId).length === 0
+  ));
   const [recentOrderMenu, setRecentOrderMenu] = useState(null);
   const [visibleMenuCount, setVisibleMenuCount] = useState(MENU_PAGE_SIZE);
 
@@ -267,23 +280,49 @@ const Menu = () => {
   const fetchMenu = useCallback(async (isBackground = false) => {
     if (isFetchingMenuRef.current) return;
     isFetchingMenuRef.current = true;
-    if (!isBackground) setLoading(true);
+    const cacheKey = `menu_${restaurantId}`;
+    const cached = getCachedData(cacheKey);
+    if (!isBackground && !cached) setLoading(true);
     try {
       const res = await axios.get(`/api/menu?restaurantId=${restaurantId}&restaurantName=${encodeURIComponent(restaurantNameParam)}`);
-      setMenuList(res.data.menuList || []);
+      const list = res.data.menuList || (Array.isArray(res.data) ? res.data : []);
+      setMenuList(list);
+      setCachedData(cacheKey, res.data, 600000); // 10 mins cache
     } catch (err) {
       console.error(err);
     } finally {
-      if (!isBackground) setLoading(false);
+      setLoading(false);
       isFetchingMenuRef.current = false;
     }
   }, [restaurantId, restaurantNameParam]);
 
   useEffect(() => {
     if (restaurantId) {
-      fetchMenu(false);
+      const cached = getCachedData(`menu_${restaurantId}`);
+      if (cached) {
+        setMenuList(cached.menuList || (Array.isArray(cached) ? cached : []));
+        setLoading(false);
+        fetchMenu(true);
+      } else {
+        fetchMenu(false);
+      }
+    } else {
+      // Fallback: If restaurantId is missing in the URL, load first restaurant
+      axios.get('/api/home')
+        .then((res) => {
+          const rests = res.data?.restaurants || (Array.isArray(res.data) ? res.data : []);
+          if (rests.length > 0) {
+            const first = rests[0];
+            const firstId = first.restaurantId || first.id || 1;
+            const firstName = first.restaurantName || first.name || 'Restaurant';
+            navigate(`/menu?restaurantId=${firstId}&restaurantName=${encodeURIComponent(firstName)}`, { replace: true });
+          } else {
+            setLoading(false);
+          }
+        })
+        .catch(() => setLoading(false));
     }
-  }, [restaurantId, fetchMenu]);
+  }, [restaurantId, fetchMenu, navigate]);
 
   const menuSsePath = window.location.pathname.startsWith('/zingbite')
     ? `/zingbite/api/stream?topic=menu&restaurantId=${restaurantId}`
@@ -320,22 +359,30 @@ const Menu = () => {
   const fetchRecentOrders = useCallback(async (isBackground = false) => {
     if (!user || !restaurantId || isFetchingRecentOrdersRef.current) return;
     isFetchingRecentOrdersRef.current = true;
-    if (!isBackground) setRecentOrdersLoading(true);
+    if (!isBackground && recentOrders.length === 0) setRecentOrdersLoading(true);
     try {
-      const res = await axios.get('/api/orders');
-      setRecentOrders(selectRecentRestaurantOrders(res.data, restaurantId));
+      const res = await axios.get(`/api/orders?restaurantId=${restaurantId}`);
+      const fresh = selectRecentRestaurantOrders(res.data, restaurantId);
+      setRecentOrders(fresh);
+      setCachedRecentOrders(restaurantId, fresh);
     } catch (err) {
       console.error('[ZingBite] Error fetching recent restaurant orders:', err);
-      setRecentOrders([]);
     } finally {
-      if (!isBackground) setRecentOrdersLoading(false);
+      setRecentOrdersLoading(false);
       isFetchingRecentOrdersRef.current = false;
     }
-  }, [restaurantId, user]);
+  }, [recentOrders.length, restaurantId, user]);
 
   useEffect(() => {
     if (user && restaurantId) {
-      fetchRecentOrders(false);
+      const cached = getCachedRecentOrders(restaurantId);
+      if (cached.length > 0) {
+        setRecentOrders(cached);
+        setRecentOrdersLoading(false);
+        fetchRecentOrders(true);
+      } else {
+        fetchRecentOrders(false);
+      }
     } else {
       setRecentOrders([]);
       setRecentOrdersLoading(false);
@@ -381,26 +428,6 @@ const Menu = () => {
       return;
     }
     await addToCart(itemId, 1);
-  };
-
-  const isDrinkItem = (item) => {
-    const drinkKeywords = ['drink', 'beverage', 'coke', 'pepsi', 'sprite', 'water', 'soda', 'juice', 'shake', 'smoothie', 'mojito', 'lassi', 'chaas', 'mocktail', 'cocktail', 'coffee', 'tea', 'thums up', 'cold drink'];
-    const nameLower = (item.menuName || '').toLowerCase();
-    const descLower = (item.description || '').toLowerCase();
-    return drinkKeywords.some(keyword => nameLower.includes(keyword) || descLower.includes(keyword));
-  };
-
-  const isOtherItem = (item) => {
-    const otherKeywords = ['dessert', 'sweet', 'cake', 'jamun', 'ice cream', 'pudding', 'brownie', 'waffle', 'fries', 'chips', 'papad', 'salad', 'bread', 'naan', 'roti'];
-    const nameLower = (item.menuName || '').toLowerCase();
-    const descLower = (item.description || '').toLowerCase();
-    return otherKeywords.some(keyword => nameLower.includes(keyword) || descLower.includes(keyword));
-  };
-
-  const getTrailClass = (item) => {
-    if (item.itemType === 'COMBO') return 'combo-trail';
-    if (isDrinkItem(item) || isOtherItem(item)) return 'other-trail';
-    return isVegDish(item) ? 'veg-trail' : 'nonveg-trail';
   };
 
   const hasItems = menuList.length > 0;
@@ -498,7 +525,7 @@ const Menu = () => {
     if (!item) return;
 
     if (action === 'order') {
-      if (!item.isAvailable) {
+      if (!item.isAvailable || (item.quantity !== undefined && item.quantity !== null && Number(item.quantity) <= 0)) {
         setCartError('This item is currently sold out');
       } else {
         handleAddClick(item.menuId);
@@ -524,82 +551,22 @@ const Menu = () => {
 
   const renderDishCard = (item, idx, isCombo = false) => {
     const qty = getCartQuantity(item.menuId);
-    const isVeg = isVegDish(item);
-    const dishDisplay = getMenuItemDisplayText(item);
+    const itemAvailable = item.isAvailable !== false && (item.quantity === undefined || item.quantity === null || Number(item.quantity) > 0);
     return (
-      <div
+      <MenuItemCard
         key={item.menuId}
-        id={`menu-item-${item.menuId}`}
-        tabIndex="-1"
-        className={`menu-dish-card animate-card ${isCombo ? 'combo-dish-card' : ''} ${getTrailClass(item)}`}
-        style={{ animationDelay: `${idx * 0.05}s` }}
-      >
-        <div className="dish-card-info">
-          <div>
-            <div className="dish-card-header-tags">
-              <div className={isVeg ? "dish-type-badge veg" : "dish-type-badge nonveg"}>
-                <span className="dot"></span><span>{isVeg ? 'VEG' : 'NON-VEG'}</span>
-              </div>
-              {item.itemType === 'COMBO' ? (
-                <span className="dish-featured-tag" style={{ color: 'var(--brand-red)', background: 'rgba(247,55,79,0.08)', borderColor: 'rgba(247,55,79,0.15)' }}>
-                  <Flame size={12} fill="var(--brand-red)" /> Combo Bundle
-                </span>
-              ) : idx % 3 === 0 ? (
-                <span className="dish-featured-tag"><Star size={12} fill="#ff9f40" color="#ff9f40" /> Bestseller</span>
-              ) : null}
-            </div>
-            <h3 className="dish-card-title">{dishDisplay.title}</h3>
-            <div className="dish-card-price-row">
-              <span className="price-symbol">&#8377;</span>
-              <span className="price-value">{item.price}</span>
-            </div>
-            {dishDisplay.subtitle && <p className="dish-card-desc">{dishDisplay.subtitle}</p>}
-          </div>
-        </div>
-        <div className="dish-card-media">
-          <div className="dish-card-img-container">
-            <img src={item.imagePath || DEFAULT_DISH_IMAGE} alt={dishDisplay.title} className="dish-card-img" loading="lazy"
-              onError={(e) => { e.currentTarget.onerror = null; e.currentTarget.src = DEFAULT_DISH_IMAGE; }}
-            />
-            {user && user.role === 'customer' && (
-              <button
-                type="button"
-                className={`heart-toggle-btn ${wishlistIds.has(item.menuId) ? 'active' : ''}`}
-                onClick={(e) => {
-                  e.preventDefault();
-                  e.stopPropagation();
-                  toggleWishlist(item);
-                }}
-                aria-label={wishlistIds.has(item.menuId) ? "Remove from wishlist" : "Add to wishlist"}
-              >
-                <Heart
-                  size={18}
-                  fill={wishlistIds.has(item.menuId) ? "var(--brand-red)" : "transparent"}
-                  color={wishlistIds.has(item.menuId) ? "var(--brand-red)" : "rgba(0,0,0,0.45)"}
-                />
-              </button>
-            )}
-          </div>
-          <div className="dish-card-action">
-            {qty === 0 ? (
-              <button type="button" className="add-btn" disabled={!item.isAvailable || (dynRestaurant && !dynRestaurant.isOpen)} onClick={() => handleAddClick(item.menuId)}>
-                {(!item.isAvailable) ? 'SOLD OUT' : (dynRestaurant && !dynRestaurant.isOpen) ? 'CLOSED' : 'ADD'}
-              </button>
-            ) : (
-              <QuantityStepper
-                value={qty}
-                min={0}
-                max={200}
-                size="compact"
-                label={`quantity for ${dishDisplay.title}`}
-                disabled={Boolean(dynRestaurant && !dynRestaurant.isOpen)}
-                incrementDisabled={!item.isAvailable}
-                onChange={(nextQuantity) => handleUpdateQuantity(item.menuId, nextQuantity)}
-              />
-            )}
-          </div>
-        </div>
-      </div>
+        item={item}
+        quantity={qty}
+        isWishlisted={wishlistIds.has(item.menuId)}
+        onToggleWishlist={toggleWishlist}
+        onAddToCart={handleAddClick}
+        onUpdateQuantity={handleUpdateQuantity}
+        isAvailable={itemAvailable}
+        isRestaurantOpen={dynRestaurant ? dynRestaurant.isOpen : true}
+        user={user}
+        index={idx}
+        isCombo={isCombo}
+      />
     );
   };
 
@@ -722,11 +689,110 @@ const Menu = () => {
   return (
     <>
       <style>{`
-        .menu-page-container { max-width: 1400px; width: 92%; margin: 0 auto 64px; padding: 0; }
+        /* ─────────────────────────────────────────────────────────────────────────────
+           MENU THEME TOKENS: DISTINCT LIGHT & DARK MODE
+           ───────────────────────────────────────────────────────────────────────────── */
+
+        :root,
+        [data-theme='dark'] {
+          --menu-bg-page: #111113;
+          --menu-bg-card: #18181B;
+          --menu-bg-surface-sec: #19191C;
+          --menu-bg-surface-tri: #1B1B1E;
+          --menu-text-primary: #FFFFFF;
+          --menu-text-secondary: #858187;
+          --menu-text-muted: #6F6B71;
+          --menu-text-meta: #AAA6AB;
+          --menu-border: rgba(255, 255, 255, 0.07);
+          --menu-divider: rgba(255, 255, 255, 0.06);
+          --menu-shadow: 0 14px 34px rgba(0, 0, 0, 0.22);
+          --menu-shadow-hover: 0 18px 40px rgba(0, 0, 0, 0.29);
+          --menu-btn-shadow-hover: 0 7px 17px rgba(247, 55, 79, 0.22);
+          --menu-img-gradient: linear-gradient(90deg, transparent 58%, #18181B 100%);
+          --menu-wishlist-bg: #1B1B1E;
+          --menu-wishlist-icon: #FFFFFF;
+          --menu-wishlist-border: rgba(255, 255, 255, 0.09);
+          --menu-category-bg: #19191C;
+          --menu-category-text: #9D999E;
+          --menu-category-border: rgba(255, 255, 255, 0.08);
+          --menu-skeleton-start: #18181B;
+          --menu-skeleton-mid: #25252B;
+          --menu-skeleton-end: #18181B;
+          --menu-group-bg: linear-gradient(135deg, #18181B 0%, #111113 100%);
+          --menu-group-border: rgba(255, 255, 255, 0.08);
+          --menu-group-input-bg: rgba(255, 255, 255, 0.06);
+          --menu-group-input-border: rgba(255, 255, 255, 0.12);
+          --menu-group-item-bg: rgba(255, 255, 255, 0.03);
+        }
+
+        [data-theme='light'] {
+          --menu-bg-page: #F5F3F0;
+          --menu-bg-card: #FFFFFF;
+          --menu-bg-surface-sec: #FAF9F7;
+          --menu-bg-surface-tri: #F7F5F3;
+          --menu-text-primary: #171518;
+          --menu-text-secondary: #777279;
+          --menu-text-muted: #969197;
+          --menu-text-meta: #777279;
+          --menu-border: rgba(20, 18, 20, 0.09);
+          --menu-divider: rgba(20, 18, 20, 0.08);
+          --menu-shadow: 0 12px 30px rgba(35, 30, 28, 0.10);
+          --menu-shadow-hover: 0 16px 36px rgba(35, 30, 28, 0.14);
+          --menu-btn-shadow-hover: 0 7px 17px rgba(247, 55, 79, 0.16);
+          --menu-img-gradient: linear-gradient(90deg, transparent 58%, #FFFFFF 100%);
+          --menu-wishlist-bg: #F7F5F3;
+          --menu-wishlist-icon: #171518;
+          --menu-wishlist-border: rgba(20, 18, 20, 0.09);
+          --menu-category-bg: #FFFFFF;
+          --menu-category-text: #777279;
+          --menu-category-border: rgba(20, 18, 20, 0.09);
+          --menu-skeleton-start: #F7F5F3;
+          --menu-skeleton-mid: #E8E5DF;
+          --menu-skeleton-end: #F7F5F3;
+          --menu-group-bg: linear-gradient(135deg, #FFFFFF 0%, #FAF9F7 100%);
+          --menu-group-border: rgba(20, 18, 20, 0.09);
+          --menu-group-input-bg: rgba(20, 18, 20, 0.04);
+          --menu-group-input-border: rgba(20, 18, 20, 0.10);
+          --menu-group-item-bg: rgba(20, 18, 20, 0.03);
+        }
+
+        .menu-page-wrapper {
+          background-color: var(--menu-bg-page);
+          min-height: 100vh;
+          width: 100%;
+          transition: background-color 0.3s ease;
+        }
+
+        .menu-page-container {
+          max-width: 1400px;
+          width: 92%;
+          margin: 0 auto;
+          padding: 0 0 64px;
+        }
+
+        /* Smooth visual property transition */
+        .menu-page-wrapper,
+        .menu-page-container,
+        .menu-dish-card,
+        .combo-dish-card,
+        .filter-pill,
+        .heart-toggle-btn,
+        .add-btn,
+        .promise-card,
+        .search-menu-wrapper input,
+        .group-order-card,
+        .no-data-dish,
+        .recent-order-card,
+        .recent-orders-rail-btn,
+        .recent-order-popup,
+        .recent-order-popup button {
+          transition: background-color 0.3s ease, color 0.3s ease, border-color 0.3s ease, box-shadow 0.3s ease;
+        }
+
         /* Dynamic Menu Section Styles */
         .menu-section-header {
           margin: 40px 0 24px;
-          border-bottom: 2px solid rgba(247, 55, 79, 0.08);
+          border-bottom: 2px solid var(--menu-divider);
           padding-bottom: 12px;
           position: relative;
         }
@@ -737,7 +803,7 @@ const Menu = () => {
           left: 0;
           width: 60px;
           height: 2px;
-          background: var(--brand-red);
+          background: #F7374F;
         }
         .menu-section-title-wrap {
           display: flex;
@@ -748,26 +814,28 @@ const Menu = () => {
           font-family: 'Outfit', sans-serif;
           font-size: 1.6rem;
           font-weight: 800;
-          color: var(--text-primary);
+          color: var(--menu-text-primary);
           margin: 0;
           letter-spacing: -0.3px;
         }
         .menu-section-subtitle {
           font-size: 0.85rem;
-          color: var(--text-muted);
+          color: var(--menu-text-secondary);
           margin-top: 2px;
           display: block;
         }
+
         .combo-dish-card {
-          background: linear-gradient(135deg, var(--bg-card) 0%, var(--brand-tint-soft) 100%) !important;
-          border: 1.5px solid rgba(247, 55, 79, 0.12) !important;
-          box-shadow: 0 4px 20px rgba(247, 55, 79, 0.03) !important;
+          background: var(--menu-bg-card) !important;
+          border: 1.5px solid rgba(247, 55, 79, 0.16) !important;
+          box-shadow: var(--menu-shadow) !important;
         }
         .combo-dish-card:hover {
-          border-color: rgba(247, 55, 79, 0.25) !important;
-          box-shadow: 0 12px 36px rgba(247, 55, 79, 0.08) !important;
+          border-color: rgba(247, 55, 79, 0.35) !important;
+          box-shadow: var(--menu-shadow-hover) !important;
         }
-        .restaurant-hero { position: relative; height: 340px; border-radius: 24px; overflow: hidden; margin-top: 24px; margin-bottom: 24px; box-shadow: 0 8px 40px rgba(0,0,0,0.08); }
+
+        .restaurant-hero { position: relative; height: 340px; border-radius: 24px; overflow: hidden; margin-top: 24px; margin-bottom: 24px; box-shadow: var(--menu-shadow); }
         .slideshow-container { width: 100%; height: 100%; position: relative; }
         .hero-slide { position: absolute; inset: 0; opacity: 0; transition: opacity 1.2s ease-in-out; z-index: 1; }
         .hero-slide.active { opacity: 1; z-index: 2; }
@@ -786,18 +854,67 @@ const Menu = () => {
         .slideshow-dot.active { background: #fff; transform: scale(1.3); box-shadow: 0 0 8px rgba(255,255,255,0.5); }
         .menu-controls-bar { position: relative; z-index: 200; display: flex; justify-content: space-between; align-items: center; gap: 16px; margin-bottom: 32px; flex-wrap: wrap; }
         .search-menu-wrapper { position: relative; flex: 1; min-width: 280px; }
-        .search-menu-wrapper input { width: 100%; padding: 14px 16px 14px 46px; border: 1.5px solid var(--border-medium); border-radius: 14px; font-size: 0.95rem; outline: none; color: var(--text-primary); background: var(--bg-card); box-shadow: 0 2px 12px rgba(0,0,0,0.03); transition: all 0.25s var(--ease-premium); }
-        .search-menu-wrapper input:focus { border-color: var(--brand-red); box-shadow: 0 0 0 4px rgba(247,55,79,0.08); }
-        .search-icon-pos { position: absolute; left: 16px; top: 50%; transform: translateY(-50%); color: var(--text-muted); pointer-events: none; }
+        .search-menu-wrapper input { width: 100%; padding: 14px 16px 14px 46px; border: 1.5px solid var(--menu-border); border-radius: 14px; font-size: 0.95rem; outline: none; color: var(--menu-text-primary); background: var(--menu-bg-card); box-shadow: var(--menu-shadow); transition: all 0.25s var(--ease-premium); }
+        .search-menu-wrapper input::placeholder { color: var(--menu-text-muted); }
+        .search-menu-wrapper input:focus { border-color: #F7374F; box-shadow: 0 0 0 4px rgba(247,55,79,0.08); }
+        .search-icon-pos { position: absolute; left: 16px; top: 50%; transform: translateY(-50%); color: var(--menu-text-muted); pointer-events: none; }
         .filter-sort-wrapper { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
-        .menu-items-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(480px, 1fr)); gap: 24px; }
+        .menu-items-grid {
+          display: flex;
+          flex-direction: column;
+          gap: 24px;
+          width: 100%;
+          max-width: 820px;
+          margin: 0 auto;
+        }
+
+        .filter-pills { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+        .filter-pill {
+          background: var(--menu-category-bg);
+          color: var(--menu-category-text);
+          border: 1px solid var(--menu-category-border);
+          padding: 8px 18px;
+          border-radius: 12px;
+          font-size: 0.88rem;
+          font-weight: 700;
+          cursor: pointer;
+          transition: all 0.25s var(--ease-premium);
+        }
+        .filter-pill:hover:not(.active) {
+          border-color: rgba(247, 55, 79, 0.35);
+          color: var(--menu-text-primary);
+        }
+        .filter-pill.active {
+          background: #F7374F !important;
+          color: #FFFFFF !important;
+          border-color: #F7374F !important;
+          box-shadow: 0 4px 14px rgba(247, 55, 79, 0.25);
+        }
+
+        .recent-orders-header {
+          margin-bottom: 16px;
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 16px;
+        }
+        .recent-orders-nav-group {
+          display: flex;
+          align-items: center;
+          gap: 12px;
+        }
+        .recent-orders-nav-btns {
+          display: flex;
+          align-items: center;
+          gap: 8px;
+        }
         .recent-orders-rail-shell { position: relative; }
         .recent-orders-rail {
           display: flex;
           gap: 16px;
           overflow-x: auto;
-          padding: 8px 58px 20px;
-          scroll-padding-left: 58px;
+          padding: 4px 4px 18px;
+          scroll-padding-left: 4px;
           scroll-snap-type: x proximity;
           overscroll-behavior-x: contain;
           scrollbar-width: none;
@@ -809,15 +926,15 @@ const Menu = () => {
           height: 130px;
           flex: 0 0 130px;
           padding: 0;
-          border: 2px solid transparent;
+          border: 1px solid var(--menu-border);
           border-radius: 20px;
           position: relative;
           overflow: hidden;
           cursor: pointer;
           color: #fff;
           text-align: left;
-          background: var(--bg-surface);
-          box-shadow: 0 8px 22px rgba(20,20,24,0.13);
+          background: var(--menu-bg-card);
+          box-shadow: var(--menu-shadow);
           scroll-snap-align: start;
           animation: cardFadeInUp 0.45s var(--ease-premium) both;
           transition: transform 0.25s var(--ease-premium), box-shadow 0.25s var(--ease-premium), border-color 0.25s ease;
@@ -825,11 +942,23 @@ const Menu = () => {
         .recent-order-card:hover {
           transform: translateY(-4px);
           border-color: rgba(247,55,79,0.45);
-          box-shadow: 0 14px 30px rgba(20,20,24,0.2);
+          box-shadow: var(--menu-shadow-hover);
         }
         .recent-order-card:focus-visible {
-          outline: 3px solid var(--brand-red);
+          outline: 3px solid #F7374F;
           outline-offset: 3px;
+        }
+        .recent-order-card.skeleton {
+          background: linear-gradient(90deg, var(--menu-skeleton-start) 0%, var(--menu-skeleton-mid) 50%, var(--menu-skeleton-end) 100%);
+          background-size: 200% 100%;
+          animation: recentOrderSkeletonShimmer 1.5s infinite linear;
+          cursor: default;
+          pointer-events: none;
+          border-color: var(--menu-border);
+        }
+        @keyframes recentOrderSkeletonShimmer {
+          0% { background-position: 200% 0; }
+          100% { background-position: -200% 0; }
         }
         .recent-order-card > img {
           position: absolute;
@@ -888,10 +1017,10 @@ const Menu = () => {
           width: min(220px, calc(100vw - 16px));
           max-height: calc(100vh - 16px);
           overflow-y: auto;
-          background: var(--bg-card);
-          border: 1px solid var(--border-light);
+          background: var(--menu-bg-card);
+          border: 1px solid var(--menu-border);
           border-radius: var(--radius-lg);
-          box-shadow: var(--shadow-lg);
+          box-shadow: var(--menu-shadow-hover);
           animation: recentOrderPopupIn 0.16s ease-out both;
         }
         .recent-order-popup button {
@@ -899,8 +1028,8 @@ const Menu = () => {
           min-height: 48px;
           padding: 0 14px;
           border: 0;
-          background: var(--bg-card);
-          color: var(--text-primary);
+          background: var(--menu-bg-card);
+          color: var(--menu-text-primary);
           display: flex;
           align-items: center;
           justify-content: space-between;
@@ -910,11 +1039,11 @@ const Menu = () => {
           cursor: pointer;
           transition: background 0.18s ease, color 0.18s ease;
         }
-        .recent-order-popup button:not(:last-child) { border-bottom: 1px solid var(--border-light); }
+        .recent-order-popup button:not(:last-child) { border-bottom: 1px solid var(--menu-divider); }
         .recent-order-popup button:hover,
         .recent-order-popup button:focus-visible {
-          background: var(--brand-tint-soft);
-          color: var(--brand-red);
+          background: rgba(247, 55, 79, 0.08);
+          color: #F7374F;
           outline: none;
         }
         .recent-order-popup button svg { flex-shrink: 0; }
@@ -923,83 +1052,95 @@ const Menu = () => {
           to { opacity: 1; transform: translateY(0) scale(1); }
         }
         .recent-orders-rail-btn {
-          position: absolute;
-          top: 50%;
-          z-index: 3;
-          width: 44px;
-          height: 44px;
-          border-radius: 999px;
-          border: 1px solid rgba(247,55,79,0.18);
-          background: var(--bg-card);
-          color: var(--brand-red);
-          display: grid;
-          place-items: center;
+          width: 38px;
+          height: 38px;
+          border-radius: 50%;
+          border: 1px solid var(--menu-border);
+          background: var(--menu-bg-card);
+          color: var(--menu-text-primary);
+          display: flex;
+          align-items: center;
+          justify-content: center;
           cursor: pointer;
-          box-shadow: 0 14px 34px rgba(28,28,28,0.14);
-          transform: translateY(-50%);
-          transition: transform 0.22s var(--ease-premium), box-shadow 0.22s var(--ease-premium);
+          box-shadow: var(--menu-shadow);
+          transition: all 0.22s var(--ease-premium);
         }
         .recent-orders-rail-btn:hover,
         .recent-orders-rail-btn:focus-visible {
-          box-shadow: 0 18px 40px rgba(247,55,79,0.22);
-          transform: translateY(-50%) scale(1.06);
-          outline: 2px solid var(--brand-red);
+          box-shadow: var(--menu-shadow-hover);
+          background: #F7374F;
+          color: #FFFFFF;
+          border-color: #F7374F;
+          transform: scale(1.06);
+          outline: 2px solid #F7374F;
           outline-offset: 2px;
         }
-        .recent-orders-rail-btn.left { left: 8px; }
-        .recent-orders-rail-btn.right { right: 8px; }
-        .menu-dish-card { background: var(--bg-card); border: 1px solid var(--border-light); border-radius: 20px; padding: 20px; display: flex; justify-content: space-between; gap: 20px; box-shadow: var(--shadow-sm); transition: all 0.35s var(--ease-premium); opacity: 0; transform: translateY(20px); position: relative; overflow: visible; }
-        .menu-dish-card:hover { transform: translateY(-4px); box-shadow: 0 12px 36px rgba(247,55,79,0.06); border-color: rgba(247,55,79,0.12); }
-        .dish-card-info { flex: 1; display: flex; flex-direction: column; justify-content: space-between; min-width: 0; }
-        .dish-card-header-tags { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
-        .dish-type-badge { display: inline-flex; align-items: center; gap: 5px; padding: 3px 8px; border-radius: 6px; font-size: 0.65rem; font-weight: 800; text-transform: uppercase; }
-        .dish-type-badge.veg { background: rgba(96,178,70,0.08); color: var(--success); border: 1px solid rgba(96,178,70,0.15); }
-        .dish-type-badge.veg .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--success); }
-        .dish-type-badge.nonveg { background: rgba(226,55,68,0.08); color: var(--danger); border: 1px solid rgba(226,55,68,0.15); }
-        .dish-type-badge.nonveg .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--danger); }
-        .dish-featured-tag { display: inline-flex; align-items: center; gap: 4px; font-size: 0.65rem; font-weight: 700; color: #ff9f40; background: rgba(255,159,64,0.08); padding: 3px 8px; border-radius: 6px; border: 1px solid rgba(255,159,64,0.15); text-transform: uppercase; }
-        .dish-card-title { font-family: 'Outfit', sans-serif; font-size: 1.25rem; font-weight: 700; color: var(--text-primary); margin: 0 0 6px; line-height: 1.3; }
-        .dish-card-price-row { display: flex; align-items: baseline; gap: 2px; margin-bottom: 10px; color: var(--brand-red); font-weight: 800; }
-        .dish-card-price-row .price-symbol { font-size: 1rem; }
-        .dish-card-price-row .price-value { font-size: 1.3rem; font-family: 'Outfit', sans-serif; }
-        .dish-card-desc { font-size: 0.85rem; color: var(--text-secondary); line-height: 1.5; margin: 0; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
-        .dish-card-media { position: relative; width: 130px; height: 130px; flex-shrink: 0; display: flex; flex-direction: column; align-items: center; }
-        .dish-card-img-container { width: 100%; height: 100%; border-radius: 16px; overflow: hidden; box-shadow: 0 8px 20px rgba(0,0,0,0.04); border: 1px solid var(--border-light); background: var(--bg-surface); }
-        .dish-card-img { width: 100%; height: 100%; object-fit: cover; transition: transform 0.5s var(--ease-premium); }
-        .menu-dish-card:hover .dish-card-img { transform: scale(1.08); }
-        .dish-card-action { position: absolute; bottom: -12px; left: 50%; transform: translateX(-50%); z-index: 10; }
-        .add-btn { background: var(--bg-card); color: var(--success); border: 1.5px solid var(--success); font-weight: 800; font-size: 0.85rem; padding: 6px 20px; border-radius: 12px; cursor: pointer; transition: all 0.25s var(--ease-premium); box-shadow: 0 4px 12px rgba(96,178,70,0.12); white-space: nowrap; }
-        .add-btn:hover:not(:disabled) { background: var(--success); color: #fff; box-shadow: 0 6px 18px rgba(96,178,70,0.25); transform: scale(1.03); }
-        .add-btn:disabled { background: var(--bg-surface); border-color: var(--border-medium); color: var(--text-muted); box-shadow: none; cursor: not-allowed; }
+        .recent-orders-rail-btn:active {
+          transform: scale(0.94);
+        }
         .cart-bar-popup { position: fixed; bottom: 0; left: 0; right: 0; background: linear-gradient(135deg, var(--success), #4a9a32); color: #fff; padding: 16px 32px; display: flex; justify-content: space-between; align-items: center; z-index: 1000; box-shadow: 0 -4px 24px rgba(0,0,0,0.12); }
         .cart-bar-link { color: #fff; font-weight: 700; display: flex; align-items: center; gap: 6px; text-decoration: none; }
-        .no-data-dish { grid-column: 1 / -1; text-align: center; padding: 64px 24px; color: var(--text-secondary); border: 1.5px dashed var(--border-medium); border-radius: 20px; background: var(--bg-card); }
-        .zingbite-promise-section { margin-top: 64px; border-top: 1px solid var(--border-light); padding-top: 48px; }
-        .promise-header { text-align: center; margin-bottom: 36px; }
-        .promise-subtitle { font-size: 0.8rem; font-weight: 800; color: var(--brand-red); text-transform: uppercase; letter-spacing: 1px; }
-        .promise-title { font-family: 'Outfit', sans-serif; font-size: 2.2rem; font-weight: 800; color: var(--text-primary); margin: 6px 0 0; letter-spacing: -0.5px; }
-        .promise-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 24px; margin-bottom: 20px; }
-        .promise-card { background: var(--bg-card); border: 1px solid var(--border-light); border-radius: 20px; padding: 32px 24px; text-align: center; transition: all 0.3s var(--ease-premium); box-shadow: var(--shadow-sm); }
-        .promise-card:hover { transform: translateY(-6px); box-shadow: 0 12px 36px rgba(247,55,79,0.05); border-color: rgba(247,55,79,0.12); }
-        .promise-icon-wrapper { width: 56px; height: 56px; border-radius: 16px; background: rgba(247,55,79,0.08); color: var(--brand-red); display: flex; align-items: center; justify-content: center; margin: 0 auto 20px; transition: transform 0.3s ease; }
-        .promise-card:hover .promise-icon-wrapper { transform: scale(1.1) rotate(-4deg); }
-        .promise-card h3 { font-family: 'Outfit', sans-serif; font-size: 1.2rem; font-weight: 700; color: var(--text-primary); margin: 0 0 10px; }
-        .promise-card p { font-size: 0.88rem; color: var(--text-secondary); line-height: 1.6; margin: 0; }
-        @keyframes cardFadeInUp { from { opacity: 0; transform: translateY(24px); } to { opacity: 1; transform: translateY(0); } }
-        @keyframes slideIn { from { opacity: 0; transform: translateX(40px); } to { opacity: 1; transform: translateX(0); } }
-        .animate-card { animation: cardFadeInUp 0.55s var(--ease-premium) both; }
-        .modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.45); display: flex; align-items: center; justify-content: center; z-index: 2000; animation: fadeIn 0.25s ease-out both; }
-        .modal-content { background: var(--bg-card); border: 1px solid var(--border-light); padding: 36px; border-radius: 24px; max-width: 420px; width: 90%; box-shadow: 0 25px 60px rgba(0,0,0,0.2); text-align: center; }
-        .modal-icon { width: 64px; height: 64px; border-radius: 50%; background: rgba(247,55,79,0.08); display: flex; align-items: center; justify-content: center; margin: 0 auto 20px; }
-        .modal-title { font-size: 1.3rem; font-family: 'Outfit', sans-serif; font-weight: 700; margin: 0 0 10px; color: var(--text-primary); }
-        .modal-desc { color: var(--text-secondary); font-size: 0.95rem; line-height: 1.6; margin: 0; }
-        .modal-actions { display: flex; gap: 12px; margin-top: 24px; }
-        .modal-btn-outline { flex: 1; padding: 13px; background: transparent; border: 2px solid var(--border-medium); color: var(--text-primary); font-weight: 600; font-family: inherit; font-size: 0.9rem; border-radius: 12px; cursor: pointer; transition: all 0.25s var(--ease-premium); }
-        .modal-btn-outline:hover { border-color: var(--brand-red); color: var(--brand-red); }
-        .modal-btn-primary { flex: 2; padding: 13px; background: linear-gradient(135deg, var(--brand-red), #d42d42); color: #fff; border: none; font-weight: 700; font-family: inherit; font-size: 0.9rem; border-radius: 12px; cursor: pointer; box-shadow: 0 4px 14px rgba(247,55,79,0.25); transition: all 0.25s var(--ease-premium); }
-        .modal-btn-primary:hover { transform: translateY(-1px); box-shadow: 0 6px 20px rgba(247,55,79,0.35); }
+        .no-data-dish { grid-column: 1 / -1; text-align: center; padding: 64px 24px; color: var(--menu-text-secondary); border: 1.5px dashed var(--menu-border); border-radius: 20px; background: var(--menu-bg-card); }
 
-        /* Collaborative Dining Styles */
+        .zingbite-promise-section { margin-top: 64px; border-top: 1px solid var(--menu-divider); padding-top: 48px; }
+        .promise-header { text-align: center; margin-bottom: 36px; }
+        .promise-subtitle { font-size: 0.8rem; font-weight: 800; color: #F7374F; text-transform: uppercase; letter-spacing: 1px; }
+        .promise-title { font-family: 'Outfit', sans-serif; font-size: 2.2rem; font-weight: 800; color: var(--menu-text-primary); margin: 6px 0 0; letter-spacing: -0.5px; }
+        .promise-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 24px; margin-bottom: 20px; }
+        .promise-card { background: var(--menu-bg-card); border: 1px solid var(--menu-border); border-radius: 20px; padding: 32px 24px; text-align: center; transition: all 0.3s var(--ease-premium); box-shadow: var(--menu-shadow); }
+        .promise-card:hover { transform: translateY(-6px); box-shadow: var(--menu-shadow-hover); border-color: rgba(247,55,79,0.15); }
+        .promise-icon-wrapper { width: 56px; height: 56px; border-radius: 16px; background: rgba(247,55,79,0.08); color: #F7374F; display: flex; align-items: center; justify-content: center; margin: 0 auto 20px; transition: transform 0.3s ease; }
+        .promise-card:hover .promise-icon-wrapper { transform: scale(1.1) rotate(-4deg); }
+        .promise-card h3 { font-family: 'Outfit', sans-serif; font-size: 1.2rem; font-weight: 700; color: var(--menu-text-primary); margin: 0 0 10px; }
+        .promise-card p { font-size: 0.88rem; color: var(--menu-text-secondary); line-height: 1.6; margin: 0; }
+
+        .skeleton {
+          background: linear-gradient(90deg, var(--menu-skeleton-start) 0%, var(--menu-skeleton-mid) 50%, var(--menu-skeleton-end) 100%);
+          background-size: 200% 100%;
+          animation: skeletonShimmer 1.5s infinite linear;
+        }
+        @keyframes skeletonShimmer {
+          0% { background-position: 200% 0; }
+          100% { background-position: -200% 0; }
+        }
+
+        .dish-card-wishlist-wrap {
+          position: absolute;
+          top: 8px;
+          right: 8px;
+          z-index: 15;
+        }
+        .heart-toggle-btn {
+          width: 32px;
+          height: 32px;
+          border-radius: 50%;
+          background: var(--menu-wishlist-bg);
+          border: 1px solid var(--menu-wishlist-border);
+          color: var(--menu-wishlist-icon);
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          cursor: pointer;
+          box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+          transition: transform 0.25s var(--ease-premium), background-color 0.3s ease, border-color 0.3s ease;
+        }
+        .heart-toggle-btn:hover {
+          transform: scale(1.1);
+          border-color: rgba(247, 55, 79, 0.35);
+        }
+        .heart-toggle-btn:active {
+          transform: scale(0.9);
+        }
+        .heart-toggle-btn.active {
+          background: var(--menu-wishlist-bg);
+          color: #F7374F;
+          border-color: rgba(247, 55, 79, 0.4);
+        }
+        .heart-toggle-btn svg {
+          transition: all 0.25s var(--ease-premium);
+        }
+
+        /* Collaborative Dining Layout & Components */
         .menu-content-layout {
           display: flex;
           gap: 32px;
@@ -1096,7 +1237,7 @@ const Menu = () => {
           transition: all 0.2s;
         }
         .group-input:focus {
-          border-color: var(--brand-red);
+          border-color: #F7374F;
           background: rgba(255, 255, 255, 0.1);
         }
         .group-btn {
@@ -1109,7 +1250,7 @@ const Menu = () => {
           border: none;
         }
         .group-btn-primary {
-          background: linear-gradient(135deg, var(--brand-red), #d42d42);
+          background: linear-gradient(135deg, #F7374F, #d42d42);
           color: #fff;
           box-shadow: 0 4px 14px rgba(247, 55, 79, 0.25);
         }
@@ -1258,7 +1399,109 @@ const Menu = () => {
           gap: 4px;
         }
 
-        @media (max-width: 992px) { .menu-items-grid { grid-template-columns: 1fr; gap: 20px; } }
+        /* Animations & Modals */
+        @keyframes cardFadeInUp {
+          from { opacity: 0; transform: translateY(16px); }
+          to { opacity: 1; transform: translateY(0); }
+        }
+        @keyframes fadeIn {
+          from { opacity: 0; }
+          to { opacity: 1; }
+        }
+        @keyframes slideIn {
+          from { opacity: 0; transform: translateX(40px); }
+          to { opacity: 1; transform: translateX(0); }
+        }
+        .animate-card {
+          animation: cardFadeInUp 0.45s cubic-bezier(0.16, 1, 0.3, 1) both;
+        }
+
+        .modal-overlay {
+          position: fixed;
+          inset: 0;
+          background: rgba(0,0,0,0.6);
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          z-index: 2000;
+          animation: fadeIn 0.25s ease-out both;
+        }
+        .modal-content {
+          background: var(--menu-bg-card);
+          border: 1px solid var(--menu-border);
+          padding: 36px;
+          border-radius: 24px;
+          max-width: 420px;
+          width: 90%;
+          box-shadow: var(--menu-shadow-hover);
+          text-align: center;
+          color: var(--menu-text-primary);
+        }
+        .modal-icon {
+          width: 64px;
+          height: 64px;
+          border-radius: 50%;
+          background: rgba(247,55,79,0.08);
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          margin: 0 auto 20px;
+        }
+        .modal-title {
+          font-size: 1.3rem;
+          font-family: 'Outfit', sans-serif;
+          font-weight: 700;
+          margin: 0 0 10px;
+          color: var(--menu-text-primary);
+        }
+        .modal-desc {
+          color: var(--menu-text-secondary);
+          font-size: 0.95rem;
+          line-height: 1.6;
+          margin: 0;
+        }
+        .modal-actions {
+          display: flex;
+          gap: 12px;
+          margin-top: 24px;
+        }
+        .modal-btn-outline {
+          flex: 1;
+          padding: 13px;
+          background: transparent;
+          border: 1.5px solid var(--menu-border);
+          color: var(--menu-text-primary);
+          font-weight: 600;
+          font-family: inherit;
+          font-size: 0.9rem;
+          border-radius: 12px;
+          cursor: pointer;
+          transition: all 0.25s var(--ease-premium);
+        }
+        .modal-btn-outline:hover {
+          border-color: #F7374F;
+          color: #F7374F;
+        }
+        .modal-btn-primary {
+          flex: 2;
+          padding: 13px;
+          background: linear-gradient(135deg, #F7374F, #d42d42);
+          color: #fff;
+          border: none;
+          font-weight: 700;
+          font-family: inherit;
+          font-size: 0.9rem;
+          border-radius: 12px;
+          cursor: pointer;
+          box-shadow: 0 4px 14px rgba(247,55,79,0.25);
+          transition: all 0.25s var(--ease-premium);
+        }
+        .modal-btn-primary:hover {
+          transform: translateY(-1px);
+          box-shadow: 0 6px 20px rgba(247,55,79,0.35);
+        }
+
+        @media (max-width: 992px) { .menu-items-grid { gap: 20px; } }
         @media (max-width: 768px) {
           .restaurant-hero { height: auto; min-height: 280px; }
           .hero-content-card h1 { font-size: 1.8rem; }
@@ -1270,9 +1513,6 @@ const Menu = () => {
           .sort-dropdown { margin-left: auto; }
         }
         @media (max-width: 576px) {
-          .menu-dish-card { padding: 16px; gap: 16px; border-radius: 16px; }
-          .dish-card-media { width: 105px; height: 105px; }
-          .dish-card-title { font-size: 1.1rem; }
           .hero-content-card h1 { font-size: 1.5rem; }
           .recent-orders-rail { padding: 8px 50px 16px; scroll-padding-left: 50px; }
           .recent-order-card { width: 118px; height: 118px; flex-basis: 118px; border-radius: 18px; }
@@ -1282,40 +1522,14 @@ const Menu = () => {
         @media (prefers-reduced-motion: reduce) {
           .recent-order-card,
           .recent-order-card > img,
-          .recent-order-popup { animation: none; transition: none; }
-        }
-
-        .heart-toggle-btn {
-          position: absolute;
-          top: 8px;
-          right: 8px;
-          z-index: 15;
-          width: 32px;
-          height: 32px;
-          border-radius: 50%;
-          background: var(--surface-card);
-          border: 1px solid var(--border-light);
-          display: flex;
-          align-items: center;
-          justify-content: center;
-          cursor: pointer;
-          box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
-          transition: all 0.25s var(--ease-premium);
-        }
-        .heart-toggle-btn:hover {
-          transform: scale(1.1);
-          background: var(--bg-card);
-          border-color: rgba(247, 55, 79, 0.3);
-        }
-        .heart-toggle-btn:active {
-          transform: scale(0.9);
-        }
-        .heart-toggle-btn svg {
-          transition: all 0.25s var(--ease-premium);
+          .recent-order-popup,
+          .menu-dish-card,
+          .animate-card { animation: none; transition: none; }
         }
       `}</style>
 
-      <div className="menu-page-container page-enter">
+      <div className="menu-page-wrapper">
+        <div className="menu-page-container page-enter">
         <div className="restaurant-hero">
           <div className="slideshow-container">
             {slides.map((slide, idx) => (
@@ -1380,8 +1594,8 @@ const Menu = () => {
           <div className="menu-main-column">
             {isMenuLoading ? (
               <div className="menu-items-grid">
-                {Array.from({ length: 6 }).map((_, i) => (
-                  <div key={i} style={{ height: '360px', borderRadius: '20px' }} className="skeleton animate-card" />
+                {Array.from({ length: 4 }).map((_, i) => (
+                  <div key={i} style={{ height: '370px', borderRadius: '48px' }} className="skeleton animate-card" />
                 ))}
               </div>
             ) : sortedList.length > 0 ? (
@@ -1407,31 +1621,47 @@ const Menu = () => {
               </div>
             )}
 
-            {!recentOrdersLoading && recentOrderItems.length > 0 && (
+            {((recentOrdersLoading && user) || (!recentOrdersLoading && recentOrderItems.length > 0)) && (
               <div className="animate-card" style={{ marginTop: '56px' }}>
-                <div style={{ marginBottom: '16px' }}>
+                <div className="recent-orders-header">
                   <h2 className="promise-title" style={{ fontSize: '1.8rem', margin: 0 }}>Recently Ordered</h2>
+                  <div className="recent-orders-nav-group">
+                    {recentOrdersLoading ? (
+                      <span style={{ fontSize: '0.82rem', color: 'var(--text-muted)' }}>Loading recent picks...</span>
+                    ) : recentOrderItems.length > 0 ? (
+                      <div className="recent-orders-nav-btns">
+                        <button
+                          type="button"
+                          className="recent-orders-rail-btn left"
+                          onClick={() => scrollRecentOrders('left')}
+                          aria-label="Scroll recently ordered items left"
+                        >
+                          <ChevronLeft size={20} />
+                        </button>
+                        <button
+                          type="button"
+                          className="recent-orders-rail-btn right"
+                          onClick={() => scrollRecentOrders('right')}
+                          aria-label="Scroll recently ordered items right"
+                        >
+                          <ChevronRight size={20} />
+                        </button>
+                      </div>
+                    ) : null}
+                  </div>
                 </div>
                 <div className="recent-orders-rail-shell">
-                  <button
-                    type="button"
-                    className="recent-orders-rail-btn left"
-                    onClick={() => scrollRecentOrders('left')}
-                    aria-label="Scroll recently ordered items left"
-                  >
-                    <ChevronLeft size={20} />
-                  </button>
-                  <div ref={recentOrdersRailRef} className="recent-orders-rail" aria-label="Recently ordered items">
-                    {recentOrderItems.map((item, idx) => renderRecentOrderCard(item, idx))}
-                  </div>
-                  <button
-                    type="button"
-                    className="recent-orders-rail-btn right"
-                    onClick={() => scrollRecentOrders('right')}
-                    aria-label="Scroll recently ordered items right"
-                  >
-                    <ChevronRight size={20} />
-                  </button>
+                  {recentOrdersLoading ? (
+                    <div className="recent-orders-rail" aria-label="Loading recently ordered items">
+                      {[1, 2, 3, 4].map((n) => (
+                        <div key={n} className="recent-order-card skeleton" aria-hidden="true" />
+                      ))}
+                    </div>
+                  ) : (
+                    <div ref={recentOrdersRailRef} className="recent-orders-rail" aria-label="Recently ordered items">
+                      {recentOrderItems.map((item, idx) => renderRecentOrderCard(item, idx))}
+                    </div>
+                  )}
                 </div>
               </div>
             )}
@@ -1595,6 +1825,7 @@ const Menu = () => {
           </div>
         </div>
       </div>
+    </div>
 
       {recentOrderMenu && createPortal(
         <div className="recent-order-popup-layer" onClick={() => setRecentOrderMenu(null)}>

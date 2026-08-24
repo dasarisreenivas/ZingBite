@@ -4,10 +4,11 @@ import { AuthContext } from '../context/AuthContext';
 import { useNavigate } from 'react-router-dom';
 import { useModal } from '../context/ModalContext';
 import axios from 'axios';
-import { MapPin, CreditCard, Smartphone, Banknote, Truck, Percent, Shield, Lock } from 'lucide-react';
+import { MapPin, CreditCard, Smartphone, Banknote, Truck, Percent, Lock } from 'lucide-react';
 import { trackEvent } from '../utils/analytics';
 import { getCoordinatePair } from '../utils/restaurantMeta';
 import { QuantityStepper } from '../components/ui';
+import ZingBiteInlineLoader from '../components/loader/ZingBiteInlineLoader';
 
 const NEUTRAL_MAP_CENTER = [20.5937, 78.9629];
 const NEUTRAL_MAP_ZOOM = 5;
@@ -262,10 +263,10 @@ const Checkout = () => {
         const restaurantId = firstItem ? firstItem.restaurantId : null;
         const res = await axios.post('/api/orders', createOrderPayload('COD', formattedItems, restaurantId));
         if (!res.data.success) { showAlert(res.data.error || "Failed to place order.", "error"); setPaying(false); return; }
-        trackEvent('ORDER_PLACED', { orderId: res.data.orderId, amount: res.data.amount, method: 'COD' });
+        const trackingOrderId = String(res.data.orderId).startsWith('ZB-') ? res.data.orderId : `ZB-${res.data.orderId}`;
+        trackEvent('ORDER_PLACED', { orderId: trackingOrderId, amount: res.data.amount, method: 'COD' });
         clearCart();
-        clearCart();
-        navigate(`/track-order?orderId=${res.data.orderId}`);
+        navigate(`/track-order?orderId=${trackingOrderId}`);
       } catch (err) {
         console.error("Failed to place COD order:", err);
         showAlert("An error occurred placing your order. Please try again.", "error");
@@ -317,7 +318,7 @@ const Checkout = () => {
         }
       } catch (err) {
         console.error("Failed to initialize checkout transaction:", err);
-        showAlert("An error occurred during checkout setup. Please try again.", "error");
+        showAlert(err.response?.data?.error || err.message || "An error occurred during checkout setup. Please try again.", "error");
       } finally {
         setPaying(false);
       }
@@ -366,16 +367,23 @@ const Checkout = () => {
               razorpayOrderId: response.razorpay_order_id,
               razorpaySignature: response.razorpay_signature
             });
-            if (verifyRes.data.success) { trackEvent('ORDER_PLACED', { orderId, amount: serverAmount }); clearCart(); navigate(`/track-order?orderId=${orderId}`); }
-            else { showAlert(verifyRes.data.error || "Payment verification failed.", "error"); }
+            const trackingOrderId = String(orderId).startsWith('ZB-') ? orderId : `ZB-${orderId}`;
+            if (verifyRes.data.success) {
+              trackEvent('ORDER_PLACED', { orderId: trackingOrderId, amount: serverAmount });
+              clearCart();
+              navigate(`/track-order?orderId=${trackingOrderId}`);
+            } else {
+              showAlert(verifyRes.data.error || "Payment verification failed.", "error");
+            }
           } catch (err) {
             console.error("Payment verification timeout/drop:", err);
             const terminalClientError = [400, 401, 402, 403, 409].includes(err.response?.status);
+            const trackingOrderId = String(orderId).startsWith('ZB-') ? orderId : `ZB-${orderId}`;
             if (terminalClientError) {
               showAlert(err.response?.data?.error || "Payment verification was rejected.", "error");
             } else {
               showAlert("Payment verification is still pending. Your order has not been confirmed yet.", "warning");
-              navigate(`/track-order?orderId=${orderId}`);
+              navigate(`/track-order?orderId=${trackingOrderId}`);
             }
           } finally { setVerifying(false); }
         },
@@ -390,7 +398,7 @@ const Checkout = () => {
       rzp.open();
     } catch (err) {
       console.error("Failed to initialize checkout transaction:", err);
-      showAlert("An error occurred during checkout setup. Please try again.", "error");
+      showAlert(err.response?.data?.error || err.message || "An error occurred during checkout setup. Please try again.", "error");
     } finally { setPaying(false); }
   };
 
@@ -635,12 +643,13 @@ const Checkout = () => {
 
       {verifying && (
         <div style={{ position: 'fixed', inset: 0, background: 'rgba(10, 10, 15, 0.85)', display: 'flex', flexDirection: 'column', justifyContent: 'center', alignItems: 'center', zIndex: 9999, color: '#fff' }}>
-          <div style={{ background: 'rgba(20, 20, 30, 0.95)', border: '1px solid rgba(255, 255, 255, 0.08)', padding: '40px 30px', borderRadius: '20px', textAlign: 'center', maxWidth: '400px', width: '100%', boxShadow: '0 8px 32px rgba(0,0,0,0.37)' }}>
-            <div className="spin" style={{ width: '48px', height: '48px', border: '4px solid rgba(247, 55, 79, 0.1)', borderTopColor: '#f7374f', borderRadius: '50%', margin: '0 auto 24px' }} />
-            <h3 style={{ fontSize: '1.4rem', fontWeight: 800, marginBottom: '12px', fontFamily: 'Outfit, sans-serif' }}>Securing Your Payment</h3>
-            <p style={{ color: '#94a3b8', fontSize: '0.9rem', lineHeight: '1.6', margin: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px' }}>
-              <Shield size={16} /> Verifying transaction with payment gateway&hellip;
-            </p>
+          <div style={{ background: 'rgba(20, 20, 30, 0.95)', border: '1px solid rgba(255, 255, 255, 0.08)', padding: '32px 24px', borderRadius: '20px', textAlign: 'center', maxWidth: '400px', width: '100%', boxShadow: '0 8px 32px rgba(0,0,0,0.37)' }}>
+            <ZingBiteInlineLoader
+              logoSize={44}
+              title="Securing Your Payment"
+              message="Verifying transaction with payment gateway..."
+              minHeight="140px"
+            />
           </div>
         </div>
       )}

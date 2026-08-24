@@ -51,8 +51,17 @@ public class Menu implements Serializable {
 	@Column(name = "ITEMTYPE", nullable = true)
 	private String type = "ITEM";
 
+	@Column(name = "FOOD_TYPE", nullable = true, columnDefinition = "varchar(50) default 'veg'")
+	private String foodType = "veg";
+
 	@Column(name = "PREPARATIONTIME", nullable = false, columnDefinition = "int default 30")
 	private int preparationTime = 30;
+
+	@Column(name = "QUANTITY", nullable = false, columnDefinition = "int default 50")
+	private int quantity = 50;
+
+	@Column(name = "SERVES", nullable = false, columnDefinition = "int default 1")
+	private int serves = 1;
 
 	@Temporal(TemporalType.TIMESTAMP)
 	@Column(name = "CREATEDAT", nullable = false, updatable = false,
@@ -74,11 +83,15 @@ public class Menu implements Serializable {
 	public void prePersist() {
 		if (createdAt == null) createdAt = new Date();
 		if (preparationTime <= 0) preparationTime = 30;
+		if (quantity < 0) quantity = 0;
+		if (serves <= 0) serves = 1;
 	}
 
 	public Menu() {
 		this.type = "ITEM";
 		this.itemType = "ITEM";
+		this.quantity = 50;
+		this.serves = 1;
 	}
 
 	public Menu(Restaurant restaurant, String menuName, double price, String description, boolean isAvailable,
@@ -92,6 +105,38 @@ public class Menu implements Serializable {
 		this.imagePath = imagePath;
 		this.type = "ITEM";
 		this.itemType = "ITEM";
+		this.quantity = 50;
+		this.serves = 1;
+	}
+
+	public Menu(Restaurant restaurant, String menuName, double price, String description, boolean isAvailable,
+			String imagePath, int quantity) {
+
+		this.restaurant = restaurant;
+		this.menuName = menuName;
+		this.price = price;
+		this.description = description;
+		this.isAvailable = isAvailable;
+		this.imagePath = imagePath;
+		this.type = "ITEM";
+		this.itemType = "ITEM";
+		this.quantity = quantity;
+		this.serves = 1;
+	}
+
+	public Menu(Restaurant restaurant, String menuName, double price, String description, boolean isAvailable,
+			String imagePath, int quantity, int serves) {
+
+		this.restaurant = restaurant;
+		this.menuName = menuName;
+		this.price = price;
+		this.description = description;
+		this.isAvailable = isAvailable;
+		this.imagePath = imagePath;
+		this.type = "ITEM";
+		this.itemType = "ITEM";
+		this.quantity = quantity;
+		this.serves = serves > 0 ? serves : 1;
 	}
 
 	public String getType() {
@@ -110,6 +155,14 @@ public class Menu implements Serializable {
 	public void setItemType(String itemType) {
 		this.itemType = itemType;
 		this.type = itemType;
+	}
+
+	public String getFoodType() {
+		return foodType != null && !foodType.trim().isEmpty() ? foodType : "veg";
+	}
+
+	public void setFoodType(String foodType) {
+		this.foodType = foodType != null ? foodType.trim().toLowerCase() : "veg";
 	}
 
 	public java.util.List<Integer> getConstituentItems() {
@@ -134,6 +187,10 @@ public class Menu implements Serializable {
 
 	public void setRestaurant(Restaurant restaurant) {
 		this.restaurant = restaurant;
+	}
+
+	public int getRestaurantId() {
+		return restaurant != null ? restaurant.getRestaurantId() : 0;
 	}
 
 	public String getMenuName() {
@@ -184,6 +241,22 @@ public class Menu implements Serializable {
 		this.preparationTime = preparationTime;
 	}
 
+	public int getQuantity() {
+		return quantity;
+	}
+
+	public void setQuantity(int quantity) {
+		this.quantity = quantity;
+	}
+
+	public int getServes() {
+		return serves;
+	}
+
+	public void setServes(int serves) {
+		this.serves = serves > 0 ? serves : 1;
+	}
+
 	public Date getCreatedAt() {
 		return createdAt;
 	}
@@ -196,6 +269,6 @@ public class Menu implements Serializable {
 	public String toString() {
 		return "Menu [menuId=" + menuId + ", restaurantId=" + (restaurant != null ? restaurant.getRestaurantId() : null)
 				+ ", menuName=" + menuName + ", price=" + price + ", description=" + description + ", isAvailable="
-				+ isAvailable + ", imagePath=" + imagePath + "]";
+				+ isAvailable + ", imagePath=" + imagePath + ", quantity=" + quantity + ", serves=" + serves + "]";
 	}
 }

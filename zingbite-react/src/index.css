@@ -1037,7 +1037,6 @@ body .order-filter-btn {
 }
 
 body .rest-card,
-body .menu-dish-card,
 body .delivery-card,
 body .order-card,
 body .request-card,
@@ -1065,7 +1064,6 @@ body .checkout-payment-card {
 }
 
 body .rest-card:hover,
-body .menu-dish-card:hover,
 body .delivery-card:hover,
 body .order-card:hover,
 body .request-card:hover,
@@ -1089,7 +1087,6 @@ body .checkout-payment-card:hover {
 }
 
 [data-theme="dark"] body .rest-card:hover,
-[data-theme="dark"] body .menu-dish-card:hover,
 [data-theme="dark"] body .delivery-card:hover,
 [data-theme="dark"] body .order-card:hover,
 [data-theme="dark"] body .request-card:hover,
@@ -1402,7 +1399,6 @@ body .chat-panel-container {
 
 /* Card selectors to apply position relative for the absolute overlay */
 body .rest-card,
-body .menu-dish-card,
 body .delivery-card,
 body .order-card,
 body .request-card,
@@ -1426,7 +1422,6 @@ body .checkout-payment-card {
 
 /* Base style for the neon border overlay */
 body .rest-card::before,
-body .menu-dish-card::before,
 body .delivery-card::before,
 body .order-card::before,
 body .request-card::before,
@@ -1463,7 +1458,6 @@ body .checkout-payment-card::before {
 
 /* Dark mode specific drop shadow glow enhancement */
 [data-theme="dark"] .rest-card::before,
-[data-theme="dark"] .menu-dish-card::before,
 [data-theme="dark"] .delivery-card::before,
 [data-theme="dark"] .order-card::before,
 [data-theme="dark"] .request-card::before,
@@ -1487,7 +1481,6 @@ body .checkout-payment-card::before {
 
 /* Trigger animation on card hover */
 body .rest-card:hover::before,
-body .menu-dish-card:hover::before,
 body .delivery-card:hover::before,
 body .order-card:hover::before,
 body .request-card:hover::before,
@@ -1509,51 +1502,3 @@ body .checkout-payment-card:hover::before {
   opacity: 1 !important;
   animation: neonBorderSpin 1.5s linear infinite !important;
 }
-
-/* ===== COLOR-CODED NEON TRAILS FOR DISH CARDS ===== */
-body .menu-dish-card.veg-trail::before {
-  background: conic-gradient(from var(--neon-angle), transparent 50%, #39ff14 85%, #fff 100%) !important;
-}
-body .menu-dish-card.nonveg-trail::before {
-  background: conic-gradient(from var(--neon-angle), transparent 50%, #ff073a 85%, #fff 100%) !important;
-}
-body .menu-dish-card.other-trail::before {
-  background: conic-gradient(from var(--neon-angle), transparent 50%, #ffd700 85%, #fff 100%) !important;
-}
-body .menu-dish-card.combo-trail::before {
-  background: conic-gradient(from var(--neon-angle), transparent 40%, #39ff14 60%, #ffd700 80%, #ff073a 95%, #fff 100%) !important;
-}
-
-/* Glitter keyframes for non-veg trail */
-@keyframes glitterRed {
-  0%, 100% {
-    filter: drop-shadow(0 0 3px #ff073a) !important;
-    opacity: 0.92 !important;
-  }
-  50% {
-    filter: drop-shadow(0 0 8px #ff073a) !important;
-    opacity: 1 !important;
-  }
-}
-
-/* Custom animation trigger for glittering red trail */
-body .menu-dish-card.nonveg-trail:hover::before {
-  opacity: 1 !important;
-  animation: neonBorderSpin 1.5s linear infinite !important, glitterRed 0.15s ease-in-out infinite !important;
-}
-
-/* Dark mode specific glows for color-coded trails */
-[data-theme="dark"] .menu-dish-card.veg-trail::before {
-  filter: drop-shadow(0 0 5px #39ff14) !important;
-}
-[data-theme="dark"] .menu-dish-card.nonveg-trail::before {
-  filter: drop-shadow(0 0 5px #ff073a) !important;
-}
-[data-theme="dark"] .menu-dish-card.other-trail::before {
-  filter: drop-shadow(0 0 5px #ffd700) !important;
-}
-[data-theme="dark"] .menu-dish-card.combo-trail::before {
-  filter: drop-shadow(0 0 6px #ffd700) !important;
-}
-
-

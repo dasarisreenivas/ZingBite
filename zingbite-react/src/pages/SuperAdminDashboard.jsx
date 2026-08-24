@@ -1,5 +1,6 @@
 import { useContext, useEffect, useMemo, useState } from 'react';
 import axios from 'axios';
+import ZingBiteInlineLoader from '../components/loader/ZingBiteInlineLoader';
 import { useNavigate } from 'react-router-dom';
 import {
   Activity,
@@ -33,6 +34,9 @@ import {
 import ChatWidget from '../components/ChatWidget';
 import RiderApplicationRow from '../components/RiderApplicationRow';
 import SortDropdown from '../components/SortDropdown';
+import Pagination6 from '../components/ui/Pagination6';
+import { AnimatedSearchBar } from '../components/ui/AnimatedSearchBar';
+import { Avatar } from '../components/ui';
 import { AuthContext } from '../context/AuthContext';
 import { useModal } from '../context/ModalContext';
 import useSSE from '../hooks/useSSE';
@@ -309,12 +313,16 @@ const SuperAdminDashboard = () => {
   const [actionLoading, setActionLoading] = useState(null);
   const [activeChatAppId, setActiveChatAppId] = useState(null);
   const [visiblePendingCount, setVisiblePendingCount] = useState(ADMIN_LIST_PAGE_SIZE);
-  const [visibleReviewedCount, setVisibleReviewedCount] = useState(ADMIN_LIST_PAGE_SIZE);
-  const [visibleUserCount, setVisibleUserCount] = useState(ADMIN_LIST_PAGE_SIZE);
-  const [visibleRiderAppCount, setVisibleRiderAppCount] = useState(ADMIN_LIST_PAGE_SIZE);
-  const [visibleGeneralAppCount, setVisibleGeneralAppCount] = useState(ADMIN_LIST_PAGE_SIZE);
+  const [reviewedPage, setReviewedPage] = useState(1);
+  const [userPage, setUserPage] = useState(1);
+  const [riderAppPage, setRiderAppPage] = useState(1);
+  const [generalAppPage, setGeneralAppPage] = useState(1);
+  const [jobPage, setJobPage] = useState(1);
+  const [reviewedSearch, setReviewedSearch] = useState('');
   const [userSearch, setUserSearch] = useState('');
-  const [applicationSearch, setApplicationSearch] = useState('');
+  const [riderSearch, setRiderSearch] = useState('');
+  const [generalSearch, setGeneralSearch] = useState('');
+  const [jobSearch, setJobSearch] = useState('');
   const [restaurantForm, setRestaurantForm] = useState({
     name: '',
     cuisine: '',
@@ -333,6 +341,26 @@ const SuperAdminDashboard = () => {
   const [analytics, setAnalytics] = useState(null);
   const [analyticsLoading, setAnalyticsLoading] = useState(true);
   const [showForms, setShowForms] = useState(false);
+
+  useEffect(() => {
+    setReviewedPage(1);
+  }, [reviewedSearch]);
+
+  useEffect(() => {
+    setUserPage(1);
+  }, [userSearch]);
+
+  useEffect(() => {
+    setRiderAppPage(1);
+  }, [riderSearch]);
+
+  useEffect(() => {
+    setGeneralAppPage(1);
+  }, [generalSearch]);
+
+  useEffect(() => {
+    setJobPage(1);
+  }, [jobSearch]);
 
   const fetchAnalyticsData = async () => {
     try {
@@ -395,13 +423,8 @@ const SuperAdminDashboard = () => {
   }, [activeTab]);
 
   useEffect(() => {
-    setVisibleUserCount(ADMIN_LIST_PAGE_SIZE);
+    setUserPage(1);
   }, [userSearch]);
-
-  useEffect(() => {
-    setVisibleRiderAppCount(ADMIN_LIST_PAGE_SIZE);
-    setVisibleGeneralAppCount(ADMIN_LIST_PAGE_SIZE);
-  }, [applicationSearch]);
 
   const ssePath = window.location.pathname.startsWith('/zingbite')
     ? '/zingbite/api/stream?topic=admin_requests'
@@ -444,6 +467,15 @@ const SuperAdminDashboard = () => {
     [data.applications]
   );
 
+  const filteredReviewedRequests = useMemo(() => {
+    const query = normalizeText(reviewedSearch).trim();
+    if (!query) return reviewedRequests;
+    return reviewedRequests.filter((req) => (
+      [req.restaurantName, req.ownerName, req.contactPhone, req.contactEmail, req.city, req.address, req.cuisineType, req.status]
+        .some((val) => normalizeText(val).includes(query))
+    ));
+  }, [reviewedRequests, reviewedSearch]);
+
   const filteredUsers = useMemo(() => {
     const query = normalizeText(userSearch).trim();
     if (!query) return data.users || [];
@@ -462,49 +494,65 @@ const SuperAdminDashboard = () => {
   }, [data.users, userSearch]);
 
   const filteredRiderApps = useMemo(() => {
-    const query = normalizeText(applicationSearch).trim();
+    const query = normalizeText(riderSearch).trim();
     if (!query) return riderApps;
     return riderApps.filter((app) => (
       [app.candidateName, app.email, app.phone, app.status, app.riderStatus]
         .some((value) => normalizeText(value).includes(query))
     ));
-  }, [applicationSearch, riderApps]);
+  }, [riderSearch, riderApps]);
 
   const filteredGeneralApps = useMemo(() => {
-    const query = normalizeText(applicationSearch).trim();
+    const query = normalizeText(generalSearch).trim();
     if (!query) return generalApps;
     return generalApps.filter((app) => (
       [app.candidateName, app.email, app.phone, app.jobTitle, app.status]
         .some((value) => normalizeText(value).includes(query))
     ));
-  }, [applicationSearch, generalApps]);
+  }, [generalSearch, generalApps]);
+
+  const jobsList = data?.jobs || [];
+  const filteredJobs = useMemo(() => {
+    const query = normalizeText(jobSearch).trim();
+    if (!query) return jobsList;
+    return jobsList.filter((job) => (
+      [job.title, job.department, job.location, job.closed ? 'Closed' : 'Open']
+        .some((val) => normalizeText(val).includes(query))
+    ));
+  }, [jobsList, jobSearch]);
+
+  const reviewedTotalPages = Math.ceil(filteredReviewedRequests.length / ADMIN_LIST_PAGE_SIZE) || 1;
+  const userTotalPages = Math.ceil(filteredUsers.length / ADMIN_LIST_PAGE_SIZE) || 1;
+  const riderAppTotalPages = Math.ceil(filteredRiderApps.length / ADMIN_LIST_PAGE_SIZE) || 1;
+  const generalAppTotalPages = Math.ceil(filteredGeneralApps.length / ADMIN_LIST_PAGE_SIZE) || 1;
+  const jobTotalPages = Math.ceil(filteredJobs.length / ADMIN_LIST_PAGE_SIZE) || 1;
 
   const visiblePendingRequests = useMemo(
     () => pendingRequests.slice(0, visiblePendingCount),
     [pendingRequests, visiblePendingCount]
   );
   const visibleReviewedRequests = useMemo(
-    () => reviewedRequests.slice(0, visibleReviewedCount),
-    [reviewedRequests, visibleReviewedCount]
+    () => filteredReviewedRequests.slice((reviewedPage - 1) * ADMIN_LIST_PAGE_SIZE, reviewedPage * ADMIN_LIST_PAGE_SIZE),
+    [filteredReviewedRequests, reviewedPage]
   );
   const visibleUsers = useMemo(
-    () => filteredUsers.slice(0, visibleUserCount),
-    [filteredUsers, visibleUserCount]
+    () => filteredUsers.slice((userPage - 1) * ADMIN_LIST_PAGE_SIZE, userPage * ADMIN_LIST_PAGE_SIZE),
+    [filteredUsers, userPage]
   );
   const visibleRiderApps = useMemo(
-    () => filteredRiderApps.slice(0, visibleRiderAppCount),
-    [filteredRiderApps, visibleRiderAppCount]
+    () => filteredRiderApps.slice((riderAppPage - 1) * ADMIN_LIST_PAGE_SIZE, riderAppPage * ADMIN_LIST_PAGE_SIZE),
+    [filteredRiderApps, riderAppPage]
   );
   const visibleGeneralApps = useMemo(
-    () => filteredGeneralApps.slice(0, visibleGeneralAppCount),
-    [filteredGeneralApps, visibleGeneralAppCount]
+    () => filteredGeneralApps.slice((generalAppPage - 1) * ADMIN_LIST_PAGE_SIZE, generalAppPage * ADMIN_LIST_PAGE_SIZE),
+    [filteredGeneralApps, generalAppPage]
+  );
+  const visibleJobs = useMemo(
+    () => filteredJobs.slice((jobPage - 1) * ADMIN_LIST_PAGE_SIZE, jobPage * ADMIN_LIST_PAGE_SIZE),
+    [filteredJobs, jobPage]
   );
 
   const hasMorePendingRequests = visiblePendingCount < pendingRequests.length;
-  const hasMoreReviewedRequests = visibleReviewedCount < reviewedRequests.length;
-  const hasMoreUsers = visibleUserCount < filteredUsers.length;
-  const hasMoreRiderApps = visibleRiderAppCount < filteredRiderApps.length;
-  const hasMoreGeneralApps = visibleGeneralAppCount < filteredGeneralApps.length;
 
   const pendingRiderReviews = riderApps.filter((app) => (app.riderStatus || 'Pending') !== 'Active').length;
   const operationsQueueCount = pendingRequests.length + pendingRiderReviews + anomalies.length;
@@ -773,8 +821,7 @@ const SuperAdminDashboard = () => {
 
         {analyticsLoading || !analytics ? (
           <div className="admin-panel admin-loading-panel">
-            <Loader className="spin" size={30} aria-hidden="true" />
-            <p>Assembling telemetry pipeline...</p>
+            <ZingBiteInlineLoader logoSize={38} message="Assembling telemetry pipeline..." minHeight="160px" />
           </div>
         ) : (
           <div className="admin-overview-grid">
@@ -1109,24 +1156,30 @@ const SuperAdminDashboard = () => {
         </div>
       )}
 
-      <section className="admin-panel" aria-labelledby="reviewed-requests-title">
-        <div className="admin-panel-heading">
-          <div>
-            <span className="admin-eyebrow">Audit registry</span>
-            <h3 id="reviewed-requests-title">Reviewed Restaurants</h3>
+      <div className="admin-table-panel" aria-labelledby="reviewed-requests-title">
+        <div className="admin-table-header-top">
+          <div className="admin-table-left-title-group">
+            <h3 className="admin-table-title" id="reviewed-requests-title">Reviewed Restaurants</h3>
+            <AnimatedSearchBar
+              placeholder="Search reviewed..."
+              value={reviewedSearch}
+              onSearch={(val) => setReviewedSearch(typeof val === 'string' ? val : val?.target?.value || '')}
+            />
           </div>
-          <StatusBadge value={`${reviewedRequests.length} records`} />
+          <div className="admin-table-right-group">
+            <StatusBadge value={`${filteredReviewedRequests.length} records`} />
+          </div>
         </div>
 
-        {reviewedRequests.length === 0 ? (
+        {filteredReviewedRequests.length === 0 ? (
           <EmptyState
             icon={Clock3}
-            title="No reviewed requests"
-            message="Completed restaurant reviews will create an audit trail here."
+            title={reviewedSearch ? 'No matching restaurants' : 'No reviewed requests'}
+            message={reviewedSearch ? 'Try adjusting your search query.' : 'Completed restaurant reviews will create an audit trail here.'}
           />
         ) : (
           <>
-            <div className="admin-table-wrapper compact">
+            <div className="admin-table-scroll">
               <table className="admin-table">
                 <thead>
                   <tr>
@@ -1141,7 +1194,20 @@ const SuperAdminDashboard = () => {
                 <tbody>
                   {visibleReviewedRequests.map((request, idx) => (
                     <tr key={`reviewed-${request.id}-${request.restaurantName || ''}-${idx}`}>
-                      <td><strong>{request.restaurantName}</strong></td>
+                      <td className="admin-table-td-overview">
+                        <div className="admin-overview-cell">
+                          <img
+                            className="admin-table-thumb"
+                            src={request.imagePath || 'https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?w=100&auto=format&fit=crop&q=80'}
+                            alt={request.restaurantName}
+                            onError={(e) => { e.currentTarget.src = 'https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?w=100&auto=format&fit=crop&q=80'; }}
+                          />
+                          <div className="admin-overview-info">
+                            <strong>{request.restaurantName}</strong>
+                            <span>{request.cuisineType || 'Restaurant'} • {request.city || 'N/A'}</span>
+                          </div>
+                        </div>
+                      </td>
                       <td>{request.ownerName || 'N/A'}</td>
                       <td>{request.contactPhone || request.contactEmail || 'N/A'}</td>
                       <td>{request.city || 'N/A'}</td>
@@ -1152,14 +1218,19 @@ const SuperAdminDashboard = () => {
                 </tbody>
               </table>
             </div>
-            {hasMoreReviewedRequests && (
-              <LoadMoreButton onClick={() => setVisibleReviewedCount((count) => count + ADMIN_LIST_PAGE_SIZE)}>
-                Load more reviewed requests ({reviewedRequests.length - visibleReviewedCount} left)
-              </LoadMoreButton>
-            )}
+            <div className="admin-table-footer">
+              <span>Showing <strong>{visibleReviewedRequests.length}</strong> of <strong>{filteredReviewedRequests.length}</strong> entries</span>
+              {reviewedTotalPages > 1 && (
+                <Pagination6
+                  page={reviewedPage}
+                  totalPages={reviewedTotalPages}
+                  onPageChange={setReviewedPage}
+                />
+              )}
+            </div>
           </>
         )}
-      </section>
+      </div>
     </div>
   );
 
@@ -1169,144 +1240,160 @@ const SuperAdminDashboard = () => {
         eyebrow="Identity and access"
         title="User Control Center"
         description="Role assignments, account blocking, and rider eligibility from one compact registry."
-        action={(
-          <div className="admin-search-box">
-            <Search size={16} aria-hidden="true" />
-            <input
-              type="search"
-              placeholder="Search users"
-              value={userSearch}
-              onChange={(e) => setUserSearch(e.target.value)}
-              aria-label="Search users"
-            />
-          </div>
-        )}
       />
 
-      <div className="admin-table-wrapper">
-        <table className="admin-table">
-          <thead>
-            <tr>
-              <th>User</th>
-              <th>Contact</th>
-              <th>Account</th>
-              <th>Rider Status</th>
-              <th>Rider Actions</th>
-              <th>Role Control</th>
-            </tr>
-          </thead>
-          <tbody>
-            {visibleUsers.map((targetUser, idx) => {
-              const targetUserId = getUserId(targetUser);
-              const isRider = targetUser.role === 'delivery_partner' || targetUser.riderStatus;
-              return (
-                <tr key={`user-${targetUserId}-${targetUser.email || ''}-${idx}`}>
-                  <td>
-                    <strong>#{targetUserId}</strong>
-                    <span>{targetUser.userName || targetUser.username || 'Unnamed user'}</span>
-                  </td>
-                  <td>
-                    <span>{targetUser.email || 'No email'}</span>
-                    <small>{targetUser.phoneNumber || 'No phone'}</small>
-                  </td>
-                  <td>
-                    <div className="admin-account-state">
-                      <StatusBadge value={targetUser.blocked ? 'Blocked' : 'Active'} />
-                      <button
-                        type="button"
-                        className={`admin-inline-action ${targetUser.blocked ? 'approve' : 'danger'}`}
-                        disabled={actionLoading === `block-${targetUserId}`}
-                        onClick={() => handleToggleBlockUser(targetUserId)}
-                      >
-                        {actionLoading === `block-${targetUserId}` ? (
-                          <Loader className="spin" size={14} aria-hidden="true" />
-                        ) : targetUser.blocked ? (
-                          <Check size={14} aria-hidden="true" />
-                        ) : (
-                          <X size={14} aria-hidden="true" />
-                        )}
-                        {targetUser.blocked ? 'Unblock' : 'Block'}
-                      </button>
-                    </div>
-                  </td>
-                  <td>
-                    {isRider ? (
-                      <StatusBadge value={targetUser.riderStatus || 'Pending'} />
-                    ) : (
-                      <span className="admin-muted">Not a rider</span>
-                    )}
-                  </td>
-                  <td>
-                    {isRider ? (
-                      <div className="admin-action-row">
-                        <button
-                          type="button"
-                          className="admin-inline-action approve"
-                          disabled={actionLoading === `rider-${targetUserId}` || targetUser.riderStatus === 'Active'}
-                          onClick={() => handleUpdateRiderStatus(targetUserId, 'Active')}
-                        >
-                          <Check size={14} aria-hidden="true" />
-                          Approve
-                        </button>
-                        <button
-                          type="button"
-                          className="admin-inline-action danger"
-                          disabled={actionLoading === `rider-${targetUserId}` || targetUser.riderStatus === 'Suspended'}
-                          onClick={() => handleUpdateRiderStatus(targetUserId, 'Suspended')}
-                        >
-                          <X size={14} aria-hidden="true" />
-                          Suspend
-                        </button>
-                      </div>
-                    ) : (
-                      <span className="admin-muted">N/A</span>
-                    )}
-                  </td>
-                  <td>
-                    <div className="admin-role-control">
-                      <SortDropdown
-                        fullWidth
-                        value={targetUser.role || 'customer'}
-                        disabled={actionLoading === `role-${targetUserId}`}
-                        onChange={(newRole) => {
-                          if (
-                            newRole === 'super_admin'
-                            && !window.confirm(`WARNING: Are you sure you want to promote user "${targetUser.userName || targetUser.email || targetUserId}" to Super Admin? This grants full system access.`)
-                          ) {
-                            return;
-                          }
-                          handleChangeRole(targetUserId, newRole);
-                        }}
-                        options={ROLE_OPTIONS}
-                        label="Role"
-                        ariaLabel="Choose user role"
-                        triggerAriaLabel={`Role for ${targetUser.userName || targetUser.email || targetUserId}`}
-                        icon={Users}
-                      />
-                      {actionLoading === `role-${targetUserId}` && (
-                        <Loader className="spin" size={15} aria-hidden="true" />
-                      )}
-                    </div>
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-        {visibleUsers.length === 0 && (
+      <div className="admin-table-panel">
+        <div className="admin-table-header-top">
+          <div className="admin-table-left-title-group">
+            <h3 className="admin-table-title">User Accounts</h3>
+            <AnimatedSearchBar
+              placeholder="Search users..."
+              value={userSearch}
+              onSearch={(val) => setUserSearch(typeof val === 'string' ? val : val?.target?.value || '')}
+            />
+          </div>
+          <div className="admin-table-right-group">
+            <StatusBadge value={`${filteredUsers.length} users`} />
+          </div>
+        </div>
+
+        {filteredUsers.length === 0 ? (
           <EmptyState
             icon={Users}
-            title="No users found"
-            message="Adjust the search term to find a matching account."
+            title={userSearch ? 'No matching users' : 'No users found'}
+            message={userSearch ? 'Adjust your search query to find a matching account.' : 'No registered users available.'}
           />
+        ) : (
+          <>
+            <div className="admin-table-scroll">
+              <table className="admin-table">
+                <thead>
+                  <tr>
+                    <th>User</th>
+                    <th>Contact</th>
+                    <th>Account</th>
+                    <th>Rider Status</th>
+                    <th>Rider Actions</th>
+                    <th>Role Control</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {visibleUsers.map((targetUser, idx) => {
+                    const targetUserId = getUserId(targetUser);
+                    const isRider = targetUser.role === 'delivery_partner' || targetUser.riderStatus;
+                    return (
+                      <tr key={`user-${targetUserId}-${targetUser.email || ''}-${idx}`}>
+                        <td className="admin-table-td-overview">
+                          <div className="admin-overview-cell">
+                            <Avatar name={targetUser.userName || targetUser.username || targetUser.email} size="sm" />
+                            <div className="admin-overview-info">
+                              <strong>#{targetUserId} · {targetUser.userName || targetUser.username || 'Unnamed user'}</strong>
+                              <span>{targetUser.email || 'No email'}</span>
+                            </div>
+                          </div>
+                        </td>
+                        <td>
+                          <span>{targetUser.email || 'No email'}</span>
+                          <small>{targetUser.phoneNumber || 'No phone'}</small>
+                        </td>
+                        <td>
+                          <div className="admin-account-state">
+                            <StatusBadge value={targetUser.blocked ? 'Blocked' : 'Active'} />
+                            <button
+                              type="button"
+                              className={`admin-inline-action ${targetUser.blocked ? 'approve' : 'danger'}`}
+                              disabled={actionLoading === `block-${targetUserId}`}
+                              onClick={() => handleToggleBlockUser(targetUserId)}
+                            >
+                              {actionLoading === `block-${targetUserId}` ? (
+                                <Loader className="spin" size={14} aria-hidden="true" />
+                              ) : targetUser.blocked ? (
+                                <Check size={14} aria-hidden="true" />
+                              ) : (
+                                <X size={14} aria-hidden="true" />
+                              )}
+                              {targetUser.blocked ? 'Unblock' : 'Block'}
+                            </button>
+                          </div>
+                        </td>
+                        <td>
+                          {isRider ? (
+                            <StatusBadge value={targetUser.riderStatus || 'Pending'} />
+                          ) : (
+                            <span className="admin-muted">Not a rider</span>
+                          )}
+                        </td>
+                        <td>
+                          {isRider ? (
+                            <div className="admin-action-row">
+                              <button
+                                type="button"
+                                className="admin-inline-action approve"
+                                disabled={actionLoading === `rider-${targetUserId}` || targetUser.riderStatus === 'Active'}
+                                onClick={() => handleUpdateRiderStatus(targetUserId, 'Active')}
+                              >
+                                <Check size={14} aria-hidden="true" />
+                                Approve
+                              </button>
+                              <button
+                                type="button"
+                                className="admin-inline-action danger"
+                                disabled={actionLoading === `rider-${targetUserId}` || targetUser.riderStatus === 'Suspended'}
+                                onClick={() => handleUpdateRiderStatus(targetUserId, 'Suspended')}
+                              >
+                                <X size={14} aria-hidden="true" />
+                                Suspend
+                              </button>
+                            </div>
+                          ) : (
+                            <span className="admin-muted">N/A</span>
+                          )}
+                        </td>
+                        <td>
+                          <div className="admin-role-control">
+                            <SortDropdown
+                              fullWidth
+                              value={targetUser.role || 'customer'}
+                              disabled={actionLoading === `role-${targetUserId}`}
+                              onChange={(newRole) => {
+                                if (
+                                  newRole === 'super_admin'
+                                  && !window.confirm(`WARNING: Are you sure you want to promote user "${targetUser.userName || targetUser.email || targetUserId}" to Super Admin? This grants full system access.`)
+                                ) {
+                                  return;
+                                }
+                                handleChangeRole(targetUserId, newRole);
+                              }}
+                              options={ROLE_OPTIONS}
+                              label="Role"
+                              ariaLabel="Choose user role"
+                              triggerAriaLabel={`Role for ${targetUser.userName || targetUser.email || targetUserId}`}
+                              icon={Users}
+                            />
+                            {actionLoading === `role-${targetUserId}` && (
+                              <Loader className="spin" size={15} aria-hidden="true" />
+                            )}
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+            <div className="admin-table-footer">
+              <span>Showing <strong>{visibleUsers.length}</strong> of <strong>{filteredUsers.length}</strong> entries</span>
+              {userTotalPages > 1 && (
+                <Pagination6
+                  page={userPage}
+                  totalPages={userTotalPages}
+                  onPageChange={setUserPage}
+                />
+              )}
+            </div>
+          </>
         )}
       </div>
-
-      {hasMoreUsers && (
-        <LoadMoreButton onClick={() => setVisibleUserCount((count) => count + ADMIN_LIST_PAGE_SIZE)}>
-          Load more users ({filteredUsers.length - visibleUserCount} left)
-        </LoadMoreButton>
-      )}
     </div>
   );
 
@@ -1316,217 +1403,270 @@ const SuperAdminDashboard = () => {
         eyebrow="People operations"
         title="Application Review"
         description="Delivery rider onboarding and general career candidates with chat history close at hand."
-        action={(
-          <div className="admin-search-box">
-            <Search size={16} aria-hidden="true" />
-            <input
-              type="search"
-              placeholder="Search applications"
-              value={applicationSearch}
-              onChange={(e) => setApplicationSearch(e.target.value)}
-              aria-label="Search applications"
-            />
-          </div>
-        )}
       />
 
-      <section className="admin-panel" aria-labelledby="rider-applications-title">
-        <div className="admin-panel-heading">
-          <div>
-            <span className="admin-eyebrow">Delivery supply</span>
-            <h3 id="rider-applications-title">Rider Onboarding Queue</h3>
-          </div>
-          <StatusBadge value={`${filteredRiderApps.length} riders`} />
-        </div>
-        <div className="admin-table-wrapper">
-          {filteredRiderApps.length === 0 ? (
-            <EmptyState
-              icon={UserCheck}
-              title="No rider applications"
-              message="Delivery rider applications matching the current filter will appear here."
+      <div className="admin-table-panel" aria-labelledby="rider-applications-title">
+        <div className="admin-table-header-top">
+          <div className="admin-table-left-title-group">
+            <h3 className="admin-table-title" id="rider-applications-title">Rider Onboarding Queue</h3>
+            <AnimatedSearchBar
+              placeholder="Search riders..."
+              value={riderSearch}
+              onSearch={(val) => setRiderSearch(typeof val === 'string' ? val : val?.target?.value || '')}
             />
-          ) : (
-            <table className="admin-table">
-              <thead>
-                <tr>
-                  <th>Candidate</th>
-                  <th>Contact</th>
-                  <th>Applied</th>
-                  <th>Resume</th>
-                  <th>Chat</th>
-                  <th>Status</th>
-                  <th>Rider Status</th>
-                  <th>Decision</th>
-                </tr>
-              </thead>
-              <tbody>
-                {visibleRiderApps.map((app, idx) => (
-                  <RiderApplicationRow
-                    key={`rider-${app.id}-${app.userId || ''}-${idx}`}
-                    app={app}
-                    actionLoading={actionLoading}
-                    onChat={setActiveChatAppId}
-                    onUpdateStatus={handleUpdateAppStatus}
-                    onUpdateRiderStatus={handleUpdateRiderStatus}
-                  />
-                ))}
-              </tbody>
-            </table>
-          )}
+          </div>
+          <div className="admin-table-right-group">
+            <StatusBadge value={`${filteredRiderApps.length} riders`} />
+          </div>
         </div>
-        {hasMoreRiderApps && (
-          <LoadMoreButton onClick={() => setVisibleRiderAppCount((count) => count + ADMIN_LIST_PAGE_SIZE)}>
-            Load more rider applications ({filteredRiderApps.length - visibleRiderAppCount} left)
-          </LoadMoreButton>
-        )}
-      </section>
 
-      <section className="admin-panel" aria-labelledby="general-applications-title">
-        <div className="admin-panel-heading">
-          <div>
-            <span className="admin-eyebrow">Corporate hiring</span>
-            <h3 id="general-applications-title">General Career Applications</h3>
-          </div>
-          <StatusBadge value={`${filteredGeneralApps.length} candidates`} />
-        </div>
-        <div className="admin-table-wrapper">
-          {filteredGeneralApps.length === 0 ? (
-            <EmptyState
-              icon={Briefcase}
-              title="No general applications"
-              message="General career applications matching the current filter will appear here."
-            />
-          ) : (
-            <table className="admin-table">
-              <thead>
-                <tr>
-                  <th>Candidate</th>
-                  <th>Target Role</th>
-                  <th>Contact</th>
-                  <th>Applied</th>
-                  <th>Resume</th>
-                  <th>Chat</th>
-                  <th>Status</th>
-                </tr>
-              </thead>
-              <tbody>
-                {visibleGeneralApps.map((app, idx) => (
-                  <tr key={`general-${app.id}-${app.userId || ''}-${idx}`}>
-                    <td><strong>{app.candidateName}</strong></td>
-                    <td>{app.jobTitle}</td>
-                    <td>
-                      <span>{app.email}</span>
-                      <small>{app.phone}</small>
-                    </td>
-                    <td>{app.appliedDate || 'N/A'}</td>
-                    <td>
-                      {app.resumeUrl ? (
-                        <a className="admin-link-action" href={app.resumeUrl} target="_blank" rel="noreferrer">
-                          <FileText size={14} aria-hidden="true" />
-                          Resume
-                        </a>
-                      ) : (
-                        <span className="admin-muted">No file</span>
-                      )}
-                    </td>
-                    <td>
-                      <button type="button" className="admin-inline-action neutral" onClick={() => setActiveChatAppId(app.id)}>
-                        <MessageSquare size={14} aria-hidden="true" />
-                        Chat
-                      </button>
-                    </td>
-                    <td>
-                      <div className="admin-role-control">
-                        <SortDropdown
-                          fullWidth
-                          value={app.status || 'Applied'}
-                          disabled={actionLoading === `app-${app.id}`}
-                          onChange={(status) => handleUpdateAppStatus(app.id, status)}
-                          options={APPLICATION_STATUS_OPTIONS}
-                          label="Status"
-                          ariaLabel="Choose application status"
-                          triggerAriaLabel={`Application status for ${app.candidateName || app.email || app.id}`}
-                          icon={Briefcase}
-                        />
-                        {actionLoading === `app-${app.id}` && (
-                          <Loader className="spin" size={15} aria-hidden="true" />
-                        )}
-                      </div>
-                    </td>
+        {filteredRiderApps.length === 0 ? (
+          <EmptyState
+            icon={UserCheck}
+            title={riderSearch ? 'No matching rider applications' : 'No rider applications'}
+            message={riderSearch ? 'Adjust your search query to find a matching applicant.' : 'Delivery rider applications will appear here.'}
+          />
+        ) : (
+          <>
+            <div className="admin-table-scroll">
+              <table className="admin-table">
+                <thead>
+                  <tr>
+                    <th>Candidate</th>
+                    <th>Contact</th>
+                    <th>Applied</th>
+                    <th>Resume</th>
+                    <th>Chat</th>
+                    <th>Status</th>
+                    <th>Rider Status</th>
+                    <th>Decision</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          )}
-        </div>
-        {hasMoreGeneralApps && (
-          <LoadMoreButton onClick={() => setVisibleGeneralAppCount((count) => count + ADMIN_LIST_PAGE_SIZE)}>
-            Load more applications ({filteredGeneralApps.length - visibleGeneralAppCount} left)
-          </LoadMoreButton>
+                </thead>
+                <tbody>
+                  {visibleRiderApps.map((app, idx) => (
+                    <RiderApplicationRow
+                      key={`rider-${app.id}-${app.userId || ''}-${idx}`}
+                      app={app}
+                      actionLoading={actionLoading}
+                      onChat={setActiveChatAppId}
+                      onUpdateStatus={handleUpdateAppStatus}
+                      onUpdateRiderStatus={handleUpdateRiderStatus}
+                    />
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <div className="admin-table-footer">
+              <span>Showing <strong>{visibleRiderApps.length}</strong> of <strong>{filteredRiderApps.length}</strong> entries</span>
+              {riderAppTotalPages > 1 && (
+                <Pagination6
+                  page={riderAppPage}
+                  totalPages={riderAppTotalPages}
+                  onPageChange={setRiderAppPage}
+                />
+              )}
+            </div>
+          </>
         )}
-      </section>
+      </div>
 
-      <section className="admin-panel" aria-labelledby="manage-jobs-title" style={{ marginTop: '24px' }}>
-        <div className="admin-panel-heading">
-          <div>
-            <span className="admin-eyebrow">Job Openings</span>
-            <h3 id="manage-jobs-title">Manage Job Openings</h3>
-          </div>
-          <StatusBadge value={`${(data.jobs || []).length} positions`} />
-        </div>
-        <div className="admin-table-wrapper">
-          {(!data.jobs || data.jobs.length === 0) ? (
-            <EmptyState
-              icon={Briefcase}
-              title="No jobs published"
-              message="Job postings will appear here once created."
+      <div className="admin-table-panel" aria-labelledby="general-applications-title" style={{ marginTop: '24px' }}>
+        <div className="admin-table-header-top">
+          <div className="admin-table-left-title-group">
+            <h3 className="admin-table-title" id="general-applications-title">General Career Applications</h3>
+            <AnimatedSearchBar
+              placeholder="Search applications..."
+              value={generalSearch}
+              onSearch={(val) => setGeneralSearch(typeof val === 'string' ? val : val?.target?.value || '')}
             />
-          ) : (
-            <table className="admin-table">
-              <thead>
-                <tr>
-                  <th>Job Title</th>
-                  <th>Department</th>
-                  <th>Location</th>
-                  <th>Status</th>
-                  <th style={{ textAlign: 'right' }}>Actions</th>
-                </tr>
-              </thead>
-              <tbody>
-                {data.jobs.map((job) => (
-                  <tr key={`job-${job.id}`}>
-                    <td><strong>{job.title}</strong></td>
-                    <td>{job.department}</td>
-                    <td>{job.location}</td>
-                    <td>
-                      <span className={`status-badge ${job.closed ? 'rejected' : 'applied'}`}>
-                        {job.closed ? 'Closed' : 'Open'}
-                      </span>
-                    </td>
-                    <td style={{ textAlign: 'right' }}>
-                      <button
-                        type="button"
-                        className={`admin-inline-action ${job.closed ? 'neutral' : 'danger'}`}
-                        disabled={actionLoading === `job-${job.id}`}
-                        onClick={() => handleToggleJobStatus(job.id, job.closed)}
-                        style={{ padding: '6px 12px', fontSize: '0.85rem' }}
-                      >
-                        {actionLoading === `job-${job.id}` ? (
-                          <Loader className="spin" size={14} />
-                        ) : job.closed ? (
-                          'Open Position'
+          </div>
+          <div className="admin-table-right-group">
+            <StatusBadge value={`${filteredGeneralApps.length} candidates`} />
+          </div>
+        </div>
+
+        {filteredGeneralApps.length === 0 ? (
+          <EmptyState
+            icon={Briefcase}
+            title={generalSearch ? 'No matching general applications' : 'No general applications'}
+            message={generalSearch ? 'Adjust your search query to find a matching candidate.' : 'General career applications will appear here.'}
+          />
+        ) : (
+          <>
+            <div className="admin-table-scroll">
+              <table className="admin-table">
+                <thead>
+                  <tr>
+                    <th>Candidate</th>
+                    <th>Target Role</th>
+                    <th>Contact</th>
+                    <th>Applied</th>
+                    <th>Resume</th>
+                    <th>Chat</th>
+                    <th>Status</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {visibleGeneralApps.map((app, idx) => (
+                    <tr key={`general-${app.id}-${app.userId || ''}-${idx}`}>
+                      <td className="admin-table-td-overview">
+                        <div className="admin-overview-cell">
+                          <Avatar name={app.candidateName} size="sm" />
+                          <div className="admin-overview-info">
+                            <strong>{app.candidateName}</strong>
+                            <span>{app.email}</span>
+                          </div>
+                        </div>
+                      </td>
+                      <td>{app.jobTitle}</td>
+                      <td>
+                        <span>{app.email}</span>
+                        <small>{app.phone}</small>
+                      </td>
+                      <td>{app.appliedDate || 'N/A'}</td>
+                      <td>
+                        {app.resumeUrl ? (
+                          <a className="admin-link-action" href={app.resumeUrl} target="_blank" rel="noreferrer">
+                            <FileText size={14} aria-hidden="true" />
+                            Resume
+                          </a>
                         ) : (
-                          'Close Position'
+                          <span className="admin-muted">No file</span>
                         )}
-                      </button>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          )}
+                      </td>
+                      <td>
+                        <button type="button" className="admin-inline-action neutral" onClick={() => setActiveChatAppId(app.id)}>
+                          <MessageSquare size={14} aria-hidden="true" />
+                          Chat
+                        </button>
+                      </td>
+                      <td>
+                        <div className="admin-role-control">
+                          <SortDropdown
+                            fullWidth
+                            value={app.status || 'Applied'}
+                            disabled={actionLoading === `app-${app.id}`}
+                            onChange={(status) => handleUpdateAppStatus(app.id, status)}
+                            options={APPLICATION_STATUS_OPTIONS}
+                            label="Status"
+                            ariaLabel="Choose application status"
+                            triggerAriaLabel={`Application status for ${app.candidateName || app.email || app.id}`}
+                            icon={Briefcase}
+                          />
+                          {actionLoading === `app-${app.id}` && (
+                            <Loader className="spin" size={15} aria-hidden="true" />
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <div className="admin-table-footer">
+              <span>Showing <strong>{visibleGeneralApps.length}</strong> of <strong>{filteredGeneralApps.length}</strong> entries</span>
+              {generalAppTotalPages > 1 && (
+                <Pagination6
+                  page={generalAppPage}
+                  totalPages={generalAppTotalPages}
+                  onPageChange={setGeneralAppPage}
+                />
+              )}
+            </div>
+          </>
+        )}
+      </div>
+
+      <div className="admin-table-panel" aria-labelledby="manage-jobs-title" style={{ marginTop: '24px' }}>
+        <div className="admin-table-header-top">
+          <div className="admin-table-left-title-group">
+            <h3 className="admin-table-title" id="manage-jobs-title">Manage Job Openings</h3>
+            <AnimatedSearchBar
+              placeholder="Search jobs..."
+              value={jobSearch}
+              onSearch={(val) => setJobSearch(typeof val === 'string' ? val : val?.target?.value || '')}
+            />
+          </div>
+          <div className="admin-table-right-group">
+            <StatusBadge value={`${filteredJobs.length} positions`} />
+          </div>
         </div>
-      </section>
+
+        {filteredJobs.length === 0 ? (
+          <EmptyState
+            icon={Briefcase}
+            title={jobSearch ? 'No matching jobs' : 'No jobs published'}
+            message={jobSearch ? 'Adjust your search query to find a matching position.' : 'Job postings will appear here once created.'}
+          />
+        ) : (
+          <>
+            <div className="admin-table-scroll">
+              <table className="admin-table">
+                <thead>
+                  <tr>
+                    <th>Job Title</th>
+                    <th>Department</th>
+                    <th>Location</th>
+                    <th>Status</th>
+                    <th className="text-right">Actions</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {visibleJobs.map((job) => (
+                    <tr key={`job-${job.id}`}>
+                      <td className="admin-table-td-overview">
+                        <div className="admin-overview-cell">
+                          <div className="admin-job-icon-box">
+                            <Briefcase size={16} />
+                          </div>
+                          <div className="admin-overview-info">
+                            <strong>{job.title}</strong>
+                            <span>{job.department} • {job.location}</span>
+                          </div>
+                        </div>
+                      </td>
+                      <td>{job.department}</td>
+                      <td>{job.location}</td>
+                      <td>
+                        <span className={`status-badge ${job.closed ? 'rejected' : 'applied'}`}>
+                          {job.closed ? 'Closed' : 'Open'}
+                        </span>
+                      </td>
+                      <td className="text-right">
+                        <button
+                          type="button"
+                          className={`admin-inline-action ${job.closed ? 'neutral' : 'danger'}`}
+                          disabled={actionLoading === `job-${job.id}`}
+                          onClick={() => handleToggleJobStatus(job.id, job.closed)}
+                          style={{ padding: '6px 12px', fontSize: '0.85rem' }}
+                        >
+                          {actionLoading === `job-${job.id}` ? (
+                            <Loader className="spin" size={14} />
+                          ) : job.closed ? (
+                            'Open Position'
+                          ) : (
+                            'Close Position'
+                          )}
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <div className="admin-table-footer">
+              <span>Showing <strong>{visibleJobs.length}</strong> of <strong>{filteredJobs.length}</strong> entries</span>
+              {jobTotalPages > 1 && (
+                <Pagination6
+                  page={jobPage}
+                  totalPages={jobTotalPages}
+                  onPageChange={setJobPage}
+                />
+              )}
+            </div>
+          </>
+        )}
+      </div>
     </div>
   );
 
@@ -1546,8 +1686,7 @@ const SuperAdminDashboard = () => {
 
       {anomaliesLoading ? (
         <div className="admin-panel admin-loading-panel">
-          <Loader className="spin" size={30} aria-hidden="true" />
-          <p>Scanning account-location anomalies...</p>
+          <ZingBiteInlineLoader logoSize={38} message="Scanning account-location anomalies..." minHeight="160px" />
         </div>
       ) : anomalies.length === 0 ? (
         <EmptyState
@@ -1606,11 +1745,10 @@ const SuperAdminDashboard = () => {
   if (authLoading || loading) {
     return (
       <div className="admin-portal admin-state-screen">
-        <div className="admin-state-card">
-          <Loader className="spin" size={34} aria-hidden="true" />
-          <h2>Loading admin command center</h2>
-          <p>Preparing live operations data.</p>
-        </div>
+        <ZingBiteInlineLoader
+          title="Loading admin command center"
+          message="Preparing live operations data."
+        />
       </div>
     );
   }

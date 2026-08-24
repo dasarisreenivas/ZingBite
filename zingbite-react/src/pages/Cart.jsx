@@ -1,4 +1,4 @@
-import { useContext, useEffect, useMemo, useState } from 'react';
+import { useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import axios from 'axios';
 import { useCart } from '../context/CartContext';
@@ -21,6 +21,7 @@ import {
   UtensilsCrossed
 } from 'lucide-react';
 import { QuantityStepper } from '../components/ui';
+import useSSE from '../hooks/useSSE';
 
 const DEFAULT_DISH_IMAGE = 'https://images.unsplash.com/photo-1546069901-ba9599a7e63c?q=80&w=1200&auto=format&fit=crop';
 const EMPTY_CART_IMAGE = 'https://images.unsplash.com/photo-1565299507177-b0ac66763828?q=80&w=1200&auto=format&fit=crop';
@@ -871,6 +872,116 @@ const cartStyles = `
     }
 
   }
+
+  /* ── Cart Stock & Approval Warning / Actions ── */
+  .cart-stock-approval-box {
+    margin-top: 10px;
+    padding: 10px 12px;
+    border-radius: 8px;
+    background: rgba(234, 88, 12, 0.07);
+    border: 1px solid rgba(234, 88, 12, 0.22);
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    animation: fadeInReqBox 0.25s ease-out;
+  }
+
+  @keyframes fadeInReqBox {
+    from { opacity: 0; transform: translateY(-4px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  .cart-stock-warning-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+
+  .cart-available-tag {
+    font-size: 0.76rem;
+    font-weight: 700;
+    color: var(--text-secondary);
+    background: var(--surface-card);
+    border: 1px solid var(--border-medium);
+    padding: 2px 8px;
+    border-radius: 6px;
+  }
+
+  .cart-additional-warning {
+    font-size: 0.80rem;
+    font-weight: 700;
+    color: #ea580c;
+  }
+
+  .cart-request-action-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .cart-request-approval-btn {
+    min-height: 36px;
+    padding: 6px 16px;
+    font-size: 0.82rem;
+    font-weight: 800;
+    color: #ffffff;
+    background: #ea580c;
+    border: none;
+    border-radius: 6px;
+    cursor: pointer;
+    transition: all 0.22s ease;
+    box-shadow: 0 2px 8px rgba(234, 88, 12, 0.25);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+  }
+
+  .cart-request-approval-btn:hover:not(:disabled) {
+    background: #c2410c;
+    transform: scale(1.02);
+  }
+
+  .cart-request-approval-btn.is-sending {
+    opacity: 0.8;
+    cursor: wait;
+  }
+
+  .cart-request-approval-btn.is-sent {
+    background: #16a34a;
+    box-shadow: 0 2px 8px rgba(22, 163, 74, 0.25);
+    cursor: default;
+  }
+
+  .cart-request-status-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 0.80rem;
+    font-weight: 700;
+    padding: 4px 10px;
+    border-radius: 6px;
+  }
+
+  .cart-request-status-pill.is-pending {
+    background: rgba(234, 88, 12, 0.12);
+    color: #c2410c;
+    border: 1px solid rgba(234, 88, 12, 0.3);
+  }
+
+  .cart-request-status-pill.is-approved {
+    background: rgba(22, 163, 74, 0.12);
+    color: #16a34a;
+    border: 1px solid rgba(22, 163, 74, 0.3);
+  }
+
+  .cart-request-status-pill.is-rejected {
+    background: rgba(220, 38, 38, 0.12);
+    color: #dc2626;
+    border: 1px solid rgba(220, 38, 38, 0.3);
+  }
 `;
 
 const Cart = () => {
@@ -883,8 +994,54 @@ const Cart = () => {
   const [aiSuggestion, setAiSuggestion] = useState(null);
   const [isSplitting, setIsSplitting] = useState(false);
   const [splitCount, setSplitCount] = useState(2);
+  const [stockRequests, setStockRequests] = useState({});
+  const [requestingItemIds, setRequestingItemIds] = useState({});
+  const [liveStockMap, setLiveStockMap] = useState({});
 
   const items = useMemo(() => getCartItems(cart), [cart]);
+
+  useEffect(() => {
+    if (!items || items.length === 0) return;
+    const restId = items[0]?.restaurantId || items[0]?.restaurant_id || cart?.restaurantId;
+    if (!restId) return;
+
+    const fetchMenuStock = async () => {
+      try {
+        const res = await axios.get(`/api/menu?restaurantId=${restId}`);
+        const menuItems = res.data?.menu || res.data || [];
+        if (Array.isArray(menuItems)) {
+          const map = {};
+          for (const m of menuItems) {
+            const mId = m.menuId || m.itemId || m.id;
+            if (mId && m.quantity !== undefined && m.quantity !== null) {
+              map[mId] = Number(m.quantity);
+            }
+          }
+          setLiveStockMap(prev => ({ ...prev, ...map }));
+        }
+      } catch (err) {
+        // silent fallback
+      }
+    };
+    fetchMenuStock();
+  }, [items, cart?.restaurantId]);
+
+  const getAvailableStockForItem = useCallback((item) => {
+    const itemId = getItemId(item);
+    if (liveStockMap[itemId] !== undefined && liveStockMap[itemId] !== null) {
+      return Number(liveStockMap[itemId]);
+    }
+    if (item.availableQuantity !== undefined && item.availableQuantity !== null && item.availableQuantity >= 0) {
+      return Number(item.availableQuantity);
+    }
+    if (item.quantityInStock !== undefined && item.quantityInStock !== null && item.quantityInStock >= 0) {
+      return Number(item.quantityInStock);
+    }
+    if (item.stock !== undefined && item.stock !== null && item.stock >= 0) {
+      return Number(item.stock);
+    }
+    return Infinity;
+  }, [liveStockMap]);
   const itemSignature = useMemo(() => (
     items.map(item => `${getItemId(item)}:${item.quantity}:${item.price}`).join('|')
   ), [items]);
@@ -902,6 +1059,93 @@ const Cart = () => {
   const splitShare = total / Math.max(2, splitCount);
   const subtotalMarkerRemaining = Math.max(0, SUBTOTAL_MARKER - subtotal);
   const subtotalMarkerProgress = Math.min(100, (subtotal / SUBTOTAL_MARKER) * 100);
+
+  useEffect(() => {
+    if (!user) return;
+    const fetchStockRequests = async () => {
+      try {
+        const res = await axios.get('/api/stock-requests');
+        if (res.data?.requests) {
+          const map = {};
+          for (const r of res.data.requests) {
+            if (r.status === 'PENDING' || r.status === 'APPROVED') {
+              if (!map[r.menuItemId] || map[r.menuItemId].id < r.id) {
+                map[r.menuItemId] = r;
+              }
+            }
+          }
+          setStockRequests(map);
+        }
+      } catch (err) {
+        // silent fallback
+      }
+    };
+    fetchStockRequests();
+  }, [user]);
+
+  const ssePath = useMemo(() => {
+    if (!user) return null;
+    return window.location.pathname.startsWith('/zingbite')
+      ? `/zingbite/api/stream?topic=user_orders`
+      : `/api/stream?topic=user_orders`;
+  }, [user]);
+
+  useSSE(ssePath, (event) => {
+    try {
+      const payload = JSON.parse(event.data);
+      if (payload?.event === 'stock_request_updated') {
+        setStockRequests(prev => ({
+          ...prev,
+          [payload.menuItemId]: {
+            ...(prev[payload.menuItemId] || {}),
+            id: payload.requestId,
+            status: payload.status,
+            menuItemId: payload.menuItemId,
+            requestedQuantity: payload.requestedQuantity
+          }
+        }));
+      }
+    } catch (e) {
+      // ignore parsing errors
+    }
+  }, { enabled: !!user });
+
+  const handleRequestApproval = async (item) => {
+    const itemId = getItemId(item);
+    const quantity = Number(item.quantity || 1);
+
+    setRequestingItemIds(prev => ({ ...prev, [itemId]: 'SENDING' }));
+
+    try {
+      const res = await axios.post('/api/stock-requests', {
+        action: 'create',
+        menuItemId: itemId,
+        requestedQuantity: quantity
+      });
+
+      setRequestingItemIds(prev => ({ ...prev, [itemId]: 'SENT' }));
+      if (res.data?.stockRequest) {
+        const reqData = res.data.stockRequest;
+        setStockRequests(prev => ({
+          ...prev,
+          [itemId]: reqData
+        }));
+      }
+      setTimeout(() => {
+        setRequestingItemIds(prev => {
+          const next = { ...prev };
+          delete next[itemId];
+          return next;
+        });
+      }, 1400);
+    } catch (err) {
+      setRequestingItemIds(prev => {
+        const next = { ...prev };
+        delete next[itemId];
+        return next;
+      });
+    }
+  };
 
   useEffect(() => {
     let ignore = false;
@@ -963,7 +1207,21 @@ const Cart = () => {
     return true;
   };
 
+  const hasUnapprovedStockRequests = useMemo(() => {
+    return items.some(item => {
+      const itemId = getItemId(item);
+      const quantity = Number(item.quantity || 1);
+      const availableStock = getAvailableStockForItem(item);
+      if (Number.isFinite(availableStock) && quantity > availableStock && availableStock >= 0) {
+        const req = stockRequests[itemId];
+        return !req || req.status !== 'APPROVED' || Number(req.requestedQuantity) < quantity;
+      }
+      return false;
+    });
+  }, [items, stockRequests, getAvailableStockForItem]);
+
   const handleCheckout = () => {
+    if (hasUnapprovedStockRequests) return;
     navigate(user ? '/checkout' : '/login?redirect=/checkout');
   };
 
@@ -1078,6 +1336,40 @@ const Cart = () => {
                 const price = Number(item.price || 0);
                 const lineTotal = price * quantity;
 
+                const availableStock = getAvailableStockForItem(item);
+                const isExceedingStock = Number.isFinite(availableStock) && quantity > availableStock && availableStock >= 0;
+                const additionalQty = isExceedingStock ? quantity - availableStock : 0;
+                const currentRequest = stockRequests[itemId];
+
+                let requestStatus = requestingItemIds[itemId];
+                if (!requestStatus) {
+                  if (!isExceedingStock) {
+                    requestStatus = 'NOT_REQUIRED';
+                  } else if (!currentRequest) {
+                    requestStatus = 'REQUIRES_APPROVAL';
+                  } else if (currentRequest.status === 'APPROVED') {
+                    if (Number(currentRequest.requestedQuantity) >= quantity) {
+                      requestStatus = 'APPROVED';
+                    } else {
+                      requestStatus = 'REQUIRES_APPROVAL';
+                    }
+                  } else if (currentRequest.status === 'PENDING') {
+                    if (Number(currentRequest.requestedQuantity) === quantity) {
+                      requestStatus = 'PENDING';
+                    } else {
+                      requestStatus = 'REQUIRES_APPROVAL';
+                    }
+                  } else if (currentRequest.status === 'REJECTED') {
+                    if (Number(currentRequest.requestedQuantity) === quantity) {
+                      requestStatus = 'REJECTED';
+                    } else {
+                      requestStatus = 'REQUIRES_APPROVAL';
+                    }
+                  } else {
+                    requestStatus = 'REQUIRES_APPROVAL';
+                  }
+                }
+
                 return (
                   <article key={itemId || itemName} className="cart-line-item">
                     <div className="cart-item-media">
@@ -1106,17 +1398,97 @@ const Cart = () => {
                           min={0}
                           max={200}
                           label={`quantity for ${itemName}`}
-                          onChange={(nextQuantity) => updateQuantity(itemId, nextQuantity)}
+                          onChange={(nextQuantity) => {
+                            updateQuantity(itemId, nextQuantity);
+                            if (nextQuantity <= availableStock) {
+                              setStockRequests(prev => {
+                                if (prev[itemId]?.status === 'REJECTED') {
+                                  const next = { ...prev };
+                                  delete next[itemId];
+                                  return next;
+                                }
+                                return prev;
+                              });
+                            }
+                          }}
                         />
                         <button
                           type="button"
                           className="cart-remove-btn"
-                          onClick={() => removeFromCart(itemId)}
+                          onClick={() => {
+                            removeFromCart(itemId);
+                            setStockRequests(prev => {
+                              const next = { ...prev };
+                              delete next[itemId];
+                              return next;
+                            });
+                          }}
                         >
                           <Trash2 size={14} />
                           Remove
                         </button>
                       </div>
+
+                      {isExceedingStock && (
+                        <div className="cart-stock-approval-box">
+                          <div className="cart-stock-warning-row">
+                            <span className="cart-available-tag">{availableStock} available</span>
+                            <span className="cart-additional-warning">
+                              ⚠ {additionalQty} additional item{additionalQty > 1 ? 's require' : ' requires'} restaurant approval
+                            </span>
+                          </div>
+
+                          <div className="cart-request-action-row">
+                            {requestStatus === 'REQUIRES_APPROVAL' && (
+                              <button
+                                type="button"
+                                className="cart-request-approval-btn"
+                                onClick={() => handleRequestApproval(item)}
+                              >
+                                Request Restaurant Approval
+                              </button>
+                            )}
+
+                            {requestStatus === 'SENDING' && (
+                              <button type="button" className="cart-request-approval-btn is-sending" disabled>
+                                Sending Request...
+                              </button>
+                            )}
+
+                            {requestStatus === 'SENT' && (
+                              <button type="button" className="cart-request-approval-btn is-sent" disabled>
+                                Request Sent ✓
+                              </button>
+                            )}
+
+                            {requestStatus === 'PENDING' && (
+                              <div className="cart-request-status-pill is-pending">
+                                <span>⏳ Pending Admin Approval</span>
+                              </div>
+                            )}
+
+                            {requestStatus === 'APPROVED' && (
+                              <div className="cart-request-status-pill is-approved">
+                                <span>✓ Request Approved</span>
+                              </div>
+                            )}
+
+                            {requestStatus === 'REJECTED' && (
+                              <div className="cart-request-status-pill is-rejected" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '10px', flexWrap: 'wrap' }}>
+                                <span>Restaurant declined previous request for {currentRequest?.requestedQuantity || quantity} portions. Reduce to {availableStock}, or:</span>
+                                <button
+                                  type="button"
+                                  className="cart-request-approval-btn"
+                                  style={{ padding: '4px 10px', fontSize: '0.80rem' }}
+                                  onClick={() => handleRequestApproval(item)}
+                                >
+                                  Request Again
+                                </button>
+                              </div>
+                            )}
+                          </div>
+                        </div>
+                      )}
                     </div>
 
                     <div className="cart-line-total">
@@ -1291,8 +1663,14 @@ const Cart = () => {
                 </div>
               </div>
 
-              <button type="button" className="cart-checkout-btn" onClick={handleCheckout}>
-                <span>{user ? 'Proceed to pay' : 'Login to proceed'}</span>
+              <button
+                type="button"
+                className={`cart-checkout-btn ${hasUnapprovedStockRequests ? 'is-disabled' : ''}`}
+                disabled={hasUnapprovedStockRequests}
+                onClick={handleCheckout}
+                title={hasUnapprovedStockRequests ? 'Please wait for restaurant approval or adjust quantities to available stock' : 'Proceed to checkout'}
+              >
+                <span>{hasUnapprovedStockRequests ? 'Pending Approval' : user ? 'Proceed to pay' : 'Login to proceed'}</span>
                 <strong>
                   &#8377;{formatMoney(total)}
                   <ChevronRight size={18} />

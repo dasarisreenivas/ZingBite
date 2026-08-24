@@ -261,10 +261,13 @@ public class MenuServlet extends HttpServlet {
         json.addProperty("menuName", item.getMenuName());
         json.addProperty("price", item.getPrice());
         json.addProperty("description", item.getDescription());
-        json.addProperty("isAvailable", item.isAvailable());
+        json.addProperty("isAvailable", item.isAvailable() && item.getQuantity() > 0);
+        json.addProperty("quantity", item.getQuantity());
+        json.addProperty("serves", item.getServes());
         json.addProperty("imagePath", item.getImagePath());
         json.addProperty("type", item.getType());
         json.addProperty("itemType", item.getItemType());
+        json.addProperty("foodType", item.getFoodType());
         json.addProperty("deliveryTime", item.getPreparationTime());
         json.addProperty("orderCount", orderCount);
         json.addProperty("popularity", maxOrderCount > 0 ? Math.round(orderCount * 100.0 / maxOrderCount) : 0);

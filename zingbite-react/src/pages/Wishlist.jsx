@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { createPortal } from 'react-dom';
 import {
   AlertCircle,
+  Building2,
   ChevronRight,
   Heart,
   Plus,
@@ -19,7 +20,8 @@ import {
 import { useWishlist } from '../context/WishlistContext';
 import { useCart } from '../context/CartContext';
 import SortDropdown from '../components/SortDropdown';
-import { QuantityStepper } from '../components/ui';
+import { QuantityStepper, ClickSpark } from '../components/ui';
+import RestaurantCard from '../components/restaurant/RestaurantCard';
 import { getMenuItemDisplayText, isVegDish } from '../utils/menuDisplay';
 import { WISHLIST_SORT_OPTIONS } from '../constants/sortOptions';
 import '../styles/wishlist.css';
@@ -47,8 +49,18 @@ const getRestaurantName = (item = {}) => (
 const isItemAvailable = (item = {}) => item.isAvailable !== false && item.available !== false;
 
 const Wishlist = () => {
-  const { wishlist, toggleWishlist, loading, wishlistError, fetchWishlist } = useWishlist();
+  const {
+    wishlist = [],
+    favoriteRestaurants = [],
+    toggleWishlist,
+    toggleRestaurantWishlist,
+    loading,
+    wishlistError,
+    fetchWishlist
+  } = useWishlist();
+
   const { cart, addToCart, updateQuantity, conflictPopup, clearAndAdd, setConflictPopup } = useCart();
+  const [activeTab, setActiveTab] = useState('all'); // 'all' | 'dishes' | 'restaurants'
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState('all');
   const [sort, setSort] = useState('recent');
@@ -94,7 +106,6 @@ const Wishlist = () => {
   const vegCount = enrichedItems.filter(item => item.isVeg).length;
   const cartSavedCount = enrichedItems.filter(item => item.quantity > 0).length;
   const savedValue = enrichedItems.reduce((sum, item) => sum + item.price, 0);
-  const restaurantCount = new Set(enrichedItems.map(item => item.restaurantName)).size;
 
   const filterOptions = [
     { id: 'all', label: 'All', count: enrichedItems.length },
@@ -104,6 +115,7 @@ const Wishlist = () => {
     { id: 'cart', label: 'In cart', count: cartSavedCount }
   ];
 
+  // Filtered dishes
   const filteredItems = useMemo(() => {
     const needle = query.trim().toLowerCase();
     const nextItems = enrichedItems.filter((entry) => {
@@ -125,6 +137,46 @@ const Wishlist = () => {
     });
   }, [enrichedItems, filter, query, sort]);
 
+  // Filtered favorite restaurants matching the active filters
+  const filteredRestaurants = useMemo(() => {
+    const needle = query.trim().toLowerCase();
+    let list = favoriteRestaurants;
+
+    if (filter === 'available') {
+      list = list.filter(r => r.isOpen !== false);
+    } else if (filter === 'veg') {
+      list = list.filter(r => {
+        const text = `${r.cusineType || ''} ${r.cuisine || ''} ${r.restaurantName || ''}`.toLowerCase();
+        return text.includes('veg') || text.includes('pure veg') || text.includes('south indian');
+      });
+    } else if (filter === 'nonVeg') {
+      list = list.filter(r => {
+        const text = `${r.cusineType || ''} ${r.cuisine || ''} ${r.restaurantName || ''}`.toLowerCase();
+        return text.includes('biryani') || text.includes('chicken') || text.includes('meat') || !text.includes('pure veg');
+      });
+    }
+
+    if (needle) {
+      list = list.filter((rest) => {
+        const name = rest.restaurantName || rest.name || '';
+        const cuisine = rest.cusineType || rest.cuisine || '';
+        const desc = rest.description || rest.tagline || '';
+        const addr = rest.address || '';
+        return `${name} ${cuisine} ${desc} ${addr}`.toLowerCase().includes(needle);
+      });
+    }
+
+    return [...list].sort((a, b) => {
+      if (sort === 'name') {
+        const nameA = a.restaurantName || a.name || '';
+        const nameB = b.restaurantName || b.name || '';
+        return nameA.localeCompare(nameB);
+      }
+      return 0;
+    });
+  }, [favoriteRestaurants, filter, query, sort]);
+
+  const totalSaves = wishlist.length + favoriteRestaurants.length;
   const hasActiveFilters = query.trim() || filter !== 'all' || sort !== 'recent';
 
   const resetFilters = () => {
@@ -148,12 +200,16 @@ const Wishlist = () => {
       <div className="wishlist-title-block">
         <span className="wishlist-kicker">
           <Heart size={16} fill="currentColor" />
-          Saved tastes
+          Saved Collections
         </span>
-        <h1>Wishlist</h1>
-        <p>Keep your favorite dishes close, compare them quickly, and send cravings straight to cart.</p>
+        <h1>Your Wishlist</h1>
+        <p>Keep your favorite dishes and top restaurants close, compare them quickly, and order cravings with a tap.</p>
       </div>
       <div className="wishlist-toolbar-actions">
+        <Link className="wishlist-link-btn secondary" to="/restaurants">
+          <Building2 size={18} />
+          Explore restaurants
+        </Link>
         <Link className="wishlist-link-btn secondary" to="/">
           <ShoppingBag size={18} />
           Browse menu
@@ -165,6 +221,49 @@ const Wishlist = () => {
         </Link>
       </div>
     </section>
+  );
+
+  const renderTabBar = () => (
+    <nav className="wishlist-tab-bar" aria-label="Wishlist sections">
+      <ClickSpark sparkColor="#F7374F" sparkSize={10} sparkRadius={15} sparkCount={8} duration={400}>
+        <button
+          type="button"
+          className={`wishlist-tab-btn ${activeTab === 'all' ? 'active' : ''}`}
+          onClick={() => setActiveTab('all')}
+          aria-selected={activeTab === 'all'}
+        >
+          <Sparkles size={16} />
+          <span>All Saves</span>
+          <span className="tab-pill">{totalSaves}</span>
+        </button>
+      </ClickSpark>
+
+      <ClickSpark sparkColor="#F7374F" sparkSize={10} sparkRadius={15} sparkCount={8} duration={400}>
+        <button
+          type="button"
+          className={`wishlist-tab-btn ${activeTab === 'dishes' ? 'active' : ''}`}
+          onClick={() => setActiveTab('dishes')}
+          aria-selected={activeTab === 'dishes'}
+        >
+          <Utensils size={16} />
+          <span>Favorite Dishes</span>
+          <span className="tab-pill">{wishlist.length}</span>
+        </button>
+      </ClickSpark>
+
+      <ClickSpark sparkColor="#F7374F" sparkSize={10} sparkRadius={15} sparkCount={8} duration={400}>
+        <button
+          type="button"
+          className={`wishlist-tab-btn ${activeTab === 'restaurants' ? 'active' : ''}`}
+          onClick={() => setActiveTab('restaurants')}
+          aria-selected={activeTab === 'restaurants'}
+        >
+          <Building2 size={16} />
+          <span>Favorite Restaurants</span>
+          <span className="tab-pill">{favoriteRestaurants.length}</span>
+        </button>
+      </ClickSpark>
+    </nav>
   );
 
   const renderError = () => wishlistError && (
@@ -209,12 +308,18 @@ const Wishlist = () => {
           Ready for your first save
         </span>
         <h2>Your wishlist is empty</h2>
-        <p>Save dishes from the menu and they will appear here with quick cart controls.</p>
-        <Link className="wishlist-link-btn primary" to="/">
-          <ShoppingBag size={18} />
-          Explore menu
-          <ChevronRight size={16} />
-        </Link>
+        <p>Save dishes from the menu or heart your favorite restaurants to view them all here.</p>
+        <div className="wishlist-empty-actions">
+          <Link className="wishlist-link-btn primary" to="/">
+            <ShoppingBag size={18} />
+            Explore menu
+            <ChevronRight size={16} />
+          </Link>
+          <Link className="wishlist-link-btn secondary" to="/restaurants">
+            <Building2 size={18} />
+            Discover restaurants
+          </Link>
+        </div>
       </div>
     </section>
   );
@@ -222,7 +327,7 @@ const Wishlist = () => {
   const renderNoMatches = () => (
     <div className="wishlist-no-matches">
       <Search size={30} />
-      <h3>No saved dishes match</h3>
+      <h3>No saved items match</h3>
       <p>Try a different search, filter, or sort option.</p>
       <button type="button" className="wishlist-ghost-btn" onClick={resetFilters}>
         <X size={16} />
@@ -231,7 +336,7 @@ const Wishlist = () => {
     </div>
   );
 
-  const renderCard = (entry) => (
+  const renderDishCard = (entry) => (
     <article className="wishlist-item-card" key={entry.itemId ?? `${entry.title}-${entry.index}`}>
       <div className="wishlist-item-media">
         <img
@@ -243,14 +348,24 @@ const Wishlist = () => {
             event.currentTarget.src = DEFAULT_DISH_IMAGE;
           }}
         />
-        <button
-          type="button"
-          className="wishlist-remove-btn"
-          onClick={() => toggleWishlist(entry.item)}
-          aria-label={`Remove ${entry.title} from wishlist`}
-        >
-          <Trash2 size={17} />
-        </button>
+        <div className="wishlist-remove-wrap">
+          <ClickSpark
+            sparkColor="#F7374F"
+            sparkSize={10}
+            sparkRadius={15}
+            sparkCount={8}
+            duration={400}
+          >
+            <button
+              type="button"
+              className="wishlist-remove-btn"
+              onClick={() => toggleWishlist(entry.item)}
+              aria-label={`Remove ${entry.title} from wishlist`}
+            >
+              <Trash2 size={17} />
+            </button>
+          </ClickSpark>
+        </div>
         {!entry.isAvailable && <span className="wishlist-soldout-badge">Sold out</span>}
       </div>
 
@@ -277,15 +392,23 @@ const Wishlist = () => {
         <div className="wishlist-item-footer">
           <strong><span>&#8377;</span>{formatPrice(entry.price)}</strong>
           {entry.quantity === 0 ? (
-            <button
-              type="button"
-              className="wishlist-add-btn"
-              disabled={!entry.isAvailable}
-              onClick={() => handleAddToCart(entry.itemId)}
+            <ClickSpark
+              sparkColor="#fff"
+              sparkSize={10}
+              sparkRadius={15}
+              sparkCount={8}
+              duration={400}
             >
-              <Plus size={16} />
-              {entry.isAvailable ? 'Add' : 'Unavailable'}
-            </button>
+              <button
+                type="button"
+                className="wishlist-add-btn"
+                disabled={!entry.isAvailable}
+                onClick={() => handleAddToCart(entry.itemId)}
+              >
+                <Plus size={16} />
+                {entry.isAvailable ? 'Add' : 'Unavailable'}
+              </button>
+            </ClickSpark>
           ) : (
             <QuantityStepper
               value={entry.quantity}
@@ -302,104 +425,189 @@ const Wishlist = () => {
     </article>
   );
 
+  const showDishes = activeTab === 'all' || activeTab === 'dishes';
+  const showRestaurants = activeTab === 'all' || activeTab === 'restaurants';
+
   return (
     <main className="wishlist-page page-enter">
       <div className="wishlist-shell">
         {renderHeader()}
         {renderError()}
 
-        {loading ? renderLoading() : wishlist.length === 0 ? renderEmpty() : (
+        {loading ? renderLoading() : totalSaves === 0 ? renderEmpty() : (
           <>
+            {/* Insights Banner */}
             <section className="wishlist-insight-strip" aria-label="Wishlist summary">
               <div>
                 <span>Saved dishes</span>
                 <strong>{wishlist.length}</strong>
               </div>
               <div>
-                <span>Available now</span>
+                <span>Favorite spots</span>
+                <strong>{favoriteRestaurants.length}</strong>
+              </div>
+              <div>
+                <span>Available dishes</span>
                 <strong>{availableCount}</strong>
               </div>
               <div>
-                <span>Kitchens</span>
-                <strong>{restaurantCount}</strong>
-              </div>
-              <div>
-                <span>Saved value</span>
+                <span>Saved dish value</span>
                 <strong><small>&#8377;</small>{formatPrice(savedValue)}</strong>
               </div>
             </section>
 
-            <section className="wishlist-workspace">
-              <aside className="wishlist-controls" aria-label="Wishlist controls">
-                <label className="wishlist-search-field">
-                  <Search size={18} />
-                  <input
-                    type="search"
-                    placeholder="Search saved dishes"
-                    value={query}
-                    onChange={event => setQuery(event.target.value)}
-                  />
-                  {query && (
-                    <button type="button" onClick={() => setQuery('')} aria-label="Clear search">
-                      <X size={15} />
+            {/* Section Segment Tabs */}
+            {renderTabBar()}
+
+            {/* Unified Filter & Search Workspace */}
+            <div className="wishlist-filter-bar">
+              <label className="wishlist-search-field global">
+                <Search size={18} />
+                <input
+                  type="search"
+                  placeholder="Search saved dishes or favorite restaurants..."
+                  value={query}
+                  onChange={event => setQuery(event.target.value)}
+                />
+                {query && (
+                  <button type="button" onClick={() => setQuery('')} aria-label="Clear search">
+                    <X size={15} />
+                  </button>
+                )}
+              </label>
+
+              <div className="wishlist-filter-chips filter-chip-group">
+                {filterOptions.map(option => (
+                  <ClickSpark key={option.id} sparkColor="#F7374F" sparkSize={8} sparkRadius={12} sparkCount={6}>
+                    <button
+                      type="button"
+                      className={`filter-chip ${filter === option.id ? 'active' : ''}`}
+                      aria-pressed={filter === option.id}
+                      onClick={() => setFilter(option.id)}
+                    >
+                      <span>{option.label}</span>
+                      <small>{option.count}</small>
+                    </button>
+                  </ClickSpark>
+                ))}
+              </div>
+
+              <div className="wishlist-sort-wrap">
+                <SortDropdown
+                  value={sort}
+                  onChange={setSort}
+                  options={WISHLIST_SORT_OPTIONS}
+                  label="Sort"
+                  ariaLabel="Sort wishlist items"
+                />
+              </div>
+
+              {hasActiveFilters && (
+                <button type="button" className="wishlist-ghost-btn reset-btn" onClick={resetFilters}>
+                  <X size={16} />
+                  Reset
+                </button>
+              )}
+            </div>
+
+            {/* 1. FAVORITE DISHES SECTION */}
+            {showDishes && (
+              <section className="wishlist-section-block">
+                <div className="wishlist-section-header">
+                  <div className="wishlist-section-title-wrap">
+                    <span className="wishlist-section-icon"><Utensils size={18} /></span>
+                    <h2>Favorite Dishes</h2>
+                    <span className="section-pill">{filteredItems.length}</span>
+                  </div>
+                  {activeTab === 'all' && (
+                    <button
+                      type="button"
+                      className="wishlist-view-all-link"
+                      onClick={() => setActiveTab('dishes')}
+                    >
+                      View only dishes <ChevronRight size={14} />
                     </button>
                   )}
-                </label>
-
-                <div className="wishlist-control-group">
-                  <div className="wishlist-control-heading">
-                    <SlidersHorizontal size={16} />
-                    Filter
-                  </div>
-                  <div className="wishlist-filter-list filter-chip-group filter-chip-group--stacked">
-                    {filterOptions.map(option => (
-                      <button
-                        key={option.id}
-                        type="button"
-                        className={`filter-chip ${filter === option.id ? 'active' : ''}`}
-                        aria-pressed={filter === option.id}
-                        onClick={() => setFilter(option.id)}
-                      >
-                        <span>{option.label}</span>
-                        <small>{option.count}</small>
-                      </button>
-                    ))}
-                  </div>
                 </div>
 
-                <div className="wishlist-sort-field">
-                  <SortDropdown
-                    value={sort}
-                    onChange={setSort}
-                    options={WISHLIST_SORT_OPTIONS}
-                    label="Sort"
-                    ariaLabel="Sort wishlist items"
-                    fullWidth
-                  />
-                </div>
-              </aside>
-
-              <section className="wishlist-results">
-                <div className="wishlist-results-head">
-                  <div>
-                    <span>{filteredItems.length} of {wishlist.length} saved</span>
-                    <h2>{filterOptions.find(option => option.id === filter)?.label || 'Saved dishes'}</h2>
+                {wishlist.length === 0 ? (
+                  <div className="wishlist-empty-card-mini">
+                    <Utensils size={28} />
+                    <h3>No favorite dishes saved yet</h3>
+                    <p>Browse the menu and heart your favorite food items to save them here.</p>
+                    <Link className="wishlist-link-btn primary" to="/">Explore menu</Link>
                   </div>
-                  {hasActiveFilters && (
+                ) : filteredItems.length === 0 ? (
+                  <div className="wishlist-no-matches">
+                    <Search size={30} />
+                    <h3>No saved dishes match current filters</h3>
+                    <p>Try clearing your search or switching to another filter chip.</p>
                     <button type="button" className="wishlist-ghost-btn" onClick={resetFilters}>
                       <X size={16} />
-                      Clear
+                      Clear filters
                     </button>
-                  )}
-                </div>
-
-                {filteredItems.length === 0 ? renderNoMatches() : (
+                  </div>
+                ) : (
                   <div className="wishlist-grid">
-                    {filteredItems.map(renderCard)}
+                    {filteredItems.map(renderDishCard)}
                   </div>
                 )}
               </section>
-            </section>
+            )}
+
+            {/* 2. FAVORITE RESTAURANTS SECTION */}
+            {showRestaurants && (
+              <section className="wishlist-section-block restaurants-block">
+                <div className="wishlist-section-header">
+                  <div className="wishlist-section-title-wrap">
+                    <span className="wishlist-section-icon"><Building2 size={18} /></span>
+                    <h2>Favorite Restaurants</h2>
+                    <span className="section-pill">{filteredRestaurants.length}</span>
+                  </div>
+                  {activeTab === 'all' && (
+                    <button
+                      type="button"
+                      className="wishlist-view-all-link"
+                      onClick={() => setActiveTab('restaurants')}
+                    >
+                      View only restaurants <ChevronRight size={14} />
+                    </button>
+                  )}
+                </div>
+
+                {favoriteRestaurants.length === 0 ? (
+                  <div className="wishlist-empty-card-mini">
+                    <Building2 size={28} />
+                    <h3>No favorite restaurants saved yet</h3>
+                    <p>Click the heart icon on any restaurant card to keep your top dining spots here.</p>
+                    <Link className="wishlist-link-btn primary" to="/restaurants">
+                      Discover restaurants
+                    </Link>
+                  </div>
+                ) : filteredRestaurants.length === 0 ? (
+                  <div className="wishlist-no-matches">
+                    <Search size={30} />
+                    <h3>No favorite restaurants match &quot;{query}&quot;</h3>
+                    <p>Try searching for another restaurant or clearing active filters.</p>
+                    <button type="button" className="wishlist-ghost-btn" onClick={resetFilters}>
+                      <X size={16} />
+                      Clear filters
+                    </button>
+                  </div>
+                ) : (
+                  <div className="wishlist-restaurants-grid">
+                    {filteredRestaurants.map((restaurant, idx) => (
+                      <RestaurantCard
+                        key={restaurant.restaurantId || restaurant.id || idx}
+                        restaurant={restaurant}
+                        index={idx}
+                        onWishlist={() => toggleRestaurantWishlist(restaurant)}
+                      />
+                    ))}
+                  </div>
+                )}
+              </section>
+            )}
           </>
         )}
       </div>

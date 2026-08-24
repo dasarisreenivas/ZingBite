@@ -1,0 +1,340 @@
+/* ========================================================
+   ZingBite Premium Animated Neon Loader
+   ======================================================== */
+
+/* --- Full Screen Container --- */
+
+.zb-loader {
+  position: fixed;
+  inset: 0;
+  z-index: 99999;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  background: #ffffff;
+  overflow: hidden;
+  animation: zb-loader-enter 0.75s cubic-bezier(0.16, 1, 0.3, 1) both;
+  transition: opacity 0.6s cubic-bezier(0.16, 1, 0.3, 1), visibility 0.6s;
+}
+
+[data-theme="dark"] .zb-loader {
+  background: #050508;
+}
+
+/* Subtle ambient radial glow behind the logo (dark mode only) */
+[data-theme="dark"] .zb-loader::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(
+    circle 440px at 50% 36%,
+    rgba(247, 55, 79, 0.11) 0%,
+    rgba(247, 55, 79, 0.025) 50%,
+    transparent 100%
+  );
+  pointer-events: none;
+  z-index: 0;
+}
+
+@keyframes zb-loader-enter {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.zb-loader-content {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  max-width: 100vw;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+/* --- ZingBite Flame Logo --- */
+
+.zb-loader-logo {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 16px;
+  margin-bottom: clamp(24px, 4vh, 40px);
+  animation: zb-logo-enter 0.85s cubic-bezier(0.16, 1, 0.3, 1) 0.08s both;
+}
+
+.zb-loader-logo-svg {
+  width: clamp(160px, 24vw, 230px);
+  height: clamp(160px, 24vw, 230px);
+  display: block;
+  overflow: visible;
+  filter: drop-shadow(0 0 10px rgba(247, 55, 79, 0.65))
+          drop-shadow(0 0 24px rgba(247, 55, 79, 0.30));
+  will-change: transform, opacity;
+}
+
+@keyframes zb-logo-enter {
+  from {
+    opacity: 0;
+    transform: scale(0.92);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+/* --- Logo Shimmer Effect (Applied exclusively to the logo outline) --- */
+
+.zb-logo-shimmer {
+  animation: zb-shimmer 5.5s cubic-bezier(0.33, 1, 0.68, 1) infinite;
+  animation-delay: 1.0s;
+  pointer-events: none;
+}
+
+.zb-logo-shimmer-tail {
+  animation-duration: 5.5s;
+}
+
+.zb-logo-shimmer-head {
+  animation-duration: 5.5s;
+}
+
+@keyframes zb-shimmer {
+  0% {
+    stroke-dashoffset: 1.2;
+    opacity: 0;
+  }
+  10% {
+    opacity: 0.95;
+  }
+  75% {
+    opacity: 0.65;
+  }
+  95%, 100% {
+    stroke-dashoffset: -0.2;
+    opacity: 0;
+  }
+}
+
+/* --- Strands (3 Thin Neon Horizontal Center-Wave Vector SVG) --- */
+
+.zb-loader-strands {
+  position: relative;
+  z-index: 2;
+  width: 100vw;
+  max-width: 100vw;
+  height: clamp(70px, 12vh, 95px);
+  margin-bottom: clamp(22px, 3.5vh, 36px);
+  display: block;
+  overflow: visible;
+  animation: zb-strands-enter 0.9s cubic-bezier(0.16, 1, 0.3, 1) 0.2s both;
+}
+
+@keyframes zb-strands-enter {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+/* --- Loading Text --- */
+
+.zb-loader-text {
+  position: relative;
+  z-index: 2;
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  font-size: clamp(15px, 2vw, 17.5px);
+  font-weight: 400;
+  letter-spacing: 0.01em;
+  color: #171717;
+  margin: 0 0 clamp(14px, 2vh, 18px) 0;
+  text-align: center;
+  animation: zb-text-enter 0.75s cubic-bezier(0.16, 1, 0.3, 1) 0.35s both;
+}
+
+[data-theme="dark"] .zb-loader-text {
+  color: #F0F0F2;
+}
+
+@keyframes zb-text-enter {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* --- Loading Dots (3 Indicator Dots with Active Red Center) --- */
+
+.zb-loader-dots {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  animation: zb-dots-enter 0.7s cubic-bezier(0.16, 1, 0.3, 1) 0.5s both;
+}
+
+@keyframes zb-dots-enter {
+  from {
+    opacity: 0;
+    transform: scale(0.9);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.zb-loader-dot {
+  width: 6.5px;
+  height: 6.5px;
+  border-radius: 50%;
+  display: inline-block;
+  opacity: 0.7;
+  animation: zb-dot-pulse 1.4s ease-in-out infinite;
+}
+
+.zb-loader-dot:nth-child(1) {
+  animation-delay: 0s;
+}
+
+.zb-loader-dot:nth-child(2) {
+  animation-delay: 0.18s;
+  width: 7.5px;
+  height: 7.5px;
+  opacity: 1;
+  box-shadow: 0 0 12px rgba(247, 55, 79, 0.95), 0 0 3px #F7374F;
+}
+
+.zb-loader-dot:nth-child(3) {
+  animation-delay: 0.36s;
+}
+
+@keyframes zb-dot-pulse {
+  0%, 100% {
+    opacity: 0.45;
+    transform: scale(0.85);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.15);
+  }
+}
+
+/* ========================================================
+   Reduced Motion
+   ======================================================== */
+
+@media (prefers-reduced-motion: reduce) {
+  .zb-loader,
+  .zb-loader-logo,
+  .zb-loader-strands,
+  .zb-loader-text,
+  .zb-loader-dots {
+    animation-duration: 0.001ms !important;
+    animation-delay: 0ms !important;
+  }
+
+  .zb-logo-shimmer {
+    animation: none !important;
+    opacity: 0 !important;
+  }
+
+  .zb-loader-dot {
+    animation: none !important;
+    opacity: 0.8 !important;
+    transform: none !important;
+  }
+}
+
+/* ========================================================
+   Responsive Media Queries
+   ======================================================== */
+
+@media (max-width: 640px) {
+  .zb-loader-logo {
+    margin-bottom: 22px;
+  }
+
+  .zb-loader-strands {
+    height: 60px;
+    margin-bottom: 18px;
+  }
+
+  .zb-loader-text {
+    margin-bottom: 12px;
+  }
+}
+
+/* ========================================================
+   Inline Loader (Content & Component Section Variant)
+   ======================================================== */
+
+.zb-inline-loader {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  flex: 1;
+  width: 100%;
+  padding: 36px 0;
+  box-sizing: border-box;
+  overflow: hidden;
+  position: relative;
+  animation: zb-loader-enter 0.5s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.zb-inline-loader .zb-loader-content {
+  width: 100%;
+  max-width: 100%;
+}
+
+.zb-inline-loader .zb-loader-strands {
+  width: 100%;
+  max-width: 100%;
+}
+
+.zb-inline-loader-title {
+  font-family: 'Outfit', 'Inter', -apple-system, sans-serif;
+  font-size: clamp(16px, 2.2vw, 20px);
+  font-weight: 600;
+  color: #171717;
+  margin: 0 0 6px 0;
+  text-align: center;
+  padding: 0 16px;
+}
+
+[data-theme="dark"] .zb-inline-loader-title {
+  color: #F4F4F6;
+}
+
+.zb-inline-loader-message {
+  font-family: 'Inter', -apple-system, sans-serif;
+  font-size: clamp(13px, 1.8vw, 15px);
+  font-weight: 400;
+  color: #71717A;
+  margin: 0 0 clamp(12px, 2vh, 16px) 0;
+  text-align: center;
+  padding: 0 16px;
+}
+
+[data-theme="dark"] .zb-inline-loader-message {
+  color: #A1A1AA;
+}

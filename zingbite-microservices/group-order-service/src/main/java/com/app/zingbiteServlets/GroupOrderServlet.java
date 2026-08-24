@@ -277,9 +277,9 @@ public class GroupOrderServlet extends HttpServlet {
         for (Map<Integer, Integer> userCart : room.userCarts.values()) {
             for (Map.Entry<Integer, Integer> item : userCart.entrySet()) {
                 int quantity = item.getValue();
-                if (quantity < 1 || quantity > 50) {
+                if (quantity < 1 || quantity > 500) {
                     resp.setStatus(HttpServletResponse.SC_BAD_REQUEST);
-                    resp.getWriter().write("{\"error\":\"Item quantity must be between 1 and 50 per participant\"}");
+                    resp.getWriter().write("{\"error\":\"Item quantity must be between 1 and 500 per participant\"}");
                     return;
                 }
                 combinedCart.put(item.getKey(), combinedCart.getOrDefault(item.getKey(), 0) + item.getValue());

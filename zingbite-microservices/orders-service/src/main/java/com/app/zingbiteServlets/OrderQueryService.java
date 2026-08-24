@@ -25,18 +25,45 @@ import com.google.gson.JsonObject;
 
 class OrderQueryService {
     JsonArray getOrdersForUser(User user, Integer fallbackRestaurantId) {
+        return getOrdersForUser(user, fallbackRestaurantId, null);
+    }
+
+    JsonArray getOrdersForUser(User user, Integer fallbackRestaurantId, Integer limit) {
         JsonArray ordersJson = new JsonArray();
         try (Session session = DBUtils.openSession()) {
-            List<OrderHistory> historyList = session.createQuery(
+            var query = session.createQuery(
                     "from OrderHistory where userID = :userId order by orderHistoryId desc",
                     OrderHistory.class)
+                .setParameter("userId", user.getUserID());
+            if (limit != null && limit > 0) {
+                query.setMaxResults(limit);
+            }
+            List<OrderHistory> historyList = query.list();
+
+            List<Orders> userOrders = session.createQuery(
+                    "select distinct o from Orders o left join fetch o.restaurantId where o.userId = :userId order by o.orderId desc",
+                    Orders.class)
                 .setParameter("userId", user.getUserID())
                 .list();
-            if (historyList.isEmpty()) {
+
+            Set<Integer> allOrderIds = new HashSet<>();
+            for (OrderHistory h : historyList) {
+                allOrderIds.add(h.getOrderId());
+            }
+            for (Orders o : userOrders) {
+                allOrderIds.add(o.getOrderId());
+            }
+
+            if (allOrderIds.isEmpty()) {
                 return ordersJson;
             }
 
-            List<Integer> orderIds = historyList.stream().map(OrderHistory::getOrderId).toList();
+            List<Integer> orderIds = new ArrayList<>(allOrderIds);
+            orderIds.sort((a, b) -> b.compareTo(a));
+            if (limit != null && limit > 0 && orderIds.size() > limit) {
+                orderIds = orderIds.subList(0, limit);
+            }
+
             Map<Integer, Orders> orders = mapOrders(session, orderIds);
             Map<Integer, List<OrderItem>> itemsByOrder = mapItems(session, orderIds);
             Map<Integer, Menu> menus = mapMenus(session, itemsByOrder);
@@ -45,11 +72,64 @@ class OrderQueryService {
                 ? session.get(Restaurant.class, fallbackRestaurantId)
                 : null;
 
-            for (OrderHistory history : historyList) {
-                Orders order = orders.get(history.getOrderId());
-                ordersJson.add(toJson(user, history, order, itemsByOrder.get(history.getOrderId()), menus, riders, fallbackRestaurant));
+            Map<Integer, OrderHistory> historyByOrder = new HashMap<>();
+            for (OrderHistory h : historyList) {
+                historyByOrder.put(h.getOrderId(), h);
+            }
+
+            for (Integer oId : orderIds) {
+                Orders order = orders.get(oId);
+                OrderHistory history = historyByOrder.get(oId);
+                if (fallbackRestaurantId != null && order != null && order.getRestaurantId() != null
+                        && order.getRestaurantId().getRestaurantId() != fallbackRestaurantId.intValue()) {
+                    continue;
+                }
+                ordersJson.add(toJson(user, history, order, itemsByOrder.get(oId), menus, riders, fallbackRestaurant));
             }
             return ordersJson;
+        }
+    }
+
+    JsonObject getSingleOrderForUser(User user, int orderId) {
+        try (Session session = DBUtils.openSession()) {
+            Orders order = session.createQuery(
+                    "select distinct o from Orders o left join fetch o.restaurantId where o.orderId = :orderId",
+                    Orders.class)
+                .setParameter("orderId", orderId)
+                .uniqueResult();
+            if (order == null) {
+                return null;
+            }
+            if (order.getUserId() != user.getUserID() && !"super_admin".equals(user.getRole())) {
+                return null;
+            }
+
+            List<OrderHistory> historyList = session.createQuery(
+                    "from OrderHistory where orderId = :orderId",
+                    OrderHistory.class)
+                .setParameter("orderId", orderId)
+                .list();
+            OrderHistory history = historyList.isEmpty() ? null : historyList.get(0);
+
+            List<OrderItem> items = session.createQuery(
+                    "from OrderItem where orderId = :orderId",
+                    OrderItem.class)
+                .setParameter("orderId", orderId)
+                .list();
+
+            Map<Integer, List<OrderItem>> itemsByOrder = new HashMap<>();
+            itemsByOrder.put(orderId, items);
+
+            Map<Integer, Menu> menus = mapMenus(session, itemsByOrder);
+            Map<Integer, Orders> ordersMap = new HashMap<>();
+            ordersMap.put(orderId, order);
+            Map<Integer, User> riders = mapRiders(session, ordersMap);
+
+            Restaurant restaurant = order.getRestaurantId();
+
+            return toJson(user, history, order, items, menus, riders, restaurant);
+        } catch (Exception e) {
+            return null;
         }
     }
 
@@ -132,15 +212,17 @@ class OrderQueryService {
             Map<Integer, User> riders,
             Restaurant fallbackRestaurant) {
         JsonObject json = new JsonObject();
-        json.addProperty("id", "ZB-" + history.getOrderId());
+        int orderId = order != null ? order.getOrderId() : (history != null ? history.getOrderId() : 0);
+        json.addProperty("id", "ZB-" + orderId);
+        json.addProperty("orderId", orderId);
         if (order != null && order.getRestaurantId() != null) {
             json.addProperty("restaurantId", order.getRestaurantId().getRestaurantId());
         }
         json.addProperty("restaurantName", restaurantName(order, fallbackRestaurant));
-        json.addProperty("date", history.getOrderDate() != null
+        json.addProperty("date", (history != null && history.getOrderDate() != null)
                 ? new SimpleDateFormat("MMMM dd, yyyy").format(history.getOrderDate())
-                : "June 02, 2026");
-        json.addProperty("total", history.getTotalAmount());
+                : (order != null && order.getOrderTime() != null ? order.getOrderTime() : "Today"));
+        json.addProperty("total", history != null ? history.getTotalAmount() : (order != null ? order.getTotalAmount() : 0f));
 
         String status = status(order, history);
         json.addProperty("status", status);
@@ -169,7 +251,10 @@ class OrderQueryService {
         if (order != null && order.getOrderStatus() != null) {
             return order.getOrderStatus().label();
         }
-        return history.getOrderStatus() != null ? history.getOrderStatus() : "Delivered";
+        if (history != null && history.getOrderStatus() != null) {
+            return history.getOrderStatus();
+        }
+        return "Delivered";
     }
 
     private void addRouteIfActive(JsonObject json, Orders order, String status) {
@@ -225,9 +310,17 @@ class OrderQueryService {
             Menu menu = menus.get(item.getMenuId());
             JsonObject itemJson = new JsonObject();
             itemJson.addProperty("id", isTestCombo(user, menu) ? 888 : item.getMenuId());
+            itemJson.addProperty("menuId", item.getMenuId());
             itemJson.addProperty("qty", item.getQuantity());
             itemJson.addProperty("price", item.getQuantity() > 0 ? item.getSubTotal() / item.getQuantity() : 0);
             itemJson.addProperty("name", menu != null ? menu.getMenuName() : "Menu Item");
+            itemJson.addProperty("menuName", menu != null ? menu.getMenuName() : "Menu Item");
+            if (menu != null && menu.getImagePath() != null) {
+                itemJson.addProperty("imagePath", menu.getImagePath());
+            }
+            if (menu != null) {
+                itemJson.addProperty("isAvailable", menu.isAvailable());
+            }
             itemsJson.add(itemJson);
         }
         return itemsJson;

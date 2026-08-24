@@ -1,0 +1,129 @@
+/* ========================================================
+   CircularText Component Styling
+   ======================================================== */
+
+.circular-text-container {
+  position: relative;
+  width: calc(var(--radius, 68px) * 2 + 40px);
+  height: calc(var(--radius, 68px) * 2 + 40px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  user-select: none;
+  color: #18181b;
+  isolation: isolate;
+}
+
+/* Light / Dark Mode Color Inheritance */
+.dark .circular-text-container {
+  color: #f4f4f5;
+}
+
+/* Continuous 360 Rotating Circular Ring */
+.circular-text-ring {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  animation: circular-spin var(--spin-duration, 20s) linear infinite;
+  transform-origin: center center;
+  will-change: transform;
+}
+
+/* Hover Acceleration (Smooth speedUp) */
+.circular-text-container:hover .circular-text-ring,
+.category-card:hover .circular-text-ring,
+.circular-text-ring.speed-up {
+  animation-duration: calc(var(--spin-duration, 20s) / 4);
+}
+
+.circular-text-ring.paused {
+  animation-play-state: paused;
+}
+
+/* Circular Item Positioning */
+.circular-text-item {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform-origin: center center;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-family: 'Outfit', 'Inter', -apple-system, sans-serif;
+  font-size: 0.78rem;
+  font-weight: 850;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  line-height: 1;
+  color: inherit;
+  backface-visibility: hidden;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Character spacing & visibility */
+.circular-text-item.char {
+  color: inherit;
+  opacity: 0.92;
+  transition: opacity 0.2s ease, transform 0.2s ease;
+}
+
+.circular-text-container:hover .circular-text-item.char,
+.category-card:hover .circular-text-item.char {
+  opacity: 1;
+}
+
+/* Inline SVG Logo Separator — Brand / Theme Color */
+.circular-text-item.logo {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--logo-color, var(--category-accent, var(--brand-red, #f7374f)));
+  opacity: 1;
+  transition: transform 0.25s ease, filter 0.25s ease;
+}
+
+.circular-text-container:hover .circular-text-item.logo,
+.category-card:hover .circular-text-item.logo {
+  transform: scale(1.15);
+}
+
+.zingbite-logo-separator {
+  display: block;
+  flex-shrink: 0;
+  fill: currentColor;
+  filter: drop-shadow(0 1px 3px rgba(247, 55, 79, 0.35));
+}
+
+/* Center Content Slot (3D Food Image) */
+.circular-text-center {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: auto;
+}
+
+@keyframes circular-spin {
+  0% {
+    transform: rotate(0deg);
+  }
+  100% {
+    transform: rotate(360deg);
+  }
+}
+
+/* Screen reader only */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}

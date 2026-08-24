@@ -49,6 +49,21 @@ public class Restaurant implements Serializable{
 
 	@Column(name = "TOTALIMPRESSIONS", nullable = false, columnDefinition = "int default 0")
 	private int totalImpressions = 0;
+
+	@jakarta.persistence.Transient
+	private Double minPrice;
+
+	@jakarta.persistence.Transient
+	private Double maxPrice;
+
+	@jakarta.persistence.Transient
+	private String priceRange;
+
+	@jakarta.persistence.Transient
+	private Integer reviewCount;
+
+	@jakarta.persistence.Transient
+	private Integer totalRatings;
 	
 	public Restaurant() {
 		super();
@@ -193,12 +208,56 @@ public class Restaurant implements Serializable{
 		this.totalImpressions = totalImpressions;
 	}
 
+	public Double getMinPrice() {
+		return minPrice;
+	}
+
+	public void setMinPrice(Double minPrice) {
+		this.minPrice = minPrice;
+	}
+
+	public Double getMaxPrice() {
+		return maxPrice;
+	}
+
+	public void setMaxPrice(Double maxPrice) {
+		this.maxPrice = maxPrice;
+	}
+
+	public String getPriceRange() {
+		return priceRange;
+	}
+
+	public void setPriceRange(String priceRange) {
+		this.priceRange = priceRange;
+	}
+
+	public Integer getReviewCount() {
+		return reviewCount;
+	}
+
+	public void setReviewCount(Integer reviewCount) {
+		this.reviewCount = reviewCount;
+	}
+
+	public Integer getTotalRatings() {
+		return totalRatings;
+	}
+
+	public void setTotalRatings(Integer totalRatings) {
+		this.totalRatings = totalRatings;
+	}
+
 	@Override
 	public String toString() {
 		return "Restaurant [restaurantId=" + restaurantId + ", restaurantName=" + restaurantName + ", deliveryTime="
 				+ deliveryTime + ", cusineType=" + cusineType + ", address=" + address + ", rating=" + rating
 				+ ", isActive=" + isActive + ", adminId=" + adminId + ", imagePath=" + imagePath 
 				+ ", latitude=" + latitude + ", longitude=" + longitude + ", isOpen=" + isOpen
-				+ ", totalOrders=" + totalOrders + ", totalImpressions=" + totalImpressions + "]";
+				+ ", totalOrders=" + totalOrders + ", totalImpressions=" + totalImpressions
+				+ ", minPrice=" + minPrice + ", maxPrice=" + maxPrice + ", priceRange=" + priceRange
+				+ ", reviewCount=" + reviewCount + ", totalRatings=" + totalRatings + "]";
 	}
 }
+
+

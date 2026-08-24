@@ -4,13 +4,27 @@ import { AuthContext } from './AuthContext';
 
 export const WishlistContext = createContext();
 
+const RESTAURANT_STORAGE_KEY = 'zingbite_favorite_restaurants';
+
+const getInitialFavoriteRestaurants = () => {
+  if (typeof window === 'undefined') return [];
+  try {
+    const saved = localStorage.getItem(RESTAURANT_STORAGE_KEY);
+    return saved ? JSON.parse(saved) : [];
+  } catch (e) {
+    console.error('[ZingBite] Error reading favorite restaurants from localStorage:', e);
+    return [];
+  }
+};
+
 export const WishlistProvider = ({ children }) => {
   const { user } = useContext(AuthContext);
   const [wishlist, setWishlist] = useState([]);
+  const [favoriteRestaurants, setFavoriteRestaurants] = useState(getInitialFavoriteRestaurants);
   const [loading, setLoading] = useState(false);
   const [wishlistError, setWishlistError] = useState(null);
 
-  // Fetch wishlist items from backend API
+  // Fetch wishlist dish items from backend API
   const fetchWishlist = useCallback(async (showLoading = true) => {
     if (!user) {
       setWishlist([]);
@@ -34,55 +48,93 @@ export const WishlistProvider = ({ children }) => {
     fetchWishlist(true);
   }, [fetchWishlist]);
 
-  // Create a memoized Set of favorited menu IDs for fast O(1) lookups in render lists
+  // Save favorite restaurants to localStorage whenever changed
+  useEffect(() => {
+    try {
+      localStorage.setItem(RESTAURANT_STORAGE_KEY, JSON.stringify(favoriteRestaurants));
+    } catch (e) {
+      console.error('[ZingBite] Error saving favorite restaurants to localStorage:', e);
+    }
+  }, [favoriteRestaurants]);
+
+  // Memoized Set of favorited dish/menu IDs for fast O(1) lookups
   const wishlistIds = useMemo(() => {
-    return new Set(wishlist.map(item => item.menuId));
+    return new Set(wishlist.map(item => item.menuId ?? item.itemId ?? item.id));
   }, [wishlist]);
 
-  // Toggle wishlist state with Optimistic UI updates
+  // Memoized Set of favorited restaurant IDs for fast O(1) lookups
+  const restaurantWishlistIds = useMemo(() => {
+    return new Set(favoriteRestaurants.map(r => r.restaurantId ?? r.id));
+  }, [favoriteRestaurants]);
+
+  // Toggle dish item wishlist state with Optimistic UI updates
   const toggleWishlist = useCallback(async (menuItem) => {
     if (!user) {
       setWishlistError('Please log in to add items to your wishlist.');
       return false;
     }
 
-    const isCurrentlyFavorited = wishlistIds.has(menuItem.menuId);
+    const itemId = menuItem.menuId ?? menuItem.itemId ?? menuItem.id;
+    const isCurrentlyFavorited = wishlistIds.has(itemId);
     const previousWishlist = [...wishlist];
 
     // --- Optimistic UI Update ---
     if (isCurrentlyFavorited) {
-      // Remove item locally
-      setWishlist(prev => prev.filter(item => item.menuId !== menuItem.menuId));
+      setWishlist(prev => prev.filter(item => (item.menuId ?? item.itemId ?? item.id) !== itemId));
     } else {
-      // Add item locally
       setWishlist(prev => [...prev, menuItem]);
     }
 
     try {
-      // Post toggle action to backend
-      await axios.post('/api/wishlist', { foodItemId: menuItem.menuId });
+      await axios.post('/api/wishlist', { foodItemId: itemId });
       return true;
     } catch (err) {
       console.error('[ZingBite] Wishlist toggle failed, rolling back:', err);
       setWishlistError('Failed to update wishlist. Retrying...');
-      
-      // --- Rollback on Error ---
       setWishlist(previousWishlist);
-      
-      // Auto-clear error after 4 seconds
       setTimeout(() => setWishlistError(null), 4000);
       return false;
     }
   }, [user, wishlist, wishlistIds]);
 
+  // Toggle favorite restaurant state
+  const toggleRestaurantWishlist = useCallback((restaurant) => {
+    const id = restaurant.restaurantId ?? restaurant.id;
+    if (!id) return false;
+
+    setFavoriteRestaurants(prev => {
+      const exists = prev.some(r => (r.restaurantId ?? r.id) === id);
+      if (exists) {
+        return prev.filter(r => (r.restaurantId ?? r.id) !== id);
+      } else {
+        return [...prev, restaurant];
+      }
+    });
+
+    return true;
+  }, []);
+
   const contextValue = useMemo(() => ({
     wishlist,
     wishlistIds,
+    favoriteRestaurants,
+    restaurantWishlistIds,
     loading,
     wishlistError,
     toggleWishlist,
+    toggleRestaurantWishlist,
     fetchWishlist
-  }), [wishlist, wishlistIds, loading, wishlistError, toggleWishlist, fetchWishlist]);
+  }), [
+    wishlist,
+    wishlistIds,
+    favoriteRestaurants,
+    restaurantWishlistIds,
+    loading,
+    wishlistError,
+    toggleWishlist,
+    toggleRestaurantWishlist,
+    fetchWishlist
+  ]);
 
   return (
     <WishlistContext.Provider value={contextValue}>

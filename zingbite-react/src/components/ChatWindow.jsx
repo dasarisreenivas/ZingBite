@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef, useContext } from 'react';
 import axios from 'axios';
-import { Send, X, Loader, AlertTriangle, MessageSquare } from 'lucide-react';
+import { Send, X, AlertTriangle, MessageSquare } from 'lucide-react';
+import ZingBiteInlineLoader from './loader/ZingBiteInlineLoader';
 import { AuthContext } from '../context/AuthContext';
 import { getWebSocketHost } from '../utils/api';
 
@@ -468,7 +469,7 @@ const ChatWindow = ({ type, targetId, peerLabel, onClose }) => {
         <div className="zb-chat-messages">
           {loading ? (
             <div className="zb-chat-state">
-              <Loader size={24} className="animate-spin text-brand-red" />
+              <ZingBiteInlineLoader logoSize={28} minHeight="150px" />
             </div>
           ) : error && messages.length === 0 ? (
             <div className="zb-chat-state">

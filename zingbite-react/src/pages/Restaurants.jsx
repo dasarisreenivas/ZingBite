@@ -23,6 +23,7 @@ import {
 } from '../utils/restaurantMeta';
 import { CUISINE_FILTERS } from '../constants/foodCategories';
 import { RESTAURANT_SORT_OPTIONS } from '../constants/sortOptions';
+import RestaurantCard from '../components/restaurant/RestaurantCard';
 
 const RESTAURANT_FALLBACK_IMAGE = 'https://images.unsplash.com/photo-1504674900247-0877df9cc836?q=80&w=2070&auto=format&fit=crop';
 
@@ -38,64 +39,6 @@ const normalizeRestaurants = (payload) => {
     suggestion: null
   };
 };
-
-function RestaurantBrowseCard({ restaurant, index, customerCoords }) {
-  const ratingText = formatRating(restaurant.rating);
-  const ratingVal = parseFloat(ratingText);
-  const ratingClass = Number.isNaN(ratingVal) ? 'excellent' : ratingVal >= 4 ? 'excellent' : ratingVal >= 3 ? 'good' : 'average';
-  const isPopular = ratingText === 'New' || ratingVal >= 4.3;
-  const priceLabel = formatRestaurantPrice(restaurant);
-  const distanceLabel = getRestaurantDistanceLabel(restaurant, customerCoords);
-
-  return (
-    <Link
-      to={`/menu?restaurantId=${restaurant.restaurantId}&restaurantName=${encodeURIComponent(restaurant.restaurantName || 'Restaurant')}`}
-      className="restaurants-card"
-      style={{ animationDelay: `${Math.min(index, 12) * 0.04}s` }}
-    >
-      <div className="restaurants-card-media">
-        <img
-          src={restaurant.imagePath || RESTAURANT_FALLBACK_IMAGE}
-          alt={`${restaurant.restaurantName || 'Restaurant'} dishes`}
-          loading="lazy"
-          onError={(event) => {
-            event.currentTarget.onerror = null;
-            event.currentTarget.src = RESTAURANT_FALLBACK_IMAGE;
-          }}
-          style={{ filter: restaurant.isOpen === false ? 'grayscale(100%)' : 'none' }}
-        />
-        <span className="restaurants-card-gradient" />
-        {isPopular && (
-          <span className="restaurants-popular">
-            <Flame size={12} fill="currentColor" /> Popular
-          </span>
-        )}
-        <span className={`restaurants-rating ${ratingClass}`}>
-          <Star size={12} fill="currentColor" /> {ratingText}
-        </span>
-        <div className="restaurants-card-title">
-          <h3>{restaurant.restaurantName || 'Restaurant'}</h3>
-          <span>{restaurant.cusineType || 'Fresh food'}</span>
-        </div>
-      </div>
-      <div className="restaurants-card-body">
-        <div className="restaurants-meta-row">
-          <span><Clock size={13} /> {formatDeliveryTime(restaurant.deliveryTime)}</span>
-          {priceLabel && <span>{priceLabel}</span>}
-          {distanceLabel && <span><MapPin size={12} /> {distanceLabel}</span>}
-        </div>
-        <div className="restaurants-card-footer">
-          <span className={`restaurants-open ${restaurant.isOpen !== false ? 'open' : 'closed'}`}>
-            <span /> {restaurant.isOpen !== false ? 'Open now' : 'Closed'}
-          </span>
-          <strong>
-            View menu <ArrowRight size={14} />
-          </strong>
-        </div>
-      </div>
-    </Link>
-  );
-}
 
 export default function Restaurants() {
   const [searchParams] = useSearchParams();
@@ -584,7 +527,7 @@ export default function Restaurants() {
       ) : filteredRestaurants.length > 0 ? (
         <div className="restaurants-grid">
           {filteredRestaurants.map((restaurant, index) => (
-            <RestaurantBrowseCard
+            <RestaurantCard
               key={restaurant.restaurantId || `${restaurant.restaurantName}-${index}`}
               restaurant={restaurant}
               index={index}

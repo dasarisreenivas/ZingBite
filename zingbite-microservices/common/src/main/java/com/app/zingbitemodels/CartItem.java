@@ -12,6 +12,7 @@ public class CartItem implements Serializable{
 	private double price;
 	private int quantity;
 	private float subTotal;
+	private int availableQuantity = -1;
 	
 	public CartItem() {
 		super();
@@ -34,6 +35,14 @@ public class CartItem implements Serializable{
 		this.price = price;
 		this.quantity = quantity;
 		this.subTotal = subTotal;
+	}
+
+	public int getAvailableQuantity() {
+		return availableQuantity;
+	}
+
+	public void setAvailableQuantity(int availableQuantity) {
+		this.availableQuantity = availableQuantity;
 	}
 
 	public int getItemId() {
@@ -87,8 +96,6 @@ public class CartItem implements Serializable{
 	@Override
 	public String toString() {
 		return "CartItem [itemId=" + itemId + ", restaurantId=" + restaurantId + ", itemName=" + itemName + ", price="
-				+ price + ", quantity=" + quantity + ", subTotal=" + subTotal + "]";
+				+ price + ", quantity=" + quantity + ", subTotal=" + subTotal + ", availableQuantity=" + availableQuantity + "]";
 	}
-	
-	
 }

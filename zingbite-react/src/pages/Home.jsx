@@ -9,7 +9,7 @@ import {
 } from 'lucide-react';
 import { FOOD_CATEGORIES } from '../constants/foodCategories';
 import { trackEvent } from '../utils/analytics';
-import { getPromoBackground, getRestaurantPageSize } from '../utils/homeConfig';
+import { getRestaurantPageSize } from '../utils/homeConfig';
 import {
   formatDeliveryTime,
   formatRating,
@@ -26,6 +26,8 @@ import SortDropdown from '../components/SortDropdown';
 import { CategoryRail } from '../components/home/CategoryRail';
 import { CategoryCartOverlays, CategoryMenuSheet } from '../components/home/CategoryMenuSheet';
 import { RESTAURANT_SORT_OPTIONS } from '../constants/sortOptions';
+import MorphSlider, { DEFAULT_MORPH_IMAGES } from '../components/ui/MorphSlider';
+import RestaurantCard from '../components/restaurant/RestaurantCard';
 
 const HERO_IMAGE = 'https://images.unsplash.com/photo-1504674900247-0877df9cc836?q=85&w=2400&auto=format&fit=crop';
 const RESTAURANT_FALLBACK_IMAGE = 'https://images.unsplash.com/photo-1504674900247-0877df9cc836?q=80&w=2070&auto=format&fit=crop';
@@ -33,13 +35,6 @@ const CATEGORY_DISH_FALLBACK_IMAGE = 'https://images.unsplash.com/photo-15460699
 const PUBLIC_ASSET_BASE = import.meta.env.BASE_URL || '/';
 const PROMO_50_OFF_CHARACTER = `${PUBLIC_ASSET_BASE}images/promo-50-off-character.png`;
 const PROMO_DELIVERY_RIDER = `${PUBLIC_ASSET_BASE}images/promo-delivery-rider.png`;
-const withPublicAssetBase = (assetPath) => `${PUBLIC_ASSET_BASE}${assetPath.replace(/^\/+/, '')}`;
-const normalizePublicAssetUrl = (assetUrl) => {
-  if (!assetUrl) return '';
-  if (/^(?:https?:|data:|blob:)/i.test(assetUrl)) return assetUrl;
-  if (/^\/?images\//i.test(assetUrl)) return withPublicAssetBase(assetUrl);
-  return assetUrl;
-};
 const PROMO_POSTER_IMAGES = [
   'https://images.unsplash.com/photo-1563379926898-05f4575a45d8?q=80&w=1400&auto=format&fit=crop',
   'https://images.unsplash.com/photo-1600891964599-f61ba0e24092?q=80&w=1400&auto=format&fit=crop',
@@ -1155,7 +1150,6 @@ const Home = () => {
 
   const renderRestaurantRailSection = ({ railKey, title, subtitle, items, badge }) => {
     const restaurantsToShow = Array.isArray(items) ? items : [];
-    const BadgeIcon = badge?.icon || Flame;
 
     return (
       <section className="restaurant-showcase-section page-enter">
@@ -1185,14 +1179,15 @@ const Home = () => {
           >
             {restaurantsToShow.length > 0 ? (
               restaurantsToShow.map((restaurant, idx) => (
-                <div key={`${railKey}-${restaurant.restaurantId}`} className="restaurant-section-card-wrap">
-                  {badge && (
-                    <div className={`restaurant-section-badge ${badge.tone || ''}`}>
-                      <BadgeIcon size={12} fill="currentColor" />
-                      {badge.label}
-                    </div>
-                  )}
-                  <RestaurantCard restaurant={restaurant} index={idx} customerCoords={homeCustomerCoords} />
+                <div key={`${railKey}-${restaurant.restaurantId || idx}`} className="restaurant-section-card-wrap">
+                  <RestaurantCard
+                    restaurant={{
+                      ...restaurant,
+                      badge: badge?.label || restaurant.badge || (railKey === 'trending' ? 'TRENDING' : undefined)
+                    }}
+                    index={idx}
+                    customerCoords={homeCustomerCoords}
+                  />
                 </div>
               ))
             ) : (
@@ -1216,7 +1211,7 @@ const Home = () => {
   };
 
   const renderRecentlyOpened = (props) => {
-    const limit = props.limit || 4;
+    const limit = props.limit || 6;
     const newRestaurants = restaurants
       .filter(r => formatRating(r.rating) === 'New' || r.restaurantId > 5)
       .slice(0, limit);
@@ -1234,7 +1229,7 @@ const Home = () => {
     const minRating = props.minRating || 4.5;
     const featured = restaurants
       .filter(r => Number(r.rating) >= minRating)
-      .slice(0, 4);
+      .slice(0, 6);
 
     return renderRestaurantRailSection({
       railKey: 'featured',
@@ -1247,12 +1242,13 @@ const Home = () => {
 
   const renderNeighborhoodTrends = (props) => {
     const trending = [...restaurants]
-      .sort((a, b) => (b.totalOrders || 0) - (a.totalOrders || 0))
-      .slice(0, 4);
+      .sort((a, b) => (b.totalOrders || b.reviewCount || b.rating || 0) - (a.totalOrders || a.reviewCount || a.rating || 0))
+      .slice(0, 8);
 
     return renderRestaurantRailSection({
       railKey: 'trending',
       title: props.title || 'Trending Near You',
+      subtitle: props.subtitle || 'Most loved culinary spots with fast delivery and high demand',
       items: trending,
       badge: { label: 'POPULAR', tone: 'popular', icon: Flame }
     });
@@ -1931,17 +1927,16 @@ const Home = () => {
         }
         .restaurant-section-card-wrap {
           position: relative;
-          flex: 0 0 clamp(300px, 29vw, 360px);
+          flex: 0 0 clamp(320px, 28vw, 380px);
+          min-width: 300px;
           scroll-snap-align: start;
+          display: flex;
         }
-        .restaurant-section-card-wrap .rest-card {
+        .restaurant-section-card-wrap .restaurant-card {
           width: 100%;
           height: 100%;
-          flex: 1 1 auto;
+          flex: 1 1 100%;
           scroll-snap-align: none;
-        }
-        .restaurant-section-card-wrap .rest-card-offer {
-          display: none;
         }
         .restaurant-section-badge {
           position: absolute;
@@ -2291,12 +2286,12 @@ const Home = () => {
         }
         .restaurant-grid {
           display: flex;
-          gap: 20px;
+          gap: 24px;
           width: 100%;
           margin: 0;
           overflow-x: auto;
           overflow-y: visible;
-          padding: 6px 54px 30px;
+          padding: 8px 54px 34px;
           scroll-snap-type: x proximity;
           scroll-padding-left: 54px;
           scrollbar-width: none;
@@ -2309,6 +2304,11 @@ const Home = () => {
         }
         .restaurant-grid > .home-status-card {
           flex: 1 0 100%;
+        }
+        .restaurant-grid > .restaurant-card {
+          flex: 0 0 clamp(320px, 28vw, 380px);
+          min-width: 300px;
+          scroll-snap-align: start;
         }
         .restaurant-rail-btn {
           position: absolute;
@@ -2349,249 +2349,14 @@ const Home = () => {
           outline: 3px solid rgba(247,55,79,0.25);
           outline-offset: 3px;
         }
-        .rest-card {
-          flex: 0 0 clamp(300px, 29vw, 360px);
-          scroll-snap-align: start;
-          border-radius: 20px;
-          overflow: hidden;
-          background:
-            linear-gradient(180deg, rgba(255,255,255,0.98), rgba(255,255,255,0.94));
-          border: 1px solid var(--card-border);
-          text-decoration: none;
-          color: inherit;
-          transition: transform 0.5s var(--ease-premium), box-shadow 0.5s var(--ease-premium), border-color 0.5s var(--ease-premium);
-          position: relative;
-          display: flex;
-          flex-direction: column;
-          opacity: 0;
-          transform: translateY(20px);
-          box-shadow: 0 14px 34px rgba(28,28,28,0.08);
-          transform-style: preserve-3d;
-          perspective: 1000px;
-        }
-        [data-theme="dark"] .rest-card {
-          background: linear-gradient(180deg, rgba(30,30,35,0.98), rgba(24,24,28,0.94));
-          border-color: rgba(255,255,255,0.08);
-          box-shadow: 0 18px 42px rgba(0,0,0,0.28);
-        }
-        .rest-card.visible {
-          opacity: 1;
-          transform: translateY(0);
-        }
-        .rest-card:hover {
-          transform: translateY(-7px) scale(1.01);
-          box-shadow: 0 18px 40px rgba(247, 55, 79, 0.1), 0 28px 56px rgba(0, 0, 0, 0.12);
-          border-color: rgba(247, 55, 79, 0.25);
-        }
-        .rest-card-img-wrap {
-          position: relative;
-          width: 100%;
-          padding-top: 64%;
-          overflow: hidden;
-          border-radius: 0;
-        }
-        .rest-card-img {
-          position: absolute;
-          inset: 0;
-          width: 100%;
-          height: 100%;
-          object-fit: cover;
-          transition: transform 0.8s var(--ease-premium);
-        }
-        .rest-card:hover .rest-card-img {
-          transform: scale(1.08) translateY(-2px);
-        }
-        .rest-card-img-overlay {
-          position: absolute;
-          bottom: 0;
-          left: 0;
-          right: 0;
-          height: 78%;
-          background:
-            linear-gradient(to top, rgba(0,0,0,0.9) 0%, rgba(0,0,0,0.44) 58%, transparent 100%),
-            linear-gradient(135deg, rgba(247,55,79,0.22), transparent 36%);
-          pointer-events: none;
-          z-index: 1;
-        }
-        .closed-overlay {
-          position: absolute;
-          inset: 0;
-          background: rgba(0,0,0,0.65);
-          display: flex;
-          align-items: center;
-          justify-content: center;
-          z-index: 3;
-          color: #fff;
-          font-weight: 800;
-          font-size: 1.25rem;
-          text-transform: uppercase;
-          letter-spacing: 1px;
-        }
-        .rest-card-offer {
-          position: absolute;
-          top: 12px;
-          left: 12px;
-          z-index: 2;
-          background: rgba(247, 55, 79, 0.9);
-          color: #fff;
-          padding: 4px 10px;
-          font-size: 0.72rem;
-          font-weight: 800;
-          border-radius: 20px;
-          letter-spacing: 0.5px;
-          text-transform: uppercase;
-          display: flex;
-          align-items: center;
-          box-shadow: 0 4px 12px rgba(247, 55, 79, 0.25);
-        }
-        .rest-card-rating {
-          position: absolute;
-          top: 12px;
-          right: 12px;
-          z-index: 2;
-          padding: 4px 10px;
-          border-radius: 20px;
-          display: flex;
-          align-items: center;
-          gap: 4px;
-          font-weight: 800;
-          font-size: 0.8rem;
-          color: #fff;
-          box-shadow: 0 4px 12px rgba(0,0,0,0.15);
-        }
-        .rest-card-rating.excellent {
-          background: rgba(46, 125, 50, 0.85);
-          border: 1px solid rgba(46, 125, 50, 0.5);
-        }
-        .rest-card-rating.good {
-          background: rgba(239, 108, 0, 0.85);
-          border: 1px solid rgba(239, 108, 0, 0.5);
-        }
-        .rest-card-rating.average {
-          background: rgba(198, 40, 40, 0.85);
-          border: 1px solid rgba(198, 40, 40, 0.5);
-        }
-        .rest-card-overlay-info {
-          position: absolute;
-          bottom: 12px;
-          left: 16px;
-          right: 16px;
-          z-index: 2;
-          color: #fff;
-          display: flex;
-          flex-direction: column;
-          gap: 2px;
-        }
-        .rest-card-name {
-          font-family: 'Outfit', sans-serif;
-          font-size: 1.22rem;
-          font-weight: 800;
-          margin: 0;
-          color: #fff;
-          text-shadow: 0 2px 4px rgba(0,0,0,0.5);
-          white-space: nowrap;
-          overflow: hidden;
-          text-overflow: ellipsis;
-        }
-        .rest-card-cuisine {
-          font-size: 0.82rem;
-          color: rgba(255, 255, 255, 0.8);
-          text-shadow: 0 1px 2px rgba(0,0,0,0.5);
-          white-space: nowrap;
-          overflow: hidden;
-          text-overflow: ellipsis;
-        }
-        .rest-card-details {
-          padding: 14px 16px 16px;
-          display: flex;
-          flex-direction: column;
-          gap: 11px;
-          background: transparent;
-        }
-        .rest-card-meta-row {
-          display: flex;
-          align-items: center;
-          flex-wrap: wrap;
-          gap: 7px;
-          font-size: 0.8rem;
-          color: var(--text-secondary);
-          font-weight: 600;
-        }
-        .rest-card-meta-pill {
-          min-height: 30px;
-          display: flex;
-          align-items: center;
-          gap: 5px;
-          padding: 0 10px;
-          border-radius: 999px;
-          background: rgba(247,55,79,0.06);
-          border: 1px solid rgba(247,55,79,0.08);
-          color: var(--text-secondary);
-          white-space: nowrap;
-        }
-        .rest-card-meta-pill svg {
-          color: var(--brand-red);
-        }
-        .rest-card-price {
-          color: var(--text-primary);
-          font-weight: 800;
-        }
-        .rest-card-status-row {
-          display: flex;
-          justify-content: space-between;
-          align-items: center;
-          gap: 10px;
-          border-top: 1px solid var(--border-light);
-          padding-top: 10px;
-        }
-        .rest-card-status {
-          font-size: 0.72rem;
-          font-weight: 800;
-          padding: 3px 8px;
-          border-radius: 20px;
-          text-transform: uppercase;
-          display: inline-flex;
-          align-items: center;
-          gap: 4px;
-          white-space: nowrap;
-        }
-        .rest-card-status.open {
-          background: rgba(96,178,70,0.12);
-          color: var(--success);
-        }
-        .rest-card-status.closed {
-          background: rgba(226,55,68,0.12);
-          color: var(--danger);
-        }
-        .rest-card-status-dot {
-          width: 6px;
-          height: 6px;
-          border-radius: 50%;
-          background: currentColor;
-          display: inline-block;
-        }
-        .rest-card-menu-cue {
-          display: flex;
-          align-items: center;
-          justify-content: flex-end;
-          gap: 5px;
-          color: var(--brand-red);
-          font-size: 0.76rem;
-          font-weight: 900;
-          white-space: nowrap;
-        }
-        .rest-card-menu-cue svg {
-          transition: transform 0.25s var(--ease-premium);
-        }
-        .rest-card:hover .rest-card-menu-cue svg {
-          transform: translateX(3px);
-        }
+
         .restaurant-load-card {
-          flex: 0 0 244px;
-          min-height: 322px;
+          flex: 0 0 clamp(240px, 20vw, 280px);
+          min-width: 240px;
+          min-height: 400px;
           scroll-snap-align: start;
           border: 1px solid rgba(247,55,79,0.2);
-          border-radius: 24px;
+          border-radius: 30px;
           background:
             radial-gradient(circle at 82% 18%, rgba(23,168,107,0.16), transparent 30%),
             linear-gradient(145deg, rgba(247,55,79,0.1), rgba(255,255,255,0.96));
@@ -2651,16 +2416,16 @@ const Home = () => {
 
         /* ===== SKELETON PREVIEW ===== */
         .rest-card-skeleton {
-          flex: 0 0 clamp(286px, 28vw, 342px);
+          flex: 0 0 clamp(320px, 28vw, 380px);
+          min-width: 300px;
+          min-height: 400px;
           scroll-snap-align: start;
-          border-radius: 24px;
+          border-radius: 30px;
+          background: rgba(255,255,255,0.05);
+          border: 1px solid rgba(255,255,255,0.08);
           overflow: hidden;
-          background: var(--surface-card);
-          border: 1px solid var(--card-border);
           display: flex;
           flex-direction: column;
-          height: 320px;
-          box-shadow: var(--card-shadow);
         }
         .skeleton-image-placeholder {
           width: 100%;
@@ -3755,25 +3520,32 @@ const Home = () => {
           right: 8px;
         }
         .category-card {
-          --category-image-height: 124px;
           --ingredient-scale: 1;
           position: relative;
           isolation: isolate;
-          width: fit-content;
-          min-width: var(--category-image-height);
-          height: 158px;
+          width: 180px;
+          min-width: 180px;
+          height: 186px;
           overflow: visible;
           display: flex;
-          flex-direction: column;
           align-items: center;
-          justify-content: flex-start;
+          justify-content: center;
           cursor: pointer;
           border: 2px solid transparent;
           background: transparent;
-          transition: all 0.4s var(--ease-premium);
+          transition: all 0.35s var(--ease-premium);
           flex-shrink: 0;
           outline: none;
           scroll-snap-align: start;
+          padding: 0;
+        }
+        .category-image-wrapper {
+          position: relative;
+          width: 104px;
+          height: 104px;
+          display: flex;
+          align-items: center;
+          justify-content: center;
         }
         .category-ingredient-layer {
           position: absolute;
@@ -3811,70 +3583,21 @@ const Home = () => {
         .category-card-img {
           position: relative;
           z-index: 2;
-          width: auto;
-          max-width: 186px;
-          height: var(--category-image-height);
-          flex: 0 0 var(--category-image-height);
+          width: 96px;
+          height: 96px;
+          max-width: 96px;
           object-fit: contain;
-          filter: drop-shadow(0 14px 12px rgba(28,28,28,0.2));
-          transform-origin: center bottom;
+          filter: drop-shadow(0 12px 16px rgba(28,28,28,0.24));
+          transform-origin: center center;
           transition: transform 0.35s var(--ease-premium), filter 0.35s var(--ease-premium);
         }
         .category-card:hover .category-card-img {
-          transform: translateY(-5px) scale(1.05);
-          filter: drop-shadow(0 18px 14px rgba(28,28,28,0.26));
+          transform: scale(1.08);
+          filter: drop-shadow(0 16px 22px rgba(28,28,28,0.30));
         }
-        .category-card-overlay {
-          position: relative;
-          display: flex;
-          align-items: center;
-          justify-content: center;
-          padding: 0;
-          margin-top: -18px;
-          z-index: 4;
-        }
-        .category-card:hover .category-card-overlay {
-          background: transparent;
-        }
-        .category-card-name {
-          font-family: 'Outfit', sans-serif;
-          color: #18181b;
-          background: rgba(255,255,255,0.74);
-          font-weight: 800;
-          font-size: 0.88rem;
-          line-height: 1;
-          text-align: center;
-          margin: 0;
-          min-width: 76px;
-          padding: 8px 12px;
-          border: 1px solid rgba(255,255,255,0.82);
-          border-radius: 14px;
-          letter-spacing: -0.2px;
-          box-shadow: 0 8px 22px rgba(24,24,27,0.14), inset 0 1px 0 rgba(255,255,255,0.82);
-          display: inline-flex;
-          align-items: center;
-          justify-content: center;
-          gap: 7px;
-          z-index: 2;
-          transition: transform 0.3s var(--ease-premium), box-shadow 0.3s var(--ease-premium);
-        }
-        .category-card-icon {
-          flex: 0 0 auto;
-          color: var(--category-accent);
-          transition: transform 0.3s var(--ease-premium);
-        }
-        .category-card:hover .category-card-name {
-          transform: translateY(-4px);
-          box-shadow: 0 12px 30px rgba(24,24,27,0.2), inset 0 1px 0 rgba(255,255,255,0.9);
-        }
-        .category-card:hover .category-card-icon {
-          transform: scale(1.1);
-        }
-        .category-card.active {
-          border-color: transparent;
-        }
-        .category-card.active .category-card-name {
-          box-shadow: 0 0 0 2px rgba(247,55,79,0.28), 0 10px 26px rgba(24,24,27,0.18);
+        .category-card.active .circular-text-ring {
+          color: var(--category-accent, #f7374f);
+          filter: drop-shadow(0 0 8px rgba(247,55,79,0.5));
         }
         .category-sheet-backdrop {
           position: fixed;
@@ -4298,14 +4021,10 @@ const Home = () => {
             opacity: 1;
           }
           .category-card-img,
-          .category-ingredient,
-          .category-card-name,
-          .category-card-icon {
+          .category-ingredient {
             transition: none;
           }
-          .category-card:hover .category-card-img,
-          .category-card:hover .category-card-name,
-          .category-card:hover .category-card-icon {
+          .category-card:hover .category-card-img {
             transform: none;
           }
           .category-card:hover .category-ingredient {
@@ -4385,8 +4104,8 @@ const Home = () => {
           .category-rail-btn { width: 38px; height: 38px; box-shadow: 0 12px 24px rgba(28,28,28,0.16); }
           .category-rail-btn.left { left: 8px; }
           .category-rail-btn.right { right: 8px; }
-          .category-card { --category-image-height: 104px; --ingredient-scale: 0.84; width: fit-content; min-width: var(--category-image-height); height: 138px; }
-          .category-card-img { max-width: 156px; }
+          .category-card { --ingredient-scale: 0.84; width: 140px; min-width: 140px; height: 146px; }
+          .category-card-img { width: 72px; height: 72px; max-width: 72px; }
           .category-sheet-backdrop { padding: 12px 0 0; }
           .category-menu-sheet { width: 100%; max-height: 86vh; border-radius: 22px 22px 0 0; }
           .category-sheet-header { padding: 4px 18px 16px; }
@@ -4450,44 +4169,54 @@ const Home = () => {
 };
 
 function PromoDealsCarousel({ deals }) {
-  const [activeIndex, setActiveIndex] = useState(0);
-  const posterDeals = useMemo(() => deals.map((deal, index) => {
-    const tintVariant = getPromoTintVariant(deal, index);
-    const isFiftyOffDeal = tintVariant === 'discount' && /50|zing50/i.test(`${deal?.title || ''} ${deal?.description || ''} ${deal?.code || ''}`);
-    const isDeliveryDeal = tintVariant === 'delivery';
-    const configuredCharacter = normalizePublicAssetUrl(deal.characterImage || deal.mascotImage);
-    const characterImage = isFiftyOffDeal
-      ? PROMO_50_OFF_CHARACTER
-      : configuredCharacter || (isDeliveryDeal ? PROMO_DELIVERY_RIDER : null);
+  const morphImages = useMemo(() => {
+    const dealsList = (deals && deals.length > 0) ? deals : [
+      {
+        id: 1,
+        title: '50% OFF up to ₹100',
+        description: 'Use code ZING50 on your first 3 orders above ₹199',
+        badge: '50% OFF',
+        code: 'ZING50',
+        characterImage: PROMO_50_OFF_CHARACTER,
+      },
+      {
+        id: 2,
+        title: 'Free Delivery',
+        description: 'Zero delivery fee on all orders above ₹299 across the city',
+        badge: 'Free Delivery',
+        code: 'FREEDEL',
+        characterImage: PROMO_DELIVERY_RIDER,
+      },
+      {
+        id: 3,
+        title: 'Mega Food Fest',
+        description: 'Flat ₹120 off on biryanis, pizzas & burgers from top chefs',
+        badge: 'Special Drop',
+        code: 'FEST120',
+      },
+    ];
 
-    return {
-      ...deal,
-      posterImage: deal.posterImage || deal.imageUrl || PROMO_POSTER_IMAGES[index % PROMO_POSTER_IMAGES.length],
-      characterImage,
-      accent: getPromoBackground(deal.bgGradient),
-      code: deal.code || (String(deal.description || '').match(/code:\s*([A-Z0-9]+)/i)?.[1]),
-      tintVariant,
-      isFiftyOffDeal,
-      isDeliveryDeal,
-      hasCharacter: Boolean(characterImage)
-    };
-  }), [deals]);
+    return dealsList.map((deal, idx) => {
+      const fallbackImg = PROMO_POSTER_IMAGES[idx % PROMO_POSTER_IMAGES.length];
+      const posterImage = deal.posterImage || deal.imageUrl || fallbackImg;
+      const promoText = `${deal?.title || ''} ${deal?.description || ''} ${deal?.code || ''}`.toLowerCase();
+      const isFiftyOff = /50|zing50/i.test(promoText);
+      const isDelivery = /delivery|deliver|rider|free/i.test(promoText);
+      const tintVariant = deal.tintVariant || (isFiftyOff ? 'discount' : isDelivery ? 'delivery' : (idx % 2 === 0 ? 'discount' : 'delivery'));
+      const characterImage = deal.characterImage || (isFiftyOff ? PROMO_50_OFF_CHARACTER : isDelivery ? PROMO_DELIVERY_RIDER : null);
 
-  useEffect(() => {
-    if (posterDeals.length <= 1) return undefined;
-    const timerId = window.setInterval(() => {
-      setActiveIndex(current => (current + 1) % posterDeals.length);
-    }, 4600);
-    return () => window.clearInterval(timerId);
-  }, [posterDeals.length]);
-
-  useEffect(() => {
-    if (activeIndex >= posterDeals.length) {
-      setActiveIndex(0);
-    }
-  }, [activeIndex, posterDeals.length]);
-
-  if (!posterDeals.length) return null;
+      return {
+        id: deal.id || idx,
+        src: posterImage,
+        title: deal.title || 'Special Offer',
+        subtitle: deal.description || 'Limited-time delicious savings on ZingBite',
+        badge: deal.badge || (isFiftyOff ? '50% OFF' : isDelivery ? 'Free Delivery' : 'Hot Deal'),
+        code: deal.code || (String(deal.description || '').match(/code:\s*([A-Z0-9]+)/i)?.[1]) || (isFiftyOff ? 'ZING50' : 'FREEDEL'),
+        tintVariant,
+        characterImage,
+      };
+    });
+  }, [deals]);
 
   return (
     <section className="promo-cinema-section" aria-label="Hot Deals and Offers">
@@ -4500,155 +4229,24 @@ function PromoDealsCarousel({ deals }) {
       </div>
 
       <div className="promo-cinema-viewport">
-        <div
-          className="promo-cinema-track"
-          style={{ transform: `translateX(-${activeIndex * 100}%)` }}
-        >
-          {posterDeals.map((deal, index) => (
-            <button
-              key={deal.id || deal.title || index}
-              type="button"
-              className={`promo-poster-card promo-tint-${deal.tintVariant} ${deal.hasCharacter ? 'promo-with-character' : ''} ${deal.isFiftyOffDeal ? 'promo-50-off-art' : ''} ${deal.isDeliveryDeal ? 'promo-delivery-art' : ''}`}
-              style={{
-                '--deal-poster-image': `url("${deal.posterImage}")`,
-                '--deal-accent': deal.accent
-              }}
-              onClick={() => alert(`Use code during checkout to redeem: ${deal.title}`)}
-              aria-label={`${deal.title}. ${deal.description}`}
-              tabIndex={index === activeIndex ? 0 : -1}
-            >
-              <span className="promo-poster-tag">Promo</span>
-              <span className="promo-poster-content">
-                <span className="promo-poster-kicker">ZingBite Presents</span>
-                <strong>{deal.title}</strong>
-                <span>{deal.description}</span>
-              </span>
-              <span className="promo-poster-footer">
-                <span>{deal.code ? `Code ${deal.code}` : 'Tap to redeem'}</span>
-                <ArrowRight size={16} />
-              </span>
-              {deal.characterImage && (
-                <img className="promo-poster-character" src={deal.characterImage} alt="" aria-hidden="true" />
-              )}
-            </button>
-          ))}
-        </div>
-        {posterDeals.length > 1 && (
-          <div className="promo-cinema-dots" aria-label="Offer slide position">
-            {posterDeals.map((deal, index) => (
-              <span
-                key={deal.id || deal.title || index}
-                className={`promo-cinema-dot ${index === activeIndex ? 'active' : ''}`}
-                aria-hidden="true"
-              />
-            ))}
-          </div>
-        )}
+        <MorphSlider
+          images={morphImages}
+          intensity={0.55}
+          aberration={0.35}
+          drift={0.4}
+          duration={1.7}
+          interval={3800}
+          autoplay={true}
+          onSlideClick={(slide) => {
+            if (slide.code) {
+              alert(`Use code during checkout to redeem: ${slide.code}`);
+            }
+          }}
+        />
       </div>
     </section>
   );
 }
 
-function getPromoTintVariant(deal, index) {
-  const promoText = `${deal?.title || ''} ${deal?.description || ''} ${deal?.code || ''}`.toLowerCase();
-  if (/50|off|discount|zing50/.test(promoText)) return 'discount';
-  if (/delivery|deliver|rider|free/.test(promoText)) return 'delivery';
-  return index % 2 === 0 ? 'discount' : 'delivery';
-}
-
-// Individual restaurant card with IntersectionObserver reveal
-function RestaurantCard({ restaurant: r, index, customerCoords }) {
-  const ref = useRef(null);
-  const [visible, setVisible] = useState(false);
-
-  useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    const observer = new IntersectionObserver(
-      ([entry]) => {
-        if (entry.isIntersecting) {
-          setTimeout(() => setVisible(true), index * 60);
-          observer.unobserve(el);
-        }
-      },
-      { threshold: 0.1 }
-    );
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, [index]);
-
-  const priceLabel = formatRestaurantPrice(r);
-  const distanceLabel = getRestaurantDistanceLabel(r, customerCoords);
-
-  const ratingText = formatRating(r.rating);
-  const ratingVal = parseFloat(ratingText);
-  const ratingClass = isNaN(ratingVal) ? 'excellent' : ratingVal >= 4.0 ? 'excellent' : ratingVal >= 3.0 ? 'good' : 'average';
-
-  // Determine if this is a "popular" pick based on rating
-  const isPopular = ratingText === 'New' || ratingVal >= 4.3;
-
-  return (
-    <Link
-      ref={ref}
-      to={`/menu?restaurantId=${r.restaurantId}&restaurantName=${encodeURIComponent(r.restaurantName)}`}
-      className={`rest-card ${visible ? 'visible' : ''}`}
-      style={{ transitionDelay: visible ? `${index * 0.05}s` : '0s' }}
-    >
-      <div className="rest-card-img-wrap">
-        <img
-          src={r.imagePath || RESTAURANT_FALLBACK_IMAGE}
-          alt={`${r.restaurantName || 'Restaurant'} dishes`}
-          className="rest-card-img"
-          loading="lazy"
-          onError={(e) => { e.currentTarget.onerror = null; e.currentTarget.src = RESTAURANT_FALLBACK_IMAGE; }}
-          style={{ filter: r.isOpen === false ? 'grayscale(100%)' : 'none' }}
-        />
-        <div className="rest-card-img-overlay" />
-        {r.isOpen === false && (
-          <div className="closed-overlay">
-            Closed
-          </div>
-        )}
-        {isPopular && (
-          <div className="rest-card-offer">
-            <Flame size={12} fill="#fff" style={{ marginRight: '4px' }} /> POPULAR
-          </div>
-        )}
-        <div className={`rest-card-rating ${ratingClass}`}>
-          <Star size={12} fill="#fff" color="#fff" />
-          <span>{ratingText}</span>
-        </div>
-        <div className="rest-card-overlay-info">
-          <h3 className="rest-card-name">{r.restaurantName}</h3>
-          <div className="rest-card-cuisine">{r.cusineType}</div>
-        </div>
-      </div>
-      <div className="rest-card-details" style={{ opacity: r.isOpen === false ? 0.6 : 1 }}>
-        <div className="rest-card-meta-row">
-          <span className="rest-card-meta-pill">
-            <Clock size={12} />
-            <span>{formatDeliveryTime(r.deliveryTime)}</span>
-          </span>
-          {priceLabel && <span className="rest-card-meta-pill rest-card-price">{priceLabel}</span>}
-          {distanceLabel && (
-            <span className="rest-card-meta-pill rest-card-distance">
-              <MapPin size={11} />
-              {distanceLabel}
-            </span>
-          )}
-        </div>
-        <div className="rest-card-status-row">
-          <span className={`rest-card-status ${r.isOpen !== false ? 'open' : 'closed'}`}>
-            <span className="rest-card-status-dot"></span>
-            {r.isOpen !== false ? 'Open Now' : 'Closed'}
-          </span>
-          <span className="rest-card-menu-cue">
-            View menu <ArrowRight size={13} />
-          </span>
-        </div>
-      </div>
-    </Link>
-  );
-}
-
 export default Home;
+

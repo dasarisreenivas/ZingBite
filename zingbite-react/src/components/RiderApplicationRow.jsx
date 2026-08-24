@@ -1,5 +1,6 @@
 import React from 'react';
 import { Check, FileText, Loader, MessageSquare, X } from 'lucide-react';
+import { Avatar } from './ui';
 
 const statusClassName = (value) => (
   String(value ?? 'unknown')
@@ -16,7 +17,15 @@ const RiderApplicationRow = React.memo(({ app, actionLoading, onChat, onUpdateSt
 
   return (
     <tr className="admin-rider-row">
-      <td><strong>{app.candidateName || 'Unnamed candidate'}</strong></td>
+      <td className="admin-table-td-overview">
+        <div className="admin-overview-cell">
+          <Avatar name={app.candidateName} size="sm" />
+          <div className="admin-overview-info">
+            <strong>{app.candidateName || 'Unnamed candidate'}</strong>
+            <span>{app.email || 'No email'}</span>
+          </div>
+        </div>
+      </td>
       <td>
         <span>{app.email || 'No email'}</span>
         <small>{app.phone || 'No phone'}</small>

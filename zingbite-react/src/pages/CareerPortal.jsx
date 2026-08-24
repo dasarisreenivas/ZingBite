@@ -1,6 +1,7 @@
 import { useState, useEffect, useContext, useMemo, useRef } from 'react';
 import axios from 'axios';
 import { AuthContext } from '../context/AuthContext';
+import ZingBiteInlineLoader from '../components/loader/ZingBiteInlineLoader';
 import { useNavigate, useParams, useLocation } from 'react-router-dom';
 import {
   Briefcase,
@@ -10,7 +11,6 @@ import {
   CheckCircle,
   Clock,
   IndianRupee,
-  Loader,
   Calendar,
   Mail,
   AlertCircle,
@@ -281,11 +281,7 @@ const CareerPortal = () => {
   };
 
   if (loading) {
-    return (
-      <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: '420px' }}>
-        <Loader size={36} style={{ animation: 'spin 1s linear infinite', color: 'var(--brand-red)' }} />
-      </div>
-    );
+    return <ZingBiteInlineLoader minHeight="420px" />;
   }
 
   return (
@@ -2091,9 +2087,7 @@ const CareerPortal = () => {
                 </div>
               </div>
             ) : appsLoading ? (
-              <div className="career-empty-panel">
-                <Loader size={26} style={{ animation: 'spin 1s linear infinite', color: 'var(--brand-red)' }} />
-              </div>
+              <ZingBiteInlineLoader logoSize={36} message="Loading your applications..." minHeight="140px" />
             ) : applications.length === 0 ? (
               <div className="career-empty-panel">
                 <div>
@@ -2191,9 +2185,7 @@ const CareerPortal = () => {
                 </div>
               </div>
             ) : notesLoading ? (
-              <div className="career-empty-panel">
-                <Loader size={26} style={{ animation: 'spin 1s linear infinite', color: 'var(--brand-red)' }} />
-              </div>
+              <ZingBiteInlineLoader logoSize={36} message="Loading your inbox updates..." minHeight="140px" />
             ) : inboxNotes.length === 0 ? (
               <div className="career-empty-panel">
                 <div>

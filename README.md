@@ -75,6 +75,7 @@ Available launcher modes:
 - `1`: Start through Maven for development
 - `2`: Build all projects and start from JARs
 - `3`: Start from existing JARs
+- `4`: Build React frontend only (without stopping or restarting services)
 
 Example:
 

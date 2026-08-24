@@ -1,19 +1,24 @@
 import React, { useContext, useEffect, useState, useRef } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import {
+  BarChart3,
   Bike,
   Briefcase,
+  ClipboardList,
   Compass,
   Flame,
   Home,
+  Layers,
   Mail,
   MapPin,
   Moon,
   Shield,
   ShoppingCart,
+  Sparkles,
   Store,
   Sun,
   User,
+  Utensils,
   X,
   Heart
 } from 'lucide-react';
@@ -65,12 +70,13 @@ const Header = () => {
   }, [mobileMenuOpen]);
 
   // Lock specialized roles (delivery partner, restaurant admin, super admin) 
-  // out of customer-facing pages (home, menu, cart, checkout, profile)
+  // out of customer-facing pages (home, menu, cart, checkout, track-order).
+  // Note: /profile is accessible by all authenticated roles.
   useEffect(() => {
     if (user && user.role && user.role !== 'customer') {
       const path = location.pathname;
-      const isCustomerPage = ['/', '/home', '/menu', '/cart', '/checkout', '/profile', '/track-order'].includes(path);
-      if (isCustomerPage) {
+      const isCustomerOnlyPage = ['/', '/home', '/menu', '/cart', '/checkout', '/track-order'].includes(path);
+      if (isCustomerOnlyPage) {
         if (user.role === 'delivery_partner') {
           navigate('/delivery');
         } else if (user.role === 'restaurant_admin') {
@@ -102,6 +108,19 @@ const Header = () => {
   };
 
   const isActive = (path) => location.pathname === path;
+
+  const isRestaurantTabActive = (tabId) => {
+    if (location.pathname !== '/restaurant-admin') return false;
+    const searchParams = new URLSearchParams(location.search);
+    const tab = searchParams.get('tab') || 'orders';
+    if (tabId === 'stock_requests') {
+      return tab === 'stock_requests' || tab === 'quantity_requests' || tab === 'quantityrequests' || tab === 'quantity-requests';
+    }
+    if (tabId === 'ai-ops') {
+      return tab === 'ai-ops' || tab === 'ai_ops';
+    }
+    return tab === tabId;
+  };
 
   return (
     <>
@@ -458,30 +477,50 @@ const Header = () => {
           </Link>
           
           <nav className="nav-desktop" aria-label="Primary navigation">
-            {/* Show Home link only for customers/guests */}
+            {/* Show Home & Track Order only for customers/guests */}
             {(!user || user.role === 'customer') && (
-              <Link to="/" onClick={closeMenus} className={`nav-link ${isActive('/') || isActive('/home') ? 'active' : ''}`}>
-                <Home size={16} /> Home
+              <>
+                <Link to="/" onClick={closeMenus} className={`nav-link ${isActive('/') || isActive('/home') ? 'active' : ''}`}>
+                  <Home size={16} /> Home
+                </Link>
+                <Link to="/track-order" onClick={closeMenus} className={`nav-link ${isActive('/track-order') ? 'active' : ''}`}>
+                  <MapPin size={16} /> Track Order
+                </Link>
+              </>
+            )}
+
+            {/* Careers link - hidden for restaurant admin */}
+            {(!user || user.role !== 'restaurant_admin') && (
+              <Link to="/careers" onClick={closeMenus} className={`nav-link ${isActive('/careers') ? 'active' : ''}`}>
+                <Briefcase size={16} /> Careers
               </Link>
             )}
-            
-            {(!user || user.role === 'customer') && (
-              <Link to="/track-order" onClick={closeMenus} className={`nav-link ${isActive('/track-order') ? 'active' : ''}`}>
-                <MapPin size={16} /> Track Order
-              </Link>
+
+            {/* Restaurant Admin Navigation links */}
+            {user && user.role === 'restaurant_admin' && (
+              <>
+                <Link to="/restaurant-admin?tab=orders" onClick={closeMenus} className={`nav-link ${isRestaurantTabActive('orders') ? 'active' : ''}`}>
+                  <ClipboardList size={16} /> Orders
+                </Link>
+                <Link to="/restaurant-admin?tab=menu" onClick={closeMenus} className={`nav-link ${isRestaurantTabActive('menu') ? 'active' : ''}`}>
+                  <Utensils size={16} /> Menu
+                </Link>
+                <Link to="/restaurant-admin?tab=stock_requests" onClick={closeMenus} className={`nav-link ${isRestaurantTabActive('stock_requests') ? 'active' : ''}`}>
+                  <Layers size={16} /> QuantityRequests
+                </Link>
+                <Link to="/restaurant-admin?tab=analytics" onClick={closeMenus} className={`nav-link ${isRestaurantTabActive('analytics') ? 'active' : ''}`}>
+                  <BarChart3 size={16} /> Analytics
+                </Link>
+                <Link to="/restaurant-admin?tab=ai-ops" onClick={closeMenus} className={`nav-link ${isRestaurantTabActive('ai-ops') ? 'active' : ''}`}>
+                  <Sparkles size={16} /> Ai Ops
+                </Link>
+              </>
             )}
-            <Link to="/careers" onClick={closeMenus} className={`nav-link ${isActive('/careers') ? 'active' : ''}`}>
-              <Briefcase size={16} /> Careers
-            </Link>
+
             {/* Dynamic authorized portal link based on user role */}
             {user && user.role === 'delivery_partner' && (
               <Link to="/delivery" onClick={closeMenus} className={`nav-link ${isActive('/delivery') ? 'active' : ''}`}>
                 <Bike size={16} /> Delivery Portal
-              </Link>
-            )}
-            {user && user.role === 'restaurant_admin' && (
-              <Link to="/restaurant-admin" onClick={closeMenus} className={`nav-link ${isActive('/restaurant-admin') ? 'active' : ''}`}>
-                <Store size={16} /> Restaurant Portal
               </Link>
             )}
             {user && user.role === 'super_admin' && (
@@ -577,7 +616,9 @@ const Header = () => {
             <Link to="/track-order" onClick={closeMobileMenu} className={`nav-link mobile-nav-item ${isActive('/track-order') ? 'active' : ''}`}><MapPin size={16} /> Track Order</Link>
           </>
         )}
-        <Link to="/careers" onClick={closeMobileMenu} className={`nav-link mobile-nav-item ${isActive('/careers') ? 'active' : ''}`}><Briefcase size={16} /> Careers</Link>
+        {(!user || user.role !== 'restaurant_admin') && (
+          <Link to="/careers" onClick={closeMobileMenu} className={`nav-link mobile-nav-item ${isActive('/careers') ? 'active' : ''}`}><Briefcase size={16} /> Careers</Link>
+        )}
 
         <button
           type="button"
@@ -595,14 +636,28 @@ const Header = () => {
             <div style={{ padding: '8px 16px', fontWeight: 700, color: 'var(--brand-red)', fontSize: '0.85rem', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
               My Portal
             </div>
+            {user.role === 'restaurant_admin' && (
+              <>
+                <Link to="/restaurant-admin?tab=orders" onClick={closeMobileMenu} className={`nav-link mobile-nav-item ${isRestaurantTabActive('orders') ? 'active' : ''}`} style={{ paddingLeft: '24px' }}>
+                  <ClipboardList size={16} /> Orders
+                </Link>
+                <Link to="/restaurant-admin?tab=menu" onClick={closeMobileMenu} className={`nav-link mobile-nav-item ${isRestaurantTabActive('menu') ? 'active' : ''}`} style={{ paddingLeft: '24px' }}>
+                  <Utensils size={16} /> Menu
+                </Link>
+                <Link to="/restaurant-admin?tab=stock_requests" onClick={closeMobileMenu} className={`nav-link mobile-nav-item ${isRestaurantTabActive('stock_requests') ? 'active' : ''}`} style={{ paddingLeft: '24px' }}>
+                  <Layers size={16} /> QuantityRequests
+                </Link>
+                <Link to="/restaurant-admin?tab=analytics" onClick={closeMobileMenu} className={`nav-link mobile-nav-item ${isRestaurantTabActive('analytics') ? 'active' : ''}`} style={{ paddingLeft: '24px' }}>
+                  <BarChart3 size={16} /> Analytics
+                </Link>
+                <Link to="/restaurant-admin?tab=ai-ops" onClick={closeMobileMenu} className={`nav-link mobile-nav-item ${isRestaurantTabActive('ai-ops') ? 'active' : ''}`} style={{ paddingLeft: '24px' }}>
+                  <Sparkles size={16} /> Ai Ops
+                </Link>
+              </>
+            )}
             {user.role === 'delivery_partner' && (
               <Link to="/delivery" onClick={closeMobileMenu} className="nav-link mobile-nav-item" style={{ paddingLeft: '24px' }}>
                 <Bike size={16} /> Delivery Portal
-              </Link>
-            )}
-            {user.role === 'restaurant_admin' && (
-              <Link to="/restaurant-admin" onClick={closeMobileMenu} className="nav-link mobile-nav-item" style={{ paddingLeft: '24px' }}>
-                <Store size={16} /> Restaurant Portal
               </Link>
             )}
             {user.role === 'super_admin' && (

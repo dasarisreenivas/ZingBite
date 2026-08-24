@@ -1,16 +1,20 @@
 import { useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import axios from 'axios';
+import ZingBiteInlineLoader from '../components/loader/ZingBiteInlineLoader';
 import {
   ArrowRight,
   Bike,
   Building2,
   Calendar,
   CheckCircle,
+  ChefHat,
   ChevronRight,
   Edit3,
+  FileText,
   Home,
   Loader,
+  Lock,
   Mail,
   MapPin,
   Package,
@@ -18,6 +22,7 @@ import {
   Plus,
   ShieldCheck,
   ShoppingBag,
+  Store,
   Trash2,
   User
 } from 'lucide-react';
@@ -35,6 +40,13 @@ const ADDRESS_LABEL_OPTIONS = [
   { value: 'Home', label: 'Home', description: 'Primary residential address', icon: Home },
   { value: 'Work', label: 'Work', description: 'Office or workplace address', icon: Building2 },
   { value: 'Other', label: 'Other', description: 'Any other delivery address', icon: MapPin }
+];
+
+const KITCHEN_ADDRESS_LABEL_OPTIONS = [
+  { value: 'Primary Kitchen', label: 'Primary Kitchen', description: 'Main cooking & order dispatch facility', icon: Building2 },
+  { value: 'Branch Kitchen', label: 'Branch Kitchen', description: 'Secondary outlet or express counter', icon: ChefHat },
+  { value: 'Cloud Kitchen', label: 'Cloud Kitchen', description: 'Delivery-only production unit', icon: MapPin },
+  { value: 'Supply Warehouse', label: 'Supply Warehouse', description: 'Ingredient storage & inventory hub', icon: Package }
 ];
 
 const toNumber = (value) => {
@@ -86,6 +98,7 @@ const Profile = () => {
   const { leafletLoaded, L } = useLeaflet();
   const navigate = useNavigate();
 
+  const isRestaurantAdmin = user?.role === 'restaurant_admin';
   const [activeTab, setActiveTab] = useState('profile');
   const [isEditing, setIsEditing] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -96,6 +109,9 @@ const Profile = () => {
   const [visibleOrderCount, setVisibleOrderCount] = useState(ORDERS_PAGE_SIZE);
   const [pastOrders, setPastOrders] = useState([]);
   const [ordersLoading, setOrdersLoading] = useState(true);
+  const [restaurantDetails, setRestaurantDetails] = useState(null);
+  const [restaurantLoading, setRestaurantLoading] = useState(false);
+
   const [profileData, setProfileData] = useState({
     username: user?.userName || user?.username || 'Guest User',
     email: user?.email || 'guest@zingbite.com',
@@ -105,15 +121,24 @@ const Profile = () => {
     longitude: toNumber(user?.longitude),
     city: user?.city || ''
   });
+
   const [addresses, setAddresses] = useState(() => {
     const saved = user?.email ? localStorage.getItem(`addresses_${user.email}`) : null;
-    return saved ? JSON.parse(saved) : [
-      { id: 1, type: 'Home', address: user?.address || '123 Main Street, Indiranagar, Bangalore' },
-      { id: 2, type: 'Work', address: '456 Tech Park, Whitefield, Bangalore' }
+    if (saved) return JSON.parse(saved);
+    if (user?.role === 'restaurant_admin') {
+      return [
+        { id: 1, type: 'Primary Kitchen', address: user?.address || 'Main Kitchen, Culinary Zone, Indiranagar, Bangalore', city: user?.city || 'Bangalore' },
+        { id: 2, type: 'Branch Kitchen', address: 'Plot 42, Industrial Cloud Kitchen Hub, Whitefield, Bangalore', city: 'Bangalore' }
+      ];
+    }
+    return [
+      { id: 1, type: 'Home', address: user?.address || '123 Main Street, Indiranagar, Bangalore', city: user?.city || 'Bangalore' },
+      { id: 2, type: 'Work', address: '456 Tech Park, Whitefield, Bangalore', city: 'Bangalore' }
     ];
   });
+
   const [newAddress, setNewAddress] = useState({
-    type: 'Other',
+    type: user?.role === 'restaurant_admin' ? 'Primary Kitchen' : 'Other',
     address: '',
     latitude: null,
     longitude: null,
@@ -129,7 +154,23 @@ const Profile = () => {
   const visiblePastOrders = pastOrders.slice(0, visibleOrderCount);
   const hasMorePastOrders = visibleOrderCount < pastOrders.length;
 
+  const fetchRestaurantProfile = useCallback(async () => {
+    if (user?.role !== 'restaurant_admin') return;
+    setRestaurantLoading(true);
+    try {
+      const res = await axios.get('/api/restaurant-admin');
+      if (res.data?.restaurant) {
+        setRestaurantDetails(res.data.restaurant);
+      }
+    } catch (err) {
+      console.error('Error fetching restaurant profile:', err);
+    } finally {
+      setRestaurantLoading(false);
+    }
+  }, [user?.role]);
+
   const fetchPastOrders = useCallback(async (isBackground = false) => {
+    if (user?.role === 'restaurant_admin') return;
     if (isFetchingOrdersRef.current) return;
     isFetchingOrdersRef.current = true;
     if (!isBackground) setOrdersLoading(true);
@@ -142,7 +183,7 @@ const Profile = () => {
       if (!isBackground) setOrdersLoading(false);
       isFetchingOrdersRef.current = false;
     }
-  }, []);
+  }, [user?.role]);
 
   useEffect(() => {
     if (!user) return;
@@ -164,18 +205,21 @@ const Profile = () => {
   }, [addresses, user?.email]);
 
   useEffect(() => {
-    if (user) {
+    if (user && !isRestaurantAdmin) {
       fetchPastOrders(false);
     }
-  }, [fetchPastOrders, user]);
+    if (user && isRestaurantAdmin) {
+      fetchRestaurantProfile();
+    }
+  }, [fetchPastOrders, fetchRestaurantProfile, user, isRestaurantAdmin]);
 
   const profileSsePath = window.location.pathname.startsWith('/zingbite')
     ? '/zingbite/api/stream?topic=user_orders'
     : '/api/stream?topic=user_orders';
 
-  useSSE(user ? profileSsePath : null, () => {
+  useSSE(user && !isRestaurantAdmin ? profileSsePath : null, () => {
     fetchPastOrders(true);
-  }, { enabled: !!user });
+  }, { enabled: !!user && !isRestaurantAdmin });
 
   const reverseGeocode = async (lat, lng, targetField) => {
     setGeocoding(true);
@@ -356,11 +400,7 @@ const Profile = () => {
   };
 
   if (authLoading) {
-    return (
-      <div className="profile-page-loader">
-        <Loader size={36} className="spin" />
-      </div>
-    );
+    return <ZingBiteInlineLoader minHeight="400px" />;
   }
 
   if (!user) {
@@ -377,12 +417,18 @@ const Profile = () => {
   }
 
   const roleLabel = String(user.role || 'customer').replace(/_/g, ' ');
-  const preferredCity = profileData.city || addresses.find(address => address.city)?.city || 'Delivery zone';
-  const tabs = [
-    { id: 'profile', label: 'Profile', Icon: User },
-    { id: 'orders', label: 'Orders', Icon: Package },
-    { id: 'addresses', label: 'Addresses', Icon: MapPin }
-  ];
+  const preferredCity = profileData.city || addresses.find(address => address.city)?.city || (isRestaurantAdmin ? 'Kitchen zone' : 'Delivery zone');
+  const tabs = isRestaurantAdmin
+    ? [
+        { id: 'profile', label: 'Manager Profile', Icon: User },
+        { id: 'restaurant', label: 'Restaurant Details', Icon: Building2 },
+        { id: 'addresses', label: 'Kitchen Address', Icon: MapPin }
+      ]
+    : [
+        { id: 'profile', label: 'Profile', Icon: User },
+        { id: 'orders', label: 'Orders', Icon: Package },
+        { id: 'addresses', label: 'Addresses', Icon: MapPin }
+      ];
 
   return (
     <main className="zb-profile page-enter">
@@ -390,7 +436,9 @@ const Profile = () => {
         <header className="profile-header">
           <div className="profile-avatar" aria-hidden="true">{getInitials(userName)}</div>
           <div className="profile-identity">
-            <span className="profile-eyebrow">Customer profile</span>
+            <span className="profile-eyebrow">
+              {user?.role === 'restaurant_admin' ? 'Restaurant Manager' : user?.role === 'delivery_partner' ? 'Delivery Partner' : user?.role === 'super_admin' ? 'System Administrator' : 'Customer profile'}
+            </span>
             <h1>{userName}</h1>
             <p><span>{roleLabel}</span><span>{preferredCity}</span></p>
           </div>
@@ -414,23 +462,24 @@ const Profile = () => {
 
         <section className="profile-workspace">
 
-          {activeTab === 'orders' && (
+          {!isRestaurantAdmin && activeTab === 'orders' && (
             <section className="profile-section">
               <div className="profile-section-heading">
                 <div>
                   <span>Order history</span>
                   <h2>Order timeline</h2>
                 </div>
-                <button type="button" className="profile-primary-btn compact" onClick={() => navigate('/')}>
+                <button
+                  type="button"
+                  className="profile-primary-btn compact"
+                  onClick={() => navigate('/')}
+                >
                   Browse menu <ArrowRight size={15} />
                 </button>
               </div>
 
               {ordersLoading ? (
-                <div className="profile-empty-state">
-                  <Loader size={28} className="spin" />
-                  <p>Loading your order history...</p>
-                </div>
+                <ZingBiteInlineLoader logoSize={36} message="Loading your order history..." minHeight="140px" />
               ) : pastOrders.length === 0 ? (
                 <div className="profile-empty-state">
                   <ShoppingBag size={34} />
@@ -496,16 +545,129 @@ const Profile = () => {
             </section>
           )}
 
+          {isRestaurantAdmin && activeTab === 'restaurant' && (
+            <section className="profile-section">
+              <div className="profile-section-heading">
+                <div>
+                  <span>Official Compliance & Statutory Data</span>
+                  <h2>Restaurant & Kitchen Details</h2>
+                </div>
+                <button
+                  type="button"
+                  className="profile-primary-btn compact"
+                  onClick={() => navigate('/restaurant-admin')}
+                >
+                  <Store size={15} /> Restaurant Portal <ArrowRight size={15} />
+                </button>
+              </div>
+
+              {restaurantLoading ? (
+                <ZingBiteInlineLoader minHeight="180px" message="Loading restaurant compliance details..." />
+              ) : (
+                <div className="profile-restaurant-grid">
+                  {/* FSSAI Details */}
+                  <article className="profile-restaurant-card">
+                    <div className="profile-restaurant-card-head">
+                      <div className="profile-restaurant-card-title">
+                        <ShieldCheck size={20} />
+                        <span>FSSAI License Details</span>
+                      </div>
+                      <span className="profile-badge-verified">
+                        <CheckCircle size={11} /> Food Safety Approved
+                      </span>
+                    </div>
+                    <div className="profile-stat-number">
+                      <span>{restaurantDetails?.licenseNo || 'Not configured'}</span>
+                    </div>
+                    <div className="profile-stat-meta">
+                      <span>Regulatory Standard: <b>Food Safety & Standards Act, 2006</b></span>
+                      <span>Category: <b>14-Digit Statutory FSSAI License</b></span>
+                      <span>Inspection Status: <b>Passed Clean & Safe Standards</b></span>
+                    </div>
+                  </article>
+
+                  {/* GSTIN Details */}
+                  <article className="profile-restaurant-card">
+                    <div className="profile-restaurant-card-head">
+                      <div className="profile-restaurant-card-title">
+                        <FileText size={20} />
+                        <span>GSTIN Tax Details</span>
+                      </div>
+                      <span className="profile-badge-active">
+                        <CheckCircle size={11} /> Active Taxpayer
+                      </span>
+                    </div>
+                    <div className="profile-stat-number">
+                      <span>{restaurantDetails?.gstNo || 'Not configured'}</span>
+                    </div>
+                    <div className="profile-stat-meta">
+                      <span>Tax Authority: <b>Goods and Services Tax Network (GSTN)</b></span>
+                      <span>GST Tier: <b>5% Food & Beverage Restaurant Tier</b></span>
+                      <span>Compliance: <b>Active & Regular Filings</b></span>
+                    </div>
+                  </article>
+
+                  {/* Aadhaar Details */}
+                  <article className="profile-restaurant-card">
+                    <div className="profile-restaurant-card-head">
+                      <div className="profile-restaurant-card-title">
+                        <Lock size={20} />
+                        <span>Aadhaar Identity Details</span>
+                      </div>
+                      <span className="profile-badge-verified">
+                        <CheckCircle size={11} /> UIDAI Linked
+                      </span>
+                    </div>
+                    <div className="profile-stat-number">
+                      <span>
+                        {restaurantDetails?.aadhaarNo
+                          ? `XXXX-XXXX-${restaurantDetails.aadhaarNo.slice(-4)}`
+                          : 'Not configured'}
+                      </span>
+                    </div>
+                    <div className="profile-stat-meta">
+                      <span>Signatory: <b>Authorized Restaurant Owner / Chef</b></span>
+                      <span>Identity Verification: <b>UIDAI 12-Digit Identity Match</b></span>
+                      <span>Privacy Status: <b>Masked in compliance with UIDAI</b></span>
+                    </div>
+                  </article>
+
+                  {/* Kitchen Profile & Operational Hub */}
+                  <article className="profile-restaurant-card">
+                    <div className="profile-restaurant-card-head">
+                      <div className="profile-restaurant-card-title">
+                        <Building2 size={20} />
+                        <span>Kitchen Operations</span>
+                      </div>
+                      <span className={restaurantDetails?.isOpen !== false ? 'profile-badge-verified' : 'profile-badge-active'}>
+                        {restaurantDetails?.isOpen !== false ? '● Kitchen Live' : '○ Kitchen Paused'}
+                      </span>
+                    </div>
+                    <div className="profile-stat-number">
+                      <span>{restaurantDetails?.restaurantName || restaurantDetails?.name || 'ZingBite Kitchen'}</span>
+                    </div>
+                    <div className="profile-stat-meta">
+                      <span>Cuisine Speciality: <b>{restaurantDetails?.cuisineType || 'Multi-Cuisine'}</b></span>
+                      <span>Dispatch Address: <b>{restaurantDetails?.address || profileData.address}</b></span>
+                      <span>Working Hours: <b>{restaurantDetails?.openingTime || '09:00'} - {restaurantDetails?.closingTime || '22:00'}</b></span>
+                      <span>Dispatch Phone: <b>{restaurantDetails?.contactNumber || profileData.mobile || 'Not set'}</b></span>
+                    </div>
+                  </article>
+                </div>
+              )}
+            </section>
+          )}
+
           {activeTab === 'addresses' && (
             <section className="profile-section">
               <div className="profile-section-heading">
                 <div>
-                  <span>Delivery points</span>
-                  <h2>Saved addresses</h2>
+                  <span>{isRestaurantAdmin ? 'Kitchen Locations' : 'Delivery points'}</span>
+                  <h2>{isRestaurantAdmin ? 'Kitchen Addresses' : 'Saved addresses'}</h2>
                 </div>
                 {!showAddressForm && (
                   <button type="button" className="profile-primary-btn compact" onClick={() => setShowAddressForm(true)}>
-                    <Plus size={15} /> Add address
+                    <Plus size={15} /> {isRestaurantAdmin ? 'Add Kitchen Address' : 'Add address'}
                   </button>
                 )}
               </div>
@@ -514,12 +676,23 @@ const Profile = () => {
                 {addresses.map((address) => (
                   <article key={address.id} className="profile-address-item">
                     <div className="profile-address-icon">
-                      {address.type === 'Home' ? <Home size={18} /> : <MapPin size={18} />}
+                      {isRestaurantAdmin ? (
+                        <Building2 size={18} />
+                      ) : address.type === 'Home' ? (
+                        <Home size={18} />
+                      ) : (
+                        <MapPin size={18} />
+                      )}
                     </div>
                     <span>{address.type}</span>
                     <p>{address.address}</p>
                     {address.city && <small>{address.city}</small>}
-                    <button type="button" className="profile-icon-btn danger" onClick={() => setAddresses(prev => prev.filter(item => item.id !== address.id))} aria-label={`Remove ${address.type} address`}>
+                    <button
+                      type="button"
+                      className="profile-icon-btn danger"
+                      onClick={() => setAddresses(prev => prev.filter(item => item.id !== address.id))}
+                      aria-label={`Remove ${address.type} address`}
+                    >
                       <Trash2 size={16} />
                     </button>
                   </article>
@@ -533,21 +706,21 @@ const Profile = () => {
                       fullWidth
                       value={newAddress.type}
                       onChange={type => setNewAddress(prev => ({ ...prev, type }))}
-                      options={ADDRESS_LABEL_OPTIONS}
-                      label="Label"
-                      ariaLabel="Choose an address label"
-                      triggerAriaLabel="Address label"
-                      icon={MapPin}
+                      options={isRestaurantAdmin ? KITCHEN_ADDRESS_LABEL_OPTIONS : ADDRESS_LABEL_OPTIONS}
+                      label={isRestaurantAdmin ? 'Kitchen Type' : 'Label'}
+                      ariaLabel={isRestaurantAdmin ? 'Choose kitchen label' : 'Choose an address label'}
+                      triggerAriaLabel={isRestaurantAdmin ? 'Kitchen label' : 'Address label'}
+                      icon={isRestaurantAdmin ? Building2 : MapPin}
                     />
                   </label>
                   <label className="wide">
-                    <span>Full address</span>
+                    <span>{isRestaurantAdmin ? 'Kitchen full address' : 'Full address'}</span>
                     <textarea
                       required
                       rows={3}
                       value={newAddress.address}
                       onChange={event => setNewAddress(prev => ({ ...prev, address: event.target.value }))}
-                      placeholder="House no, building, street, landmark"
+                      placeholder={isRestaurantAdmin ? 'Kitchen unit, commercial facility, street, industrial zone, landmark' : 'House no, building, street, landmark'}
                     />
                   </label>
                   <div className="profile-map-tool wide">
@@ -558,7 +731,7 @@ const Profile = () => {
                   </div>
                   <div className="profile-form-actions wide">
                     <button type="button" className="profile-secondary-btn" onClick={() => setShowAddressForm(false)}>Cancel</button>
-                    <button type="submit" className="profile-primary-btn compact">Save address</button>
+                    <button type="submit" className="profile-primary-btn compact">{isRestaurantAdmin ? 'Save Kitchen Address' : 'Save address'}</button>
                   </div>
                 </form>
               )}
@@ -570,7 +743,7 @@ const Profile = () => {
               <div className="profile-section-heading">
                 <div>
                   <span>Account</span>
-                  <h2>Personal details</h2>
+                  <h2>{isRestaurantAdmin ? 'Manager Profile' : 'Personal details'}</h2>
                 </div>
                 <button type="button" className="profile-secondary-btn" onClick={() => setIsEditing(prev => !prev)}>
                   <Edit3 size={15} /> {isEditing ? 'Cancel edit' : 'Edit profile'}
@@ -600,12 +773,12 @@ const Profile = () => {
                     />
                   </label>
                   <label className="wide">
-                    <span>Default address</span>
+                    <span>{isRestaurantAdmin ? 'Kitchen Address' : 'Default address'}</span>
                     <textarea
                       rows={3}
                       value={profileData.address}
                       onChange={event => setProfileData(prev => ({ ...prev, address: event.target.value }))}
-                      placeholder="Add your default delivery address"
+                      placeholder={isRestaurantAdmin ? 'Enter kitchen dispatch address' : 'Add your default delivery address'}
                     />
                   </label>
                   <div className="profile-map-tool wide">
@@ -635,38 +808,152 @@ const Profile = () => {
                   </div>
                   <div className="wide">
                     <MapPin size={16} />
-                    <span>Default address</span>
+                    <span>{isRestaurantAdmin ? 'Kitchen Address' : 'Default address'}</span>
                     <strong>{profileData.address}</strong>
                   </div>
                 </div>
               )}
 
-              <div className="profile-subsection">
-                <h2>Work with ZingBite</h2>
-                <p>Choose a partner path when you are ready.</p>
-              </div>
-              <div className="profile-access-grid">
-                {user?.role !== 'restaurant_admin' && (
-                  <button type="button" onClick={() => handleRoleUpgradeRequest('restaurant_admin')} disabled={roleUpgrade.loading}>
-                    <Building2 size={18} />
-                    <span>
-                      <strong>Restaurant partner</strong>
-                      Open a ZingBite kitchen profile
-                    </span>
-                    <ChevronRight size={16} />
-                  </button>
-                )}
-                {user?.role !== 'delivery_partner' && (
-                  <button type="button" onClick={() => handleRoleUpgradeRequest('delivery_partner')} disabled={roleUpgrade.loading}>
-                    <Bike size={18} />
-                    <span>
-                      <strong>Delivery partner</strong>
-                      Start accepting delivery runs
-                    </span>
-                    <ChevronRight size={16} />
-                  </button>
-                )}
-              </div>
+              {/* Restaurant Details Column (FSSAI, GSTIN, Aadhaar) for restaurant_admin */}
+              {isRestaurantAdmin && (
+                <div style={{ marginTop: '28px' }}>
+                  <div className="profile-section-heading" style={{ marginBottom: '12px' }}>
+                    <div>
+                      <span>Statutory & Kitchen Credentials</span>
+                      <h2>Restaurant Details</h2>
+                    </div>
+                    <button
+                      type="button"
+                      className="profile-secondary-btn"
+                      onClick={() => navigate('/restaurant-admin')}
+                    >
+                      <Store size={15} /> Open Admin Portal
+                    </button>
+                  </div>
+
+                  {restaurantLoading ? (
+                    <ZingBiteInlineLoader minHeight="120px" message="Loading restaurant credentials..." />
+                  ) : (
+                    <div className="profile-restaurant-grid">
+                      {/* FSSAI Card */}
+                      <article className="profile-restaurant-card">
+                        <div className="profile-restaurant-card-head">
+                          <div className="profile-restaurant-card-title">
+                            <ShieldCheck size={18} />
+                            <span>FSSAI Details</span>
+                          </div>
+                          <span className="profile-badge-verified">
+                            <CheckCircle size={11} /> Verified
+                          </span>
+                        </div>
+                        <div className="profile-stat-number">
+                          <span>{restaurantDetails?.licenseNo || 'Not set'}</span>
+                        </div>
+                        <div className="profile-stat-meta">
+                          <span>Regulatory Body: <b>Food Safety & Standards Authority</b></span>
+                          <span>Category: <b>Food Business Operator (FBO)</b></span>
+                        </div>
+                      </article>
+
+                      {/* GSTIN Card */}
+                      <article className="profile-restaurant-card">
+                        <div className="profile-restaurant-card-head">
+                          <div className="profile-restaurant-card-title">
+                            <FileText size={18} />
+                            <span>GSTIN Details</span>
+                          </div>
+                          <span className="profile-badge-active">
+                            <CheckCircle size={11} /> Registered
+                          </span>
+                        </div>
+                        <div className="profile-stat-number">
+                          <span>{restaurantDetails?.gstNo || 'Not set'}</span>
+                        </div>
+                        <div className="profile-stat-meta">
+                          <span>Tax Registration: <b>Goods & Services Tax</b></span>
+                          <span>Filing Status: <b>Active Taxpayer</b></span>
+                        </div>
+                      </article>
+
+                      {/* Aadhaar Card */}
+                      <article className="profile-restaurant-card">
+                        <div className="profile-restaurant-card-head">
+                          <div className="profile-restaurant-card-title">
+                            <Lock size={18} />
+                            <span>Aadhaar Details</span>
+                          </div>
+                          <span className="profile-badge-verified">
+                            <CheckCircle size={11} /> UIDAI Linked
+                          </span>
+                        </div>
+                        <div className="profile-stat-number">
+                          <span>
+                            {restaurantDetails?.aadhaarNo
+                              ? `XXXX-XXXX-${restaurantDetails.aadhaarNo.slice(-4)}`
+                              : 'Not set'}
+                          </span>
+                        </div>
+                        <div className="profile-stat-meta">
+                          <span>Signatory ID: <b>Authorized Kitchen Owner</b></span>
+                          <span>KYC Compliance: <b>Identity Verified</b></span>
+                        </div>
+                      </article>
+
+                      {/* Kitchen Info Card */}
+                      <article className="profile-restaurant-card">
+                        <div className="profile-restaurant-card-head">
+                          <div className="profile-restaurant-card-title">
+                            <Store size={18} />
+                            <span>Kitchen Identity</span>
+                          </div>
+                          <span className={restaurantDetails?.isOpen !== false ? 'profile-badge-verified' : 'profile-badge-active'}>
+                            {restaurantDetails?.isOpen !== false ? '● Live' : '○ Closed'}
+                          </span>
+                        </div>
+                        <div className="profile-stat-number">
+                          <span>{restaurantDetails?.restaurantName || restaurantDetails?.name || 'ZingBite Kitchen'}</span>
+                        </div>
+                        <div className="profile-stat-meta">
+                          <span>Cuisine: <b>{restaurantDetails?.cuisineType || 'Multi-Cuisine'}</b></span>
+                          <span>Operating Hours: <b>{restaurantDetails?.openingTime || '09:00'} - {restaurantDetails?.closingTime || '22:00'}</b></span>
+                        </div>
+                      </article>
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {/* Partner options only for non-admin/customer users */}
+              {!isRestaurantAdmin && (
+                <>
+                  <div className="profile-subsection">
+                    <h2>Work with ZingBite</h2>
+                    <p>Choose a partner path when you are ready.</p>
+                  </div>
+                  <div className="profile-access-grid">
+                    {user?.role !== 'restaurant_admin' && (
+                      <button type="button" onClick={() => handleRoleUpgradeRequest('restaurant_admin')} disabled={roleUpgrade.loading}>
+                        <Building2 size={18} />
+                        <span>
+                          <strong>Restaurant partner</strong>
+                          Open a ZingBite kitchen profile
+                        </span>
+                        <ChevronRight size={16} />
+                      </button>
+                    )}
+                    {user?.role !== 'delivery_partner' && (
+                      <button type="button" onClick={() => handleRoleUpgradeRequest('delivery_partner')} disabled={roleUpgrade.loading}>
+                        <Bike size={18} />
+                        <span>
+                          <strong>Delivery partner</strong>
+                          Start accepting delivery runs
+                        </span>
+                        <ChevronRight size={16} />
+                      </button>
+                    )}
+                  </div>
+                </>
+              )}
             </section>
           )}
         </section>

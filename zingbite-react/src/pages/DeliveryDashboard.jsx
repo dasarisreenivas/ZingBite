@@ -1,6 +1,7 @@
 import { Fragment, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import axios from 'axios';
 import { useNavigate } from 'react-router-dom';
+import ZingBiteInlineLoader from '../components/loader/ZingBiteInlineLoader';
 import {
   Activity,
   AlertTriangle,
@@ -467,8 +468,7 @@ const DeliveryRouteMap = ({ order }) => {
         <div ref={mapRef} className="dp-map-container" />
       ) : (
         <div className="dp-map-loading">
-          <Loader className="dp-spin" size={24} />
-          <span>Loading map...</span>
+          <ZingBiteInlineLoader logoSize={30} message="Loading map..." minHeight="90px" />
         </div>
       )}
     </div>
@@ -848,7 +848,7 @@ const DeliveryDashboard = () => {
   if (authLoading || loading) {
     return (
       <main className="dp-page dp-center">
-        <Loader className="dp-spin" size={36} />
+        <ZingBiteInlineLoader />
       </main>
     );
   }

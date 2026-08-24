@@ -36,6 +36,7 @@ import com.app.zingbitemodels.Orders;
 import com.app.zingbitemodels.OrderHistory;
 import com.app.zingbitemodels.OrderStatus;
 import com.app.zingbitemodels.ComboMapping;
+import com.app.zingbitemodels.StockRequest;
 import com.app.zingbiteutils.DBUtils;
 import com.app.zingbiteutils.SanitizationUtils;
 import com.app.zingbiteutils.AuthorizationUtils;
@@ -48,6 +49,32 @@ import com.google.gson.JsonParser;
 public class RestaurantAdminServlet extends HttpServlet {
     private static final long serialVersionUID = 1L;
     private static final Logger LOGGER = LoggerFactory.getLogger(RestaurantAdminServlet.class);
+    private static final Gson gson = new Gson();
+
+    private static final Set<String> VALID_CATEGORIES = Set.of(
+        "Biryani", "Burger", "Pizza", "Chinese", "Indian", "Deserts",
+        "Healthy", "Pasta", "Sandwhich", "Sushi", "Breakfast", "Mexican", "Thai"
+    );
+
+    private static String getCategoryDefaultImage(String category) {
+        if (category == null) return "https://images.unsplash.com/photo-1546069901-ba9599a7e63c?q=80&w=2080&auto=format&fit=crop";
+        return switch (category.toLowerCase(Locale.ROOT)) {
+            case "biryani" -> "images/biryani1.jpg";
+            case "burger" -> "images/burger1.jpg";
+            case "pizza" -> "images/pizza1.jpg";
+            case "chinese" -> "images/friedrice.jpg";
+            case "indian" -> "images/curry1.jpg";
+            case "deserts", "dessert", "desserts" -> "images/gulab.jpg";
+            case "healthy" -> "https://images.unsplash.com/photo-1512621776951-a57141f2eefd?q=80&w=800&auto=format&fit=crop";
+            case "pasta" -> "images/pasta.jpg";
+            case "sandwhich", "sandwich" -> "https://images.unsplash.com/photo-1528735602780-2552fd46c7af?q=80&w=800&auto=format&fit=crop";
+            case "sushi" -> "https://images.unsplash.com/photo-1579871494447-9811cf80d66c?q=80&w=800&auto=format&fit=crop";
+            case "breakfast" -> "images/dosa1.jpg";
+            case "mexican" -> "https://images.unsplash.com/photo-1565299585323-38d6b0865b47?q=80&w=800&auto=format&fit=crop";
+            case "thai" -> "https://images.unsplash.com/photo-1559847844-5315695dadae?q=80&w=800&auto=format&fit=crop";
+            default -> "https://images.unsplash.com/photo-1546069901-ba9599a7e63c?q=80&w=2080&auto=format&fit=crop";
+        };
+    }
 
     @Override
     protected void doGet(HttpServletRequest req, HttpServletResponse resp)
@@ -75,8 +102,6 @@ public class RestaurantAdminServlet extends HttpServlet {
             resp.getWriter().write("{\"error\":\"Forbidden: Only restaurant admins, onboarding customers or super admins can access this resource.\"}");
             return;
         }
-
-        Gson gson = new Gson();
 
         try (Session hibernateSession = DBUtils.openSession()) {
             // Find restaurant managed by this admin
@@ -212,10 +237,23 @@ public class RestaurantAdminServlet extends HttpServlet {
                 LOGGER.warn("Failed to fetch restaurant analytics", ex);
             }
 
+            // Fetch stock requests
+            JsonArray stockRequestsArray = new JsonArray();
+            try {
+                String sqHql = "from StockRequest where restaurantId = :restaurantId order by id desc";
+                List<StockRequest> stockRequests = hibernateSession.createQuery(sqHql, StockRequest.class)
+                        .setParameter("restaurantId", restaurant.getRestaurantId())
+                        .list();
+                stockRequestsArray = gson.toJsonTree(stockRequests).getAsJsonArray();
+            } catch (Exception sqEx) {
+                LOGGER.warn("Failed to fetch stock requests", sqEx);
+            }
+
             JsonObject responseJson = new JsonObject();
             responseJson.add("restaurant", gson.toJsonTree(restaurant));
             responseJson.add("menu", gson.toJsonTree(menuList));
             responseJson.add("orders", matchingOrders);
+            responseJson.add("stockRequests", stockRequestsArray);
             responseJson.add("analytics", analyticsJson);
 
             resp.getWriter().write(responseJson.toString());
@@ -390,7 +428,7 @@ public class RestaurantAdminServlet extends HttpServlet {
                     if (menu != null) {
                         // IDOR check: Verify ownership
                         Restaurant restaurant = menu.getRestaurant();
-                        if (restaurant == null || restaurant.getAdminId() == null || restaurant.getAdminId() != user.getUserID()) {
+                        if (restaurant == null || (!"super_admin".equals(user.getRole()) && (restaurant.getAdminId() == null || restaurant.getAdminId() != user.getUserID()))) {
                             resp.setStatus(HttpServletResponse.SC_FORBIDDEN);
                             resp.getWriter().write("{\"error\":\"Forbidden: You do not own this restaurant item.\"}");
                             return;
@@ -426,12 +464,70 @@ public class RestaurantAdminServlet extends HttpServlet {
                 }
 
             } else if ("addMenuItem".equals(action)) {
-                String name = SanitizationUtils.escapeHtml(requestBody.get("name").getAsString());
+                String nameParam = requestBody.has("name") ? requestBody.get("name").getAsString()
+                        : requestBody.has("itemName") ? requestBody.get("itemName").getAsString() : "";
+                String name = SanitizationUtils.escapeHtml(nameParam.trim());
+                if (name.isEmpty()) {
+                    resp.setStatus(HttpServletResponse.SC_BAD_REQUEST);
+                    resp.getWriter().write("{\"error\":\"Item name is required.\"}");
+                    return;
+                }
+
+                if (!requestBody.has("price") || requestBody.get("price").isJsonNull()) {
+                    resp.setStatus(HttpServletResponse.SC_BAD_REQUEST);
+                    resp.getWriter().write("{\"error\":\"Price is required.\"}");
+                    return;
+                }
                 double price = requestBody.get("price").getAsDouble();
-                String description = SanitizationUtils.escapeHtml(requestBody.get("description").getAsString());
-                String imagePath = requestBody.has("imagePath") ? requestBody.get("imagePath").getAsString() : "https://images.unsplash.com/photo-1546069901-ba9599a7e63c?q=80&w=2080&auto=format&fit=crop";
-                int restaurantId = requestBody.get("restaurantId").getAsInt();
+                if (price <= 0 || Double.isNaN(price) || Double.isInfinite(price)) {
+                    resp.setStatus(HttpServletResponse.SC_BAD_REQUEST);
+                    resp.getWriter().write("{\"error\":\"Price must be greater than zero.\"}");
+                    return;
+                }
+
+                String category = requestBody.has("category") && !requestBody.get("category").isJsonNull()
+                        ? requestBody.get("category").getAsString().trim() : "";
+                if (!VALID_CATEGORIES.contains(category)) {
+                    resp.setStatus(HttpServletResponse.SC_BAD_REQUEST);
+                    resp.getWriter().write("{\"error\":\"Invalid category. Must be one of the permitted categories.\"}");
+                    return;
+                }
+
+                int quantity = requestBody.has("quantity") && !requestBody.get("quantity").isJsonNull()
+                        ? requestBody.get("quantity").getAsInt() : 50;
+                if (quantity < 1) {
+                    resp.setStatus(HttpServletResponse.SC_BAD_REQUEST);
+                    resp.getWriter().write("{\"error\":\"Quantity must be an integer of at least 1.\"}");
+                    return;
+                }
+
+                int serves = requestBody.has("serves") && !requestBody.get("serves").isJsonNull()
+                        ? requestBody.get("serves").getAsInt() : 1;
+                if (serves < 1) {
+                    resp.setStatus(HttpServletResponse.SC_BAD_REQUEST);
+                    resp.getWriter().write("{\"error\":\"Serves must be at least 1 person.\"}");
+                    return;
+                }
+
                 int preparationTime = readPreparationTime(requestBody);
+                if (preparationTime < 1) {
+                    resp.setStatus(HttpServletResponse.SC_BAD_REQUEST);
+                    resp.getWriter().write("{\"error\":\"Preparation time must be a positive duration in minutes.\"}");
+                    return;
+                }
+
+                String rawDescription = requestBody.has("description") && !requestBody.get("description").isJsonNull()
+                        ? requestBody.get("description").getAsString().trim() : "";
+                String description = SanitizationUtils.escapeHtml(rawDescription);
+                if (description.isEmpty()) {
+                    description = category;
+                }
+
+                String imagePath = requestBody.has("imagePath") && !requestBody.get("imagePath").isJsonNull() && !requestBody.get("imagePath").getAsString().trim().isEmpty()
+                        ? requestBody.get("imagePath").getAsString()
+                        : getCategoryDefaultImage(category);
+
+                int restaurantId = requestBody.has("restaurantId") ? requestBody.get("restaurantId").getAsInt() : 0;
 
                 Restaurant restaurant = new RestaurantDAOImplementation().getRestaurantById(restaurantId);
                 if (restaurant != null) {
@@ -442,8 +538,14 @@ public class RestaurantAdminServlet extends HttpServlet {
                         return;
                     }
 
-                    Menu menu = new Menu(restaurant, name, price, description, true, imagePath);
+                    Menu menu = new Menu(restaurant, name, price, description, true, imagePath, Math.max(1, quantity), Math.max(1, serves));
                     menu.setPreparationTime(preparationTime);
+                    if (requestBody.has("foodType") && !requestBody.get("foodType").isJsonNull()) {
+                        String ft = requestBody.get("foodType").getAsString().trim().toLowerCase();
+                        if ("veg".equals(ft) || "non-veg".equals(ft) || "beverage".equals(ft)) {
+                            menu.setFoodType(ft);
+                        }
+                    }
                     
                     try (Session hibernateSession = DBUtils.openSession()) {
                         tx = hibernateSession.beginTransaction();
@@ -478,7 +580,7 @@ public class RestaurantAdminServlet extends HttpServlet {
                     Menu menu = hibernateSession.get(Menu.class, menuId);
                     if (menu != null) {
                         Restaurant restaurant = menu.getRestaurant();
-                        if (restaurant == null || restaurant.getAdminId() == null || restaurant.getAdminId() != user.getUserID()) {
+                        if (restaurant == null || (!"super_admin".equals(user.getRole()) && (restaurant.getAdminId() == null || restaurant.getAdminId() != user.getUserID()))) {
                             resp.setStatus(HttpServletResponse.SC_FORBIDDEN);
                             resp.getWriter().write("{\"error\":\"Forbidden: You do not own this restaurant item.\"}");
                             return;
@@ -490,6 +592,26 @@ public class RestaurantAdminServlet extends HttpServlet {
                         menu.setPreparationTime(preparationTime);
                         if (imagePath != null && !imagePath.trim().isEmpty()) {
                             menu.setImagePath(imagePath);
+                        }
+                        if (requestBody.has("foodType") && !requestBody.get("foodType").isJsonNull()) {
+                            String ft = requestBody.get("foodType").getAsString().trim().toLowerCase();
+                            if ("veg".equals(ft) || "non-veg".equals(ft) || "beverage".equals(ft)) {
+                                menu.setFoodType(ft);
+                            }
+                        }
+                        if (requestBody.has("quantity") && !requestBody.get("quantity").isJsonNull()) {
+                            int qty = requestBody.get("quantity").getAsInt();
+                            menu.setQuantity(Math.max(0, qty));
+                            if (qty <= 0) {
+                                menu.setAvailable(false);
+                            }
+                        }
+                        if (requestBody.has("serves") && !requestBody.get("serves").isJsonNull()) {
+                            int serves = requestBody.get("serves").getAsInt();
+                            menu.setServes(Math.max(1, serves));
+                        }
+                        if (requestBody.has("isAvailable") && !requestBody.get("isAvailable").isJsonNull()) {
+                            menu.setAvailable(requestBody.get("isAvailable").getAsBoolean());
                         }
                         
                         hibernateSession.merge(menu);
@@ -510,6 +632,92 @@ public class RestaurantAdminServlet extends HttpServlet {
                     throw e;
                 }
 
+            } else if ("updateFoodType".equals(action)) {
+                int menuId = requestBody.get("menuId").getAsInt();
+                String foodType = requestBody.has("foodType") && !requestBody.get("foodType").isJsonNull()
+                        ? requestBody.get("foodType").getAsString().trim().toLowerCase() : "veg";
+                if (!"veg".equals(foodType) && !"non-veg".equals(foodType) && !"beverage".equals(foodType)) {
+                    resp.setStatus(HttpServletResponse.SC_BAD_REQUEST);
+                    resp.getWriter().write("{\"error\":\"Food type must be veg, non-veg, or beverage\"}");
+                    return;
+                }
+
+                try (Session hibernateSession = DBUtils.openSession()) {
+                    tx = hibernateSession.beginTransaction();
+                    Menu menu = hibernateSession.get(Menu.class, menuId);
+                    if (menu != null) {
+                        Restaurant restaurant = menu.getRestaurant();
+                        if (restaurant == null || (!"super_admin".equals(user.getRole()) && (restaurant.getAdminId() == null || restaurant.getAdminId() != user.getUserID()))) {
+                            resp.setStatus(HttpServletResponse.SC_FORBIDDEN);
+                            resp.getWriter().write("{\"error\":\"Forbidden: You do not own this restaurant item.\"}");
+                            return;
+                        }
+
+                        menu.setFoodType(foodType);
+                        hibernateSession.merge(menu);
+                        tx.commit();
+
+                        MenuServlet.menuCache.remove(restaurant.getRestaurantId());
+                        HomeServlet.menuSearchCache.clear();
+                        MenuServlet.categoryMenuCache.clear();
+
+                        JsonObject respJson = new JsonObject();
+                        respJson.addProperty("success", true);
+                        respJson.addProperty("foodType", menu.getFoodType());
+                        resp.getWriter().write(respJson.toString());
+                        return;
+                    } else {
+                        resp.setStatus(HttpServletResponse.SC_NOT_FOUND);
+                        resp.getWriter().write("{\"error\":\"Menu item not found\"}");
+                        return;
+                    }
+                } catch (Exception e) {
+                    if (tx != null) tx.rollback();
+                    throw e;
+                }
+
+            } else if ("updateQuantity".equals(action)) {
+                int menuId = requestBody.get("menuId").getAsInt();
+                int quantity = requestBody.get("quantity").getAsInt();
+
+                try (Session hibernateSession = DBUtils.openSession()) {
+                    tx = hibernateSession.beginTransaction();
+                    Menu menu = hibernateSession.get(Menu.class, menuId);
+                    if (menu != null) {
+                        Restaurant restaurant = menu.getRestaurant();
+                        if (restaurant == null || restaurant.getAdminId() == null || restaurant.getAdminId() != user.getUserID()) {
+                            resp.setStatus(HttpServletResponse.SC_FORBIDDEN);
+                            resp.getWriter().write("{\"error\":\"Forbidden: You do not own this restaurant item.\"}");
+                            return;
+                        }
+
+                        menu.setQuantity(Math.max(0, quantity));
+                        if (quantity <= 0) {
+                            menu.setAvailable(false);
+                        }
+                        hibernateSession.merge(menu);
+                        tx.commit();
+
+                        MenuServlet.menuCache.remove(restaurant.getRestaurantId());
+                        HomeServlet.menuSearchCache.clear();
+                        MenuServlet.categoryMenuCache.clear();
+
+                        JsonObject respJson = new JsonObject();
+                        respJson.addProperty("success", true);
+                        respJson.addProperty("quantity", menu.getQuantity());
+                        respJson.addProperty("isAvailable", menu.isAvailable());
+                        resp.getWriter().write(respJson.toString());
+                        return;
+                    } else {
+                        resp.setStatus(HttpServletResponse.SC_NOT_FOUND);
+                        resp.getWriter().write("{\"error\":\"Menu item not found\"}");
+                        return;
+                    }
+                } catch (Exception e) {
+                    if (tx != null) tx.rollback();
+                    throw e;
+                }
+
             } else if ("createCombo".equals(action)) {
                 String name = requestBody.has("name") && !requestBody.get("name").isJsonNull() ? SanitizationUtils.escapeHtml(requestBody.get("name").getAsString()) : "Combo";
                 double price = requestBody.has("price") && !requestBody.get("price").isJsonNull() ? requestBody.get("price").getAsDouble() : 0.0;
@@ -517,6 +725,7 @@ public class RestaurantAdminServlet extends HttpServlet {
                 String imagePath = requestBody.has("imagePath") && !requestBody.get("imagePath").isJsonNull() ? requestBody.get("imagePath").getAsString() : "https://images.unsplash.com/photo-1546069901-ba9599a7e63c?q=80&w=2080&auto=format&fit=crop";
                 int restaurantId = requestBody.has("restaurantId") && !requestBody.get("restaurantId").isJsonNull() ? requestBody.get("restaurantId").getAsInt() : 0;
                 int preparationTime = readPreparationTime(requestBody);
+                int serves = requestBody.has("serves") && !requestBody.get("serves").isJsonNull() ? requestBody.get("serves").getAsInt() : 2;
                 
                 JsonArray menuIdsArray = null;
                 if (requestBody.has("menuIds")) {
@@ -559,6 +768,15 @@ public class RestaurantAdminServlet extends HttpServlet {
                     Menu menu = new Menu(restaurant, name, price, description, true, imagePath);
                     menu.setType("COMBO");
                     menu.setPreparationTime(preparationTime);
+                    menu.setServes(Math.max(1, serves));
+                    if (requestBody.has("foodType") && !requestBody.get("foodType").isJsonNull()) {
+                        String ft = requestBody.get("foodType").getAsString().trim().toLowerCase();
+                        if ("veg".equals(ft) || "non-veg".equals(ft) || "beverage".equals(ft)) {
+                            menu.setFoodType(ft);
+                        }
+                    } else {
+                        menu.setFoodType("non-veg");
+                    }
                     
                     try (Session hibernateSession = DBUtils.openSession()) {
                         tx = hibernateSession.beginTransaction();
@@ -672,6 +890,67 @@ public class RestaurantAdminServlet extends HttpServlet {
                     resp.setStatus(HttpServletResponse.SC_NOT_FOUND);
                     resp.getWriter().write("{\"error\":\"Order not found\"}");
                 }
+            } else if ("handleStockRequest".equals(action)) {
+                int requestId = requestBody.has("requestId") ? requestBody.get("requestId").getAsInt() : 0;
+                String decision = requestBody.has("decision") ? requestBody.get("decision").getAsString() : "";
+                if (requestId <= 0 || (!"APPROVE".equalsIgnoreCase(decision) && !"REJECT".equalsIgnoreCase(decision))) {
+                    resp.setStatus(HttpServletResponse.SC_BAD_REQUEST);
+                    resp.getWriter().write("{\"error\":\"Invalid requestId or decision.\"}");
+                    return;
+                }
+
+                try (Session hibernateSession = DBUtils.openSession()) {
+                    StockRequest stockReq = hibernateSession.get(StockRequest.class, requestId);
+                    if (stockReq == null) {
+                        resp.setStatus(HttpServletResponse.SC_NOT_FOUND);
+                        resp.getWriter().write("{\"error\":\"Quantity request not found.\"}");
+                        return;
+                    }
+
+                    String rHql = "from Restaurant where adminId = :adminId";
+                    Restaurant restaurant = hibernateSession.createQuery(rHql, Restaurant.class)
+                            .setParameter("adminId", user.getUserID())
+                            .uniqueResult();
+                    if (restaurant == null || restaurant.getRestaurantId() != stockReq.getRestaurantId()) {
+                        resp.setStatus(HttpServletResponse.SC_FORBIDDEN);
+                        resp.getWriter().write("{\"error\":\"Unauthorized to update request for this restaurant.\"}");
+                        return;
+                    }
+
+                    tx = hibernateSession.beginTransaction();
+                    boolean isApproved = "APPROVE".equalsIgnoreCase(decision);
+                    stockReq.setStatus(isApproved ? "APPROVED" : "REJECTED");
+                    stockReq.setUpdatedAt(new Date());
+                    hibernateSession.merge(stockReq);
+                    tx.commit();
+
+                    try {
+                        JsonObject sseMsg = new JsonObject();
+                        sseMsg.addProperty("event", "stock_request_updated");
+                        sseMsg.addProperty("requestId", stockReq.getId());
+                        sseMsg.addProperty("customerId", stockReq.getCustomerId());
+                        sseMsg.addProperty("restaurantId", stockReq.getRestaurantId());
+                        sseMsg.addProperty("menuItemId", stockReq.getMenuItemId());
+                        sseMsg.addProperty("menuItemName", stockReq.getMenuItemName());
+                        sseMsg.addProperty("requestedQuantity", stockReq.getRequestedQuantity());
+                        sseMsg.addProperty("status", stockReq.getStatus());
+
+                        com.app.zingbiteutils.OrderEventBroker.getInstance().broadcastTopicUpdate("topic:user_orders:" + stockReq.getCustomerId(), sseMsg.toString());
+                        com.app.zingbiteutils.OrderEventBroker.getInstance().broadcastTopicUpdate("topic:restaurant_orders:" + stockReq.getRestaurantId(), sseMsg.toString());
+                    } catch (Exception sseEx) {
+                        LOGGER.warn("Failed to broadcast stock request update SSE", sseEx);
+                    }
+
+                    JsonObject responseJson = new JsonObject();
+                    responseJson.addProperty("success", true);
+                    responseJson.addProperty("status", stockReq.getStatus());
+                    responseJson.add("stockRequest", gson.toJsonTree(stockReq));
+                    resp.getWriter().write(responseJson.toString());
+                    return;
+                } catch (Exception e) {
+                    if (tx != null) tx.rollback();
+                    throw e;
+                }
             } else {
                 resp.setStatus(HttpServletResponse.SC_BAD_REQUEST);
                 resp.getWriter().write("{\"error\":\"Invalid action\"}");
@@ -680,7 +959,11 @@ public class RestaurantAdminServlet extends HttpServlet {
         } catch (com.google.gson.JsonParseException | IllegalStateException | IllegalArgumentException e) {
             LOGGER.warn("Invalid restaurant admin JSON request body", e);
             resp.setStatus(HttpServletResponse.SC_BAD_REQUEST);
-            resp.getWriter().write("{\"error\":\"Invalid JSON request body\"}");
+            String message = e.getMessage();
+            if (message == null || message.trim().isEmpty()) {
+                message = "Invalid JSON request body";
+            }
+            resp.getWriter().write("{\"error\":\"" + SanitizationUtils.escapeHtml(message) + "\"}");
         } catch (Exception e) {
             LOGGER.error("Restaurant admin operation failed", e);
             resp.setStatus(HttpServletResponse.SC_INTERNAL_SERVER_ERROR);

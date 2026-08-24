@@ -1,6 +1,7 @@
 import { useState, useEffect, useContext } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import axios from 'axios';
+import ZingBiteInlineLoader from '../components/loader/ZingBiteInlineLoader';
 import { AuthContext } from '../context/AuthContext';
 import { useModal } from '../context/ModalContext';
 import {
@@ -16,7 +17,6 @@ import {
   Phone,
   ChevronLeft,
   ChevronRight,
-  Loader,
   AlertCircle,
   Lock,
   KeyRound,
@@ -219,11 +219,7 @@ const JobApply = () => {
   };
 
   if (loadingJob) {
-    return (
-      <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: '400px' }}>
-        <Loader size={36} style={{ animation: 'spin 1.5s linear infinite', color: 'var(--brand-red)' }} />
-      </div>
-    );
+    return <ZingBiteInlineLoader minHeight="400px" />;
   }
 
   if (!job) {

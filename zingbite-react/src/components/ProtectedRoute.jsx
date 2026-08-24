@@ -1,7 +1,7 @@
 import React, { useContext } from 'react';
 import { Navigate, useLocation } from 'react-router-dom';
 import { AuthContext } from '../context/AuthContext';
-import { Loader } from 'lucide-react';
+import ZingBiteInlineLoader from './loader/ZingBiteInlineLoader';
 
 const ProtectedRoute = ({ 
   children, 
@@ -12,17 +12,7 @@ const ProtectedRoute = ({
   const location = useLocation();
 
   if (loading) {
-    return (
-      <div style={{ 
-        display: 'flex', 
-        justifyContent: 'center', 
-        alignItems: 'center', 
-        minHeight: '300px',
-        flex: 1
-      }}>
-        <Loader size={36} style={{ animation: 'spin 1s linear infinite', color: 'var(--brand-red)' }} />
-      </div>
-    );
+    return <ZingBiteInlineLoader minHeight="300px" />;
   }
 
   if (!user) {

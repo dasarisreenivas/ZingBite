@@ -4,13 +4,13 @@ import {
   AlertTriangle,
   ChevronRight,
   Heart,
-  Loader2,
   RefreshCw,
   ShoppingBag,
   Star,
   UtensilsCrossed,
   X
 } from 'lucide-react';
+import ZingBiteInlineLoader from '../loader/ZingBiteInlineLoader';
 import { getMenuItemDisplayText, isVegDish } from '../../utils/menuDisplay';
 import { getRecentOrderPopupPosition } from '../../utils/recentRestaurantOrders';
 import {
@@ -145,10 +145,7 @@ export function CategoryMenuSheet({
 
         <div className="category-menu-content">
           {categoryMenuLoading ? (
-            <div className="category-menu-loading">
-              <Loader2 size={22} />
-              <span>Loading dishes...</span>
-            </div>
+            <ZingBiteInlineLoader logoSize={36} message="Loading dishes..." minHeight="140px" />
           ) : categoryMenuError ? (
             <div className="category-menu-empty">
               <AlertTriangle size={24} />

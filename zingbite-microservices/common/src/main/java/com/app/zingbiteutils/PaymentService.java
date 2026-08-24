@@ -223,6 +223,11 @@ public class PaymentService {
             tx.commit();
             LOGGER.info("[PaymentService] Successfully captured order ZB-" + orderId + " with txn: " + transactionId);
 
+            try {
+                RedisCacheService.getInstance().delPattern("zingbite:user:orders:" + order.getUserId() + "*");
+                RedisCacheService.getInstance().delPattern("zingbite:restaurant:orders:*");
+            } catch (Exception ignored) {}
+
         } catch (Exception e) {
             if (tx != null && tx.isActive()) {
                 tx.rollback();

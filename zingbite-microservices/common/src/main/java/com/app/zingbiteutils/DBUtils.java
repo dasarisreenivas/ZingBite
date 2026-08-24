@@ -34,6 +34,7 @@ import com.app.zingbitemodels.ComboMapping;
 import com.app.zingbitemodels.MlModelRegistry;
 import com.app.zingbitemodels.MlPredictionLog;
 import com.app.zingbitemodels.MlTrainingRun;
+import com.app.zingbitemodels.StockRequest;
 
 	public class DBUtils {
 
@@ -75,7 +76,8 @@ import com.app.zingbitemodels.MlTrainingRun;
 									.addAnnotatedClass(ComboMapping.class)
 									.addAnnotatedClass(MlModelRegistry.class)
 									.addAnnotatedClass(MlPredictionLog.class)
-									.addAnnotatedClass(MlTrainingRun.class);
+									.addAnnotatedClass(MlTrainingRun.class)
+									.addAnnotatedClass(StockRequest.class);
 			sf = config.buildSessionFactory();
 			LOGGER.info("session factory created successfully");
 

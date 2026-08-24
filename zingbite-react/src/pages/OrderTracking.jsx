@@ -2,6 +2,7 @@ import React, { useState, useEffect, useContext } from 'react';
 import { createPortal } from 'react-dom';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import axios from 'axios';
+import ZingBiteInlineLoader from '../components/loader/ZingBiteInlineLoader';
 import { 
   CheckCircle2, Clock, MapPin, Bike, ShoppingBag, 
   ChevronRight, Phone, MessageSquare, AlertCircle, ArrowLeft,
@@ -807,8 +808,7 @@ const ActiveOrderMap = ({ orderDetail, routeTelemetry }) => {
 
       {!leafletLoaded && (
         <div className="map-loading-state">
-          <Loader size={24} style={{ animation: 'spin 1s linear infinite', color: 'var(--brand-red)' }} />
-          <span>Loading interactive map...</span>
+          <ZingBiteInlineLoader logoSize={32} message="Loading interactive map..." minHeight="100px" />
         </div>
       )}
     </div>
@@ -900,11 +900,15 @@ const OrderTracking = () => {
 
   useEffect(() => {
     if (!user) return;
+    let isMounted = true;
     const fetchOrders = async () => {
       try {
+        setOrdersLoading(true);
         const res = await axios.get('/api/orders');
+        if (!isMounted) return;
+        const fetchedList = Array.isArray(res.data) ? res.data : [res.data];
         setOrders(prev => {
-          return res.data.map(o => {
+          return fetchedList.map(o => {
             const cleanOId = String(o.id || o.orderId || '').replace(/^ZB-/, '').trim();
             const sseMatch = prev.find(p => String(p.id || p.orderId || '').replace(/^ZB-/, '').trim() === cleanOId);
             if (sseMatch) {
@@ -916,11 +920,12 @@ const OrderTracking = () => {
       } catch (err) {
         console.error("Failed to load orders for tracking:", err);
       } finally {
-        setOrdersLoading(false);
+        if (isMounted) setOrdersLoading(false);
       }
     };
     fetchOrders();
-  }, [user]);
+    return () => { isMounted = false; };
+  }, [user, orderIdParam]);
 
   const cleanId = orderIdParam ? String(orderIdParam).replace(/^ZB-/, '').trim() : '';
   const ssePath = orderIdParam
@@ -990,9 +995,33 @@ const OrderTracking = () => {
     };
   }, [activeDetailSheet]);
 
+  // Targeted fetch for specific orderId if not yet in orders state
+  useEffect(() => {
+    if (!orderIdParam || orderIdParam === 'ZB-latest' || !user) return;
+    const cleanParamId = String(orderIdParam).replace(/^ZB-/, '').trim();
+    const found = orders.find(o => String(o.id || o.orderId || '').replace(/^ZB-/, '').trim() === cleanParamId);
+    if (!found) {
+      axios.get(`/api/orders?orderId=${cleanParamId}`)
+        .then(res => {
+          if (res.data && (res.data.id || res.data.orderId)) {
+            const fetchedOrder = res.data;
+            const fetchedId = String(fetchedOrder.id || fetchedOrder.orderId).replace(/^ZB-/, '').trim();
+            setOrders(prev => {
+              const exists = prev.some(p => String(p.id || p.orderId || '').replace(/^ZB-/, '').trim() === fetchedId);
+              return exists ? prev : [fetchedOrder, ...prev];
+            });
+            setOrderDetail(fetchedOrder);
+          }
+        })
+        .catch(() => {});
+    }
+  }, [orderIdParam, orders, user]);
+
   useEffect(() => {
     if (orders.length === 0) {
-      setOrderDetail(null);
+      if (!orderIdParam) {
+        setOrderDetail(null);
+      }
       return;
     }
     
@@ -1007,8 +1036,12 @@ const OrderTracking = () => {
       });
     }
     
-    setOrderDetail(matching || null);
-  }, [orders, orderIdParam]);
+    if (matching) {
+      setOrderDetail(matching);
+    } else if (!ordersLoading && !orderIdParam) {
+      setOrderDetail(null);
+    }
+  }, [orders, orderIdParam, ordersLoading]);
 
   // Smoothly interpolate animationProgress towards orderDetail.gpsProgress from backend
   useEffect(() => {
@@ -1112,11 +1145,7 @@ const OrderTracking = () => {
   };
 
   if (authLoading) {
-    return (
-      <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', flex: 1, minHeight: '400px' }}>
-        <Loader size={36} style={{ animation: 'spin 1s linear infinite', color: 'var(--brand-red)' }} />
-      </div>
-    );
+    return <ZingBiteInlineLoader minHeight="400px" />;
   }
 
   const handleSearchSubmit = (e) => {
@@ -1127,11 +1156,11 @@ const OrderTracking = () => {
       const orderCleanId = String(o.id || o.orderId || '').replace(/^ZB-/, '').trim();
       return orderCleanId === cleanId;
     });
+    setSearchError('');
     if (found) {
-      setSearchError('');
       navigate(`/track-order?orderId=${formatTrackOrderId(found)}`);
     } else {
-      setSearchError(`No order found with ID "ZB-${searchId.trim()}".`);
+      navigate(`/track-order?orderId=ZB-${cleanId}`);
     }
   };
 
@@ -1430,10 +1459,7 @@ const OrderTracking = () => {
             </h2>
 
             {ordersLoading ? (
-              <div className="track-page-loader">
-                <Loader size={26} className="spin" color="var(--brand-red)" />
-                <p>Loading active deliveries...</p>
-              </div>
+              <ZingBiteInlineLoader logoSize={38} message="Loading active deliveries..." minHeight="160px" />
             ) : activeOrders.length === 0 ? (
               <div className="empty-active-orders">
                 <p><strong>No active deliveries</strong></p>
@@ -1496,10 +1522,7 @@ const OrderTracking = () => {
             </h2>
 
             {ordersLoading ? (
-              <div className="track-page-loader">
-                <Loader size={26} className="spin" color="var(--brand-red)" />
-                <p>Loading order history...</p>
-              </div>
+              <ZingBiteInlineLoader logoSize={38} message="Loading order history..." minHeight="160px" />
             ) : recentOrders.length === 0 ? (
               <div className="empty-active-orders">
                 <p>No recently delivered orders found.</p>
@@ -1551,10 +1574,7 @@ const OrderTracking = () => {
           </section>
         </div>
       ) : ordersLoading && !orderDetail ? (
-        <div className="track-page-loader">
-          <Loader size={36} className="spin" color="var(--brand-red)" />
-          <p>Locating your order run...</p>
-        </div>
+        <ZingBiteInlineLoader message="Locating your order run..." minHeight="300px" />
       ) : !orderDetail ? (
         <div className="tracking-portal-empty fade-in page-enter">
           <AlertCircle size={52} color="var(--brand-red)" />

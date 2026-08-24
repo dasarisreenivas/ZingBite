@@ -10,7 +10,7 @@ import Header from './components/Header';
 import Footer from './components/Footer';
 import AIAssistant from './components/AIAssistant';
 import ProtectedRoute from './components/ProtectedRoute';
-import { Flame } from 'lucide-react';
+import ZingBiteLoader from './components/loader/ZingBiteLoader';
 import ErrorBoundary from './components/ErrorBoundary';
 import { trackPageView } from './utils/analytics';
 
@@ -79,66 +79,8 @@ function RouteMotionFrame({ children }) {
   );
 }
 
-function PremiumLoader() {
-  return (
-    <div style={{
-      display: 'flex',
-      flexDirection: 'column',
-      justifyContent: 'center',
-      alignItems: 'center',
-      minHeight: '300px',
-      flex: 1,
-      gap: '16px'
-    }}>
-      <style>{`
-        @keyframes loaderFloat {
-          0%, 100% { transform: translateY(0) scale(1); }
-          50% { transform: translateY(-8px) scale(1.05); }
-        }
-        @keyframes loaderPulse {
-          0%, 100% { opacity: 0.3; transform: scale(0.8); }
-          50% { opacity: 0.6; transform: scale(1.2); }
-        }
-        .premium-loader-ring {
-          position: relative;
-          width: 48px;
-          height: 48px;
-        }
-        .premium-loader-ring::before {
-          content: '';
-          position: absolute;
-          inset: 0;
-          border-radius: 50%;
-          border: 3px solid rgba(247, 55, 79, 0.1);
-          border-top-color: var(--brand-red);
-          animation: spin 0.8s cubic-bezier(0.45, 0.05, 0.55, 0.95) infinite;
-        }
-        .premium-loader-ring::after {
-          content: '';
-          position: absolute;
-          inset: 6px;
-          border-radius: 50%;
-          border: 3px solid transparent;
-          border-bottom-color: var(--brand-red);
-          animation: spin 1.2s cubic-bezier(0.45, 0.05, 0.55, 0.95) infinite reverse;
-        }
-      `}</style>
-      <div className="premium-loader-ring" />
-      <div style={{
-        display: 'flex',
-        alignItems: 'center',
-        gap: '6px',
-        fontFamily: "'Outfit', sans-serif",
-        fontWeight: 700,
-        fontSize: '0.95rem',
-        color: 'var(--text-secondary)'
-      }}>
-        <Flame size={16} color="var(--brand-red)" style={{ animation: 'loaderFloat 1.5s ease-in-out infinite' }} />
-        Loading...
-      </div>
-    </div>
-  );
-}
+
+
 
 function App() {
   return (
@@ -156,7 +98,7 @@ function App() {
                   <Header />
                   <main className="app-main">
                     <ErrorBoundary>
-                      <React.Suspense fallback={<PremiumLoader />}>
+                      <React.Suspense fallback={<ZingBiteLoader />}>
                         <RouteMotionFrame>
                           <Routes>
                             <Route path="/" element={<Home />} />

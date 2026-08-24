@@ -1,0 +1,318 @@
+/* ========================================================
+   MorphSlider — React Bits JS/CSS WebGL Variant
+   ======================================================== */
+
+.morph-slider-container {
+  position: relative;
+  width: 100%;
+  min-height: clamp(250px, 26vw, 360px);
+  height: clamp(250px, 26vw, 360px);
+  border-radius: 12px;
+  overflow: hidden;
+  background-color: #090706;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  box-shadow: 0 14px 36px rgba(28, 16, 10, 0.2);
+  user-select: none;
+  cursor: grab;
+  touch-action: pan-y;
+  isolation: isolate;
+}
+
+.morph-slider-container:active {
+  cursor: grabbing;
+}
+
+/* WebGL Shader Canvas */
+.morph-slider-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  z-index: 1;
+}
+
+/* Fallback static image */
+.morph-slider-fallback {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  z-index: 1;
+}
+
+/* Offer Overlay with Dynamic Color Tints */
+.morph-slider-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: clamp(24px, 4vw, 44px);
+  color: #ffffff;
+  pointer-events: auto;
+  text-align: left;
+  transition: background 0.6s ease;
+}
+
+/* 1. Orange Discount Tint (50% OFF) */
+.morph-slider-overlay.morph-slider-tint-discount {
+  background:
+    linear-gradient(90deg, rgba(74, 20, 12, 0.94) 0%, rgba(118, 43, 18, 0.68) 46%, rgba(139, 55, 16, 0.26) 100%),
+    radial-gradient(circle at 78% 28%, rgba(255, 209, 102, 0.28), transparent 34%),
+    linear-gradient(180deg, rgba(0, 0, 0, 0.08) 0%, rgba(0, 0, 0, 0.55) 100%);
+}
+
+.morph-slider-overlay.morph-slider-tint-discount::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background:
+    radial-gradient(circle at 82% 42%, rgba(255, 255, 255, 0.22), transparent 32%),
+    linear-gradient(135deg, rgba(247, 55, 79, 0.24), transparent 44%);
+  mix-blend-mode: screen;
+}
+
+/* 2. Deep Blue Delivery Tint (Free Delivery) */
+.morph-slider-overlay.morph-slider-tint-delivery {
+  background:
+    linear-gradient(90deg, rgba(6, 14, 36, 0.94) 0%, rgba(21, 35, 79, 0.68) 48%, rgba(14, 55, 83, 0.24) 100%),
+    radial-gradient(circle at 80% 28%, rgba(96, 165, 250, 0.32), transparent 36%),
+    linear-gradient(180deg, rgba(0, 0, 0, 0.08) 0%, rgba(0, 0, 0, 0.55) 100%);
+}
+
+.morph-slider-overlay.morph-slider-tint-delivery::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background:
+    radial-gradient(circle at 84% 18%, rgba(255, 255, 255, 0.28), transparent 28%),
+    linear-gradient(135deg, rgba(59, 130, 246, 0.28), transparent 42%);
+  mix-blend-mode: screen;
+}
+
+/* 3. Rich Crimson / Feast Tint (Mega Feast) */
+.morph-slider-overlay.morph-slider-tint-feast {
+  background:
+    linear-gradient(90deg, rgba(46, 10, 36, 0.94) 0%, rgba(88, 20, 68, 0.68) 48%, rgba(120, 30, 70, 0.24) 100%),
+    radial-gradient(circle at 78% 28%, rgba(244, 63, 94, 0.30), transparent 34%),
+    linear-gradient(180deg, rgba(0, 0, 0, 0.08) 0%, rgba(0, 0, 0, 0.55) 100%);
+}
+
+/* Layout when character mascot is present */
+.morph-slider-overlay.morph-with-character {
+  padding-right: clamp(190px, 36vw, 440px);
+}
+
+.morph-slider-overlay.morph-with-character .morph-slider-content {
+  max-width: min(580px, 60%);
+}
+
+/* Tag Badge */
+.morph-slider-tag {
+  width: max-content;
+  min-height: 30px;
+  display: inline-flex;
+  align-items: center;
+  padding: 0 12px;
+  border-radius: 999px;
+  color: #fff7ed;
+  background: rgba(255, 255, 255, 0.16);
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  font-family: 'Outfit', sans-serif;
+  font-size: 0.72rem;
+  font-weight: 950;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  position: relative;
+  z-index: 2;
+  backdrop-filter: blur(8px);
+}
+
+/* Title / Subtitle Content Area */
+.morph-slider-content {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-width: min(780px, 78%);
+  text-shadow: 0 2px 20px rgba(0, 0, 0, 0.45);
+  position: relative;
+  z-index: 2;
+  margin: 12px 0;
+}
+
+.morph-slider-kicker {
+  display: block;
+  color: #ffd166;
+  font-family: 'Outfit', 'Inter', sans-serif;
+  font-size: 0.74rem;
+  font-weight: 950;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.morph-slider-title {
+  margin: 0;
+  display: block;
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: clamp(2.6rem, 5.8vw, 5.2rem);
+  font-weight: 950;
+  line-height: 0.92;
+  letter-spacing: -0.01em;
+  color: #ffffff;
+}
+
+.morph-slider-description {
+  display: block;
+  color: rgba(255, 255, 255, 0.92);
+  font-family: 'Inter', sans-serif;
+  font-size: clamp(0.92rem, 1.3vw, 1.05rem);
+  font-weight: 800;
+  line-height: 1.35;
+  margin-top: 4px;
+}
+
+/* Footer / Code */
+.morph-slider-footer {
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: max-content;
+  max-width: 100%;
+  min-height: 38px;
+  padding: 0 14px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.16);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  color: #ffffff;
+  font-family: 'Outfit', sans-serif;
+  font-size: 0.82rem;
+  font-weight: 900;
+  position: relative;
+  z-index: 2;
+  backdrop-filter: blur(8px);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.2);
+}
+
+.morph-slider-arrow {
+  font-size: 1rem;
+  line-height: 1;
+}
+
+/* Mascot character overlay */
+.morph-slider-character {
+  position: absolute;
+  right: clamp(16px, 4vw, 62px);
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 1;
+  width: min(30vw, 350px);
+  max-width: 38%;
+  max-height: 84%;
+  object-fit: contain;
+  object-position: right center;
+  pointer-events: none;
+  filter: drop-shadow(0 22px 30px rgba(0, 0, 0, 0.38));
+  animation: morph-char-float 4s ease-in-out infinite alternate;
+}
+
+@keyframes morph-char-float {
+  0% {
+    transform: translateY(-50%);
+  }
+  100% {
+    transform: translateY(calc(-50% - 8px));
+  }
+}
+
+/* Smooth Pill Indicators (No Chevrons) */
+.morph-slider-indicators {
+  position: absolute;
+  right: 24px;
+  bottom: 24px;
+  left: auto;
+  transform: none;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: rgba(0, 0, 0, 0.38);
+  backdrop-filter: blur(10px);
+  padding: 6px 12px;
+  border-radius: 9999px;
+  border: 1px solid rgba(255, 255, 255, 0.15);
+}
+
+.morph-slider-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.4);
+  border: none;
+  padding: 0;
+  cursor: pointer;
+  outline: none;
+  transition: all 0.35s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.morph-slider-dot:hover {
+  background: rgba(255, 255, 255, 0.7);
+}
+
+/* Active Indicator: Wider pill '━━━━' */
+.morph-slider-dot.active {
+  width: 26px;
+  height: 7px;
+  border-radius: 9999px;
+  background: #ffffff;
+  box-shadow: 0 0 10px rgba(255, 255, 255, 0.6);
+}
+
+/* Responsive adjustments */
+@media (max-width: 768px) {
+  .morph-slider-container {
+    min-height: 290px;
+    height: 290px;
+    border-radius: 12px;
+  }
+
+  .morph-slider-overlay {
+    padding: 20px;
+  }
+
+  .morph-slider-overlay.morph-with-character {
+    padding-right: 140px;
+  }
+
+  .morph-slider-title {
+    font-size: clamp(2rem, 8vw, 3.2rem);
+  }
+
+  .morph-slider-character {
+    right: 12px;
+    width: 125px;
+    max-width: 32%;
+  }
+
+  .morph-slider-indicators {
+    right: 16px;
+    bottom: 16px;
+    padding: 4px 8px;
+    gap: 6px;
+  }
+
+  .morph-slider-dot {
+    width: 6px;
+    height: 6px;
+  }
+
+  .morph-slider-dot.active {
+    width: 20px;
+    height: 6px;
+  }
+}

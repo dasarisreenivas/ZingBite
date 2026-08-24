@@ -1,6 +1,7 @@
 /* eslint-disable react-refresh/only-export-components */
 import React, { createContext, useState, useEffect } from 'react';
 import axios from 'axios';
+import { clearRecentOrdersMemoryCache } from '../utils/recentRestaurantOrders';
 
 // Configure axios defaults
 axios.defaults.withCredentials = true; // Send cookies
@@ -122,6 +123,7 @@ export const AuthProvider = ({ children }) => {
     }
     setUser(null);
     setCsrfToken(null);
+    clearRecentOrdersMemoryCache();
   };
 
   const updateUser = (updatedUser) => {

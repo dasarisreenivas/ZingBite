@@ -136,8 +136,8 @@ public class CartServlet extends HttpServlet {
             }
         }
         int quantity = requestBody.get("quantity").getAsInt();
-        if (quantity < 1 || quantity > 50) {
-            sendError(resp, "Quantity must be between 1 and 50");
+        if (quantity < 1 || quantity > 500) {
+            sendError(resp, "Quantity must be between 1 and 500");
             return;
         }
 
@@ -177,6 +177,7 @@ public class CartServlet extends HttpServlet {
                 quantity,
                 0f
         );
+        item.setAvailableQuantity(menuItem.getQuantity());
         cart.addItemToCart(item);
 
         session.setAttribute("cart", cart);
@@ -190,8 +191,8 @@ public class CartServlet extends HttpServlet {
     private void updateQuantity(JsonObject requestBody, Cart cart) {
         int itemId = requestBody.get("itemId").getAsInt();
         int quantity = requestBody.get("quantity").getAsInt();
-        if (quantity < 1 || quantity > 50) {
-            throw new IllegalArgumentException("Quantity must be between 1 and 50");
+        if (quantity < 1 || quantity > 500) {
+            throw new IllegalArgumentException("Quantity must be between 1 and 500");
         }
         cart.updateCartItem(itemId, quantity);
     }
@@ -223,6 +224,17 @@ public class CartServlet extends HttpServlet {
         
         double subtotal = 0;
         int totalQuantity = 0;
+
+        try (org.hibernate.Session dbSession = com.app.zingbiteutils.DBUtils.openSession()) {
+            for (CartItem ci : cart.getItems().values()) {
+                com.app.zingbitemodels.Menu m = dbSession.get(com.app.zingbitemodels.Menu.class, ci.getItemId());
+                if (m != null) {
+                    ci.setAvailableQuantity(m.getQuantity());
+                }
+            }
+        } catch (Exception e) {
+            LOGGER.warn("Failed to refresh cart item available quantity", e);
+        }
 
         for (CartItem ci : cart.getItems().values()) {
             subtotal += ci.getPrice() * ci.getQuantity();

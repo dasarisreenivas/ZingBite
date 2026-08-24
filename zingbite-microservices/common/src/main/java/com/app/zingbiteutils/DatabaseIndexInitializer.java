@@ -78,6 +78,25 @@ public class DatabaseIndexInitializer {
                     LOGGER.warn("[DBIndex] Failed to create index " + idxName + ": " + e.getMessage());
                 }
             }
+
+            // Ensure FOOD_TYPE column exists in menu table
+            Transaction txCol = null;
+            try {
+                txCol = session.beginTransaction();
+                Number colCount = (Number) session.createNativeQuery(
+                    "SELECT COUNT(*) FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = 'menu' AND column_name = 'FOOD_TYPE'"
+                ).getSingleResult();
+                if (colCount.longValue() == 0) {
+                    session.createNativeQuery("ALTER TABLE menu ADD COLUMN FOOD_TYPE VARCHAR(50) DEFAULT 'veg'").executeUpdate();
+                    LOGGER.info("[DBIndex] Added column FOOD_TYPE to menu table");
+                }
+                txCol.commit();
+            } catch (Exception e) {
+                if (txCol != null) {
+                    try { txCol.rollback(); } catch (Exception ignored) {}
+                }
+                LOGGER.warn("[DBIndex] Column check for FOOD_TYPE: " + e.getMessage());
+            }
         } catch (Exception e) {
             LOGGER.error("Unexpected error", e);
         }
