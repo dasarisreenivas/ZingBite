@@ -28,7 +28,6 @@ import MenuItemCard from '../components/menu/MenuItemCard';
 
 const DEFAULT_RESTAURANT_IMAGE = 'https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?q=80&w=2070&auto=format&fit=crop';
 const DEFAULT_DISH_IMAGE = 'https://images.unsplash.com/photo-1546069901-ba9599a7e63c?q=80&w=1760&auto=format&fit=crop';
-const MENU_PAGE_SIZE = 8;
 
 const Menu = () => {
   const navigate = useNavigate();
@@ -73,7 +72,6 @@ const Menu = () => {
     Boolean(restaurantId) && getCachedRecentOrders(restaurantId).length === 0
   ));
   const [recentOrderMenu, setRecentOrderMenu] = useState(null);
-  const [visibleMenuCount, setVisibleMenuCount] = useState(MENU_PAGE_SIZE);
 
   const { user } = useContext(AuthContext);
   const { cart, addToCart, updateQuantity, conflictPopup, clearAndAdd, setConflictPopup, cartError, setCartError } = useCart();
@@ -451,8 +449,6 @@ const Menu = () => {
     return () => clearInterval(slideInterval);
   }, [slides.length]);
 
-  useEffect(() => { setVisibleMenuCount(MENU_PAGE_SIZE); }, [restaurantId, searchTerm, filterType, sortBy]);
-
   const visibleMenuList = restaurantId ? menuList : [];
   const isMenuLoading = Boolean(restaurantId) && loading;
 
@@ -492,10 +488,6 @@ const Menu = () => {
   const normalItems = useMemo(() => {
     return sortedList.filter(item => item.itemType !== 'COMBO' && !isDrink(item) && !isDessert(item));
   }, [sortedList, isDrink, isDessert]);
-
-  const visibleNormalItems = useMemo(() => {
-    return normalItems.slice(0, visibleMenuCount);
-  }, [normalItems, visibleMenuCount]);
 
   const recentOrderItems = useMemo(
     () => selectRecentOrderItems(recentOrders, menuList),
@@ -669,19 +661,8 @@ const Menu = () => {
           <span className="menu-section-subtitle">{props.subtitle || "Choose from our wide range of individual dishes"}</span>
         </div>
         <div className="menu-items-grid">
-          {visibleNormalItems.map((item, idx) => renderDishCard(item, idx, false))}
+          {normalItems.map((item, idx) => renderDishCard(item, idx, false))}
         </div>
-        {hasMoreMenuItems && (
-          <div className="load-more-wrap" style={{ display: 'flex', justifyContent: 'center', marginTop: '24px' }}>
-            <button type="button" className="load-more-btn" onClick={() => setVisibleMenuCount(count => count + MENU_PAGE_SIZE)}
-              style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', padding: '10px 24px', background: 'var(--bg-surface)', border: '1px solid var(--border-medium)', borderRadius: '12px', fontWeight: 600, fontSize: '0.9rem', color: 'var(--text-secondary)', cursor: 'pointer', transition: 'all 0.25s var(--ease-premium)' }}
-              onMouseEnter={e => { e.target.style.borderColor = 'var(--brand-red)'; e.target.style.color = 'var(--brand-red)'; e.target.style.background = 'rgba(247,55,79,0.03)'; }}
-              onMouseLeave={e => { e.target.style.borderColor = ''; e.target.style.color = ''; e.target.style.background = ''; }}
-            >
-              Load more dishes ({normalItems.length - visibleMenuCount} left) <ArrowRight size={14} />
-            </button>
-          </div>
-        )}
       </div>
     );
   };

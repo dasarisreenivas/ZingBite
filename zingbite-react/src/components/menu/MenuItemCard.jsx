@@ -63,9 +63,9 @@ export const getDishTrailClass = (item, isCombo = false) => {
   return isVegDish(item) ? 'veg-trail' : 'nonveg-trail';
 };
 
-// Allow 3 to 4 lines of description before showing ...more
-const DESC_CHAR_LIMIT = 150;
-const DESC_PREVIEW_LIMIT = 135;
+// Allow 4 to 5 lines of description before showing ...more
+const DESC_CHAR_LIMIT = 200;
+const DESC_PREVIEW_LIMIT = 185;
 
 /**
  * High-precision MenuItemCard component matching the reference preview proportions.
