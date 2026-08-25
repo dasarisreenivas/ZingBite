@@ -176,4 +176,28 @@ describe('MenuItemCard', () => {
     );
     expect(oddContainer.querySelector('.menu-dish-card')).toHaveClass('zigzag-reverse');
   });
+
+  it('renders ...more link for long descriptions and toggles expansion without changing card structure', () => {
+    const longDescDish = {
+      ...mockDish,
+      menuName: 'Butter Chicken (Murg Makhani)',
+      description: 'A rich and creamy authentic Indian Mughlai dish cooked with roasted boneless chicken, fresh tomatoes, butter, cashew paste, and aromatic spices.'
+    };
+    render(<MenuItemCard item={longDescDish} quantity={0} />);
+
+    expect(screen.getByText('Butter Chicken (Murg Makhani)')).toBeInTheDocument();
+
+    const moreBtn = screen.getByRole('button', { name: /more/i });
+    expect(moreBtn).toBeInTheDocument();
+
+    // Click more
+    fireEvent.click(moreBtn);
+    expect(screen.getByRole('button', { name: /less/i })).toBeInTheDocument();
+    expect(screen.getByText(/cashew paste/i)).toBeInTheDocument();
+
+    // Click less
+    const lessBtn = screen.getByRole('button', { name: /less/i });
+    fireEvent.click(lessBtn);
+    expect(screen.getByRole('button', { name: /more/i })).toBeInTheDocument();
+  });
 });

@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { Star, Flame, Heart } from 'lucide-react';
 import { QuantityStepper, ClickSpark } from '../ui';
 import { getMenuItemDisplayText, isVegDish } from '../../utils/menuDisplay';
@@ -62,6 +63,8 @@ export const getDishTrailClass = (item, isCombo = false) => {
   return isVegDish(item) ? 'veg-trail' : 'nonveg-trail';
 };
 
+const DESC_CHAR_LIMIT = 85;
+
 /**
  * High-precision MenuItemCard component matching the reference preview proportions.
  *
@@ -83,6 +86,7 @@ export default function MenuItemCard({
   isCombo = false,
   className = ''
 }) {
+  const [isDescExpanded, setIsDescExpanded] = useState(false);
   const dishDisplay = getMenuItemDisplayText(item);
   const isVeg = isVegDish(item);
   const availableQuantity = item.quantity !== undefined && item.quantity !== null
@@ -105,6 +109,9 @@ export default function MenuItemCard({
   const prepTimeValue = item.deliveryTime ?? item.preparationTime;
   const prepTimeLabel = prepTimeValue ? `${prepTimeValue} mins` : '15-20 mins';
   const spiceLevelLabel = item.spiceLevel || (isDrinkItem(item) || isOtherItem(item) ? 'None' : isVeg ? 'Mild' : 'Medium');
+
+  const subtitle = dishDisplay.subtitle || '';
+  const isLongDescription = subtitle.length > DESC_CHAR_LIMIT;
 
   const handleWishlistClick = (e) => {
     e.preventDefault();
@@ -236,11 +243,53 @@ export default function MenuItemCard({
             </div>
           </div>
 
-          {/* Description Clamped to 2–3 Lines (14–18px below metadata) */}
-          {dishDisplay.subtitle && (
-            <p className="menu-card-desc" title={dishDisplay.subtitle}>
-              {dishDisplay.subtitle}
-            </p>
+          {/* Expandable Description Utilizing Available Space Under Metadata */}
+          {subtitle && (
+            <div className={`menu-card-desc-wrap ${isDescExpanded ? 'is-expanded' : ''}`}>
+              <p className={`menu-card-desc ${isDescExpanded ? 'expanded' : ''}`} title={isDescExpanded ? subtitle : undefined}>
+                {isDescExpanded ? (
+                  <>
+                    {subtitle}
+                    {isLongDescription && (
+                      <button
+                        type="button"
+                        className="menu-desc-toggle-btn"
+                        onClick={(e) => {
+                          e.preventDefault();
+                          e.stopPropagation();
+                          setIsDescExpanded(false);
+                        }}
+                        aria-label={`Show less description for ${dishDisplay.title}`}
+                      >
+                        {' '}less
+                      </button>
+                    )}
+                  </>
+                ) : (
+                  <>
+                    {isLongDescription ? (
+                      <>
+                        {subtitle.slice(0, 80)}...
+                        <button
+                          type="button"
+                          className="menu-desc-toggle-btn"
+                          onClick={(e) => {
+                            e.preventDefault();
+                            e.stopPropagation();
+                            setIsDescExpanded(true);
+                          }}
+                          aria-label={`Show more description for ${dishDisplay.title}`}
+                        >
+                          more
+                        </button>
+                      </>
+                    ) : (
+                      subtitle
+                    )}
+                  </>
+                )}
+              </p>
+            </div>
           )}
         </div>
 
