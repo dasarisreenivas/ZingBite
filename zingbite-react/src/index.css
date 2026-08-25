@@ -1509,3 +1509,92 @@ body .checkout-payment-card:hover::before {
   opacity: 1 !important;
   animation: neonBorderSpin 1.5s linear infinite !important;
 }
+
+/* ── Login & Register Dark Theme Global Rules ── */
+[data-theme="dark"] .login-form-section,
+.dark .login-form-section,
+[data-theme="dark"] .register-form-section,
+.dark .register-form-section {
+  background:
+    radial-gradient(circle at 80% 12%, rgba(247, 55, 79, 0.12), transparent 300px),
+    radial-gradient(circle at 20% 80%, rgba(247, 55, 79, 0.06), transparent 300px),
+    #111111 !important;
+}
+
+[data-theme="dark"] .login-form-container,
+.dark .login-form-container,
+[data-theme="dark"] .register-form-container,
+.dark .register-form-container {
+  background: #181818 !important;
+  border: 1px solid rgba(255, 255, 255, 0.08) !important;
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.6) !important;
+}
+
+[data-theme="dark"] .login-form-container h2,
+.dark .login-form-container h2,
+[data-theme="dark"] .register-form-container h2,
+.dark .register-form-container h2 {
+  color: #ffffff !important;
+}
+
+[data-theme="dark"] .login-form-container .subtitle,
+.dark .login-form-container .subtitle,
+[data-theme="dark"] .register-form-container .subtitle,
+.dark .register-form-container .subtitle {
+  color: #9ca3af !important;
+}
+
+[data-theme="dark"] .login-page .form-field label,
+.dark .login-page .form-field label,
+[data-theme="dark"] .register-page .form-field label,
+.dark .register-page .form-field label {
+  color: #9ca3af !important;
+}
+
+[data-theme="dark"] .login-page .form-field.focused label,
+[data-theme="dark"] .login-page .form-field.filled label,
+.dark .login-page .form-field.focused label,
+.dark .login-page .form-field.filled label,
+[data-theme="dark"] .register-page .form-field.focused label,
+[data-theme="dark"] .register-page .form-field.filled label,
+.dark .register-page .form-field.focused label,
+.dark .register-page .form-field.filled label {
+  color: var(--brand-red, #ff4d6a) !important;
+  background: #181818 !important;
+}
+
+[data-theme="dark"] .login-page .form-field input,
+.dark .login-page .form-field input,
+[data-theme="dark"] .register-page .form-field input,
+.dark .register-page .form-field input,
+[data-theme="dark"] .register-page .form-field textarea,
+.dark .register-page .form-field textarea {
+  background: #0e0e0e !important;
+  border: 1.5px solid rgba(255, 255, 255, 0.12) !important;
+  color: #ffffff !important;
+}
+
+[data-theme="dark"] .login-page .form-field.focused input,
+.dark .login-page .form-field.focused input,
+[data-theme="dark"] .register-page .form-field.focused input,
+.dark .register-page .form-field.focused input,
+[data-theme="dark"] .register-page .form-field.focused textarea,
+.dark .register-page .form-field.focused textarea {
+  border-color: var(--brand-red, #ff4d6a) !important;
+  box-shadow: 0 0 0 4px rgba(247, 55, 79, 0.2) !important;
+}
+
+[data-theme="dark"] .login-page .social-btn,
+.dark .login-page .social-btn {
+  background: #141414 !important;
+  border: 1.5px solid rgba(255, 255, 255, 0.12) !important;
+  color: #e5e7eb !important;
+}
+
+[data-theme="dark"] .login-page .social-btn:hover,
+.dark .login-page .social-btn:hover {
+  background: rgba(247, 55, 79, 0.1) !important;
+  border-color: var(--brand-red, #ff4d6a) !important;
+  color: #ffffff !important;
+}
+

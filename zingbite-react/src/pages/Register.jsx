@@ -272,6 +272,13 @@ const Register = () => {
             linear-gradient(180deg, rgba(247,55,79,0.035) 0%, var(--bg-main) 42%);
           position: relative;
         }
+        [data-theme='dark'] .register-form-section,
+        .dark .register-form-section {
+          background:
+            radial-gradient(circle at 80% 12%, rgba(247,55,79,0.12), transparent 300px),
+            radial-gradient(circle at 20% 80%, rgba(247,55,79,0.06), transparent 300px),
+            #111111 !important;
+        }
         .register-form-section::before {
           content: '';
           position: absolute;
@@ -295,7 +302,15 @@ const Register = () => {
           -webkit-backdrop-filter: blur(12px);
         }
         [data-theme='light'] .register-form-container {
+          background: rgba(255, 255, 255, 0.96);
+          border-color: rgba(247, 55, 79, 0.1);
           box-shadow: 0 18px 50px rgba(28, 28, 28, 0.08);
+        }
+        [data-theme='dark'] .register-form-container,
+        .dark .register-form-container {
+          background: #181818 !important;
+          border: 1px solid rgba(255, 255, 255, 0.08) !important;
+          box-shadow: 0 24px 64px rgba(0, 0, 0, 0.6) !important;
         }
         .register-form-container::before {
           content: '';
@@ -322,10 +337,18 @@ const Register = () => {
           margin: 0 0 4px;
           color: var(--text-primary);
         }
+        [data-theme='dark'] .register-form-container h2,
+        .dark .register-form-container h2 {
+          color: #ffffff !important;
+        }
         .register-form-container .subtitle {
           color: var(--text-secondary);
           margin-bottom: 22px;
           font-size: 0.95rem;
+        }
+        [data-theme='dark'] .register-form-container .subtitle,
+        .dark .register-form-container .subtitle {
+          color: #9ca3af !important;
         }
         .register-form-container .subtitle a {
           color: var(--brand-red);
@@ -351,6 +374,10 @@ const Register = () => {
           background: transparent;
           padding: 0 4px;
         }
+        [data-theme='dark'] .form-field label,
+        .dark .form-field label {
+          color: #9ca3af !important;
+        }
         .form-field.focused label,
         .form-field.filled label {
           top: -8px;
@@ -360,6 +387,17 @@ const Register = () => {
           font-weight: 600;
           background: var(--surface-overlay, #111111);
           border-radius: 4px;
+        }
+        [data-theme='light'] .form-field.focused label,
+        [data-theme='light'] .form-field.filled label {
+          background: #ffffff;
+        }
+        [data-theme='dark'] .form-field.focused label,
+        [data-theme='dark'] .form-field.filled label,
+        .dark .form-field.focused label,
+        .dark .form-field.filled label {
+          color: var(--brand-red, #ff4d6a) !important;
+          background: #181818 !important;
         }
         .form-field .field-icon {
           position: absolute;
@@ -373,6 +411,14 @@ const Register = () => {
         }
         .form-field.focused .field-icon {
           color: var(--brand-red);
+        }
+        [data-theme='dark'] .form-field .field-icon,
+        .dark .form-field .field-icon {
+          color: #9ca3af !important;
+        }
+        [data-theme='dark'] .form-field.focused .field-icon,
+        .dark .form-field.focused .field-icon {
+          color: var(--brand-red, #ff4d6a) !important;
         }
         .form-field input,
         .form-field textarea {
@@ -389,15 +435,24 @@ const Register = () => {
           resize: vertical;
         }
         [data-theme='dark'] .form-field input,
-        [data-theme='dark'] .form-field textarea {
-          background: #0a0a0a;
-          border-color: rgba(255, 255, 255, 0.1);
-          color: #f3f4f6;
+        [data-theme='dark'] .form-field textarea,
+        .dark .form-field input,
+        .dark .form-field textarea {
+          background: #0e0e0e !important;
+          border: 1.5px solid rgba(255, 255, 255, 0.12) !important;
+          color: #ffffff !important;
         }
         .form-field.focused input,
         .form-field.focused textarea {
           border-color: var(--brand-red);
           box-shadow: 0 0 0 4px rgba(247, 55, 79, 0.12);
+        }
+        [data-theme='dark'] .form-field.focused input,
+        [data-theme='dark'] .form-field.focused textarea,
+        .dark .form-field.focused input,
+        .dark .form-field.focused textarea {
+          border-color: var(--brand-red, #ff4d6a) !important;
+          box-shadow: 0 0 0 4px rgba(247, 55, 79, 0.2) !important;
         }
         .form-field textarea {
           min-height: 70px;
@@ -440,18 +495,29 @@ const Register = () => {
           appearance: none;
           font-weight: 500;
         }
-        [data-theme='dark'] .phone-prefix-select {
-          background: #0a0a0a;
-          border-color: rgba(255, 255, 255, 0.1);
-          color: #f3f4f6;
+        [data-theme='dark'] .phone-prefix-select,
+        .dark .phone-prefix-select {
+          background: #0e0e0e !important;
+          border: 1.5px solid rgba(255, 255, 255, 0.12) !important;
+          color: #ffffff !important;
         }
         .phone-prefix-select option {
           background: var(--bg-card, #111111);
           color: var(--text-primary, #ffffff);
         }
+        [data-theme='dark'] .phone-prefix-select option,
+        .dark .phone-prefix-select option {
+          background: #181818 !important;
+          color: #ffffff !important;
+        }
         .phone-input-group.focused .phone-prefix-select {
           border-color: var(--brand-red);
           box-shadow: 0 0 0 4px rgba(247, 55, 79, 0.12);
+        }
+        [data-theme='dark'] .phone-input-group.focused .phone-prefix-select,
+        .dark .phone-input-group.focused .phone-prefix-select {
+          border-color: var(--brand-red, #ff4d6a) !important;
+          box-shadow: 0 0 0 4px rgba(247, 55, 79, 0.2) !important;
         }
         .select-chevron {
           position: absolute;
@@ -480,6 +546,10 @@ const Register = () => {
           color: var(--text-secondary);
           cursor: pointer;
           line-height: 1.45;
+        }
+        [data-theme='dark'] .terms-checkbox-field label,
+        .dark .terms-checkbox-field label {
+          color: #9ca3af !important;
         }
         .terms-checkbox-field label a {
           color: var(--brand-red);
@@ -552,15 +622,22 @@ const Register = () => {
           cursor: pointer;
           transition: color 0.22s var(--ease-premium), border-color 0.22s var(--ease-premium), background 0.22s var(--ease-premium), transform 160ms var(--ease-premium);
         }
-        [data-theme='dark'] .locate-btn {
-          background: rgba(247, 55, 79, 0.08);
-          border-color: rgba(255, 255, 255, 0.12);
-          color: #d1d5db;
+        [data-theme='light'] .locate-btn {
+          background: rgba(247, 55, 79, 0.04);
+          border-color: var(--border-medium);
+          color: var(--text-secondary);
         }
-        [data-theme='dark'] .locate-btn:hover {
-          background: rgba(247, 55, 79, 0.14);
-          color: #ff6b81;
-          border-color: var(--brand-red);
+        [data-theme='dark'] .locate-btn,
+        .dark .locate-btn {
+          background: rgba(247, 55, 79, 0.1) !important;
+          border: 1.5px solid rgba(255, 255, 255, 0.12) !important;
+          color: #e5e7eb !important;
+        }
+        [data-theme='dark'] .locate-btn:hover,
+        .dark .locate-btn:hover {
+          background: rgba(247, 55, 79, 0.18) !important;
+          border-color: var(--brand-red, #ff4d6a) !important;
+          color: #ffffff !important;
         }
         .locate-btn:active:not(:disabled) {
           transform: scale(0.98);
@@ -585,10 +662,12 @@ const Register = () => {
           overflow: hidden;
           z-index: 1;
         }
-        [data-theme='dark'] .register-map {
-          border-color: rgba(255, 255, 255, 0.12);
+        [data-theme='dark'] .register-map,
+        .dark .register-map {
+          border: 1px solid rgba(255, 255, 255, 0.12) !important;
         }
-        [data-theme='dark'] .register-map .leaflet-tile {
+        [data-theme='dark'] .register-map .leaflet-tile,
+        .dark .register-map .leaflet-tile {
           filter: brightness(0.6) invert(1) contrast(3) hue-rotate(200deg) saturate(0.3) brightness(0.7);
         }
         .custom-register-marker {

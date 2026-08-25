@@ -133,6 +133,13 @@ const Login = () => {
             linear-gradient(180deg, rgba(247,55,79,0.035) 0%, var(--bg-main, #111111) 42%);
           position: relative;
         }
+        [data-theme='dark'] .login-form-section,
+        .dark .login-form-section {
+          background:
+            radial-gradient(circle at 80% 12%, rgba(247,55,79,0.12), transparent 300px),
+            radial-gradient(circle at 20% 80%, rgba(247,55,79,0.06), transparent 300px),
+            #111111 !important;
+        }
         .login-form-section::before {
           content: '';
           position: absolute;
@@ -156,7 +163,15 @@ const Login = () => {
           -webkit-backdrop-filter: blur(12px);
         }
         [data-theme='light'] .login-form-container {
+          background: rgba(255, 255, 255, 0.96);
+          border-color: rgba(247, 55, 79, 0.1);
           box-shadow: 0 18px 50px rgba(28, 28, 28, 0.08);
+        }
+        [data-theme='dark'] .login-form-container,
+        .dark .login-form-container {
+          background: #181818 !important;
+          border: 1px solid rgba(255, 255, 255, 0.08) !important;
+          box-shadow: 0 24px 64px rgba(0, 0, 0, 0.6) !important;
         }
         .login-form-container::before {
           content: '';
@@ -195,10 +210,18 @@ const Login = () => {
           margin: 0 0 4px;
           color: var(--text-primary);
         }
+        [data-theme='dark'] .login-form-container h2,
+        .dark .login-form-container h2 {
+          color: #ffffff !important;
+        }
         .login-form-container .subtitle {
           color: var(--text-secondary);
           margin-bottom: 32px;
           font-size: 0.95rem;
+        }
+        [data-theme='dark'] .login-form-container .subtitle,
+        .dark .login-form-container .subtitle {
+          color: #9ca3af !important;
         }
         .login-form-container .subtitle a {
           color: var(--brand-red);
@@ -225,6 +248,10 @@ const Login = () => {
           background: transparent;
           padding: 0 4px;
         }
+        [data-theme='dark'] .form-field label,
+        .dark .form-field label {
+          color: #9ca3af !important;
+        }
         .form-field.focused label,
         .form-field.filled label {
           top: -8px;
@@ -234,6 +261,17 @@ const Login = () => {
           font-weight: 600;
           background: var(--surface-overlay, #111111);
           border-radius: 4px;
+        }
+        [data-theme='light'] .form-field.focused label,
+        [data-theme='light'] .form-field.filled label {
+          background: #ffffff;
+        }
+        [data-theme='dark'] .form-field.focused label,
+        [data-theme='dark'] .form-field.filled label,
+        .dark .form-field.focused label,
+        .dark .form-field.filled label {
+          color: var(--brand-red, #ff4d6a) !important;
+          background: #181818 !important;
         }
         .form-field .field-icon {
           position: absolute;
@@ -248,6 +286,14 @@ const Login = () => {
         .form-field.focused .field-icon {
           color: var(--brand-red);
         }
+        [data-theme='dark'] .form-field .field-icon,
+        .dark .form-field .field-icon {
+          color: #9ca3af !important;
+        }
+        [data-theme='dark'] .form-field.focused .field-icon,
+        .dark .form-field.focused .field-icon {
+          color: var(--brand-red, #ff4d6a) !important;
+        }
         .form-field input {
           width: 100%;
           padding: 16px 16px 16px 44px;
@@ -260,14 +306,20 @@ const Login = () => {
           background: var(--bg-card, #111111);
           color: var(--text-primary);
         }
-        [data-theme='dark'] .form-field input {
-          background: #0a0a0a;
-          border-color: rgba(255, 255, 255, 0.1);
-          color: #f3f4f6;
+        [data-theme='dark'] .form-field input,
+        .dark .form-field input {
+          background: #0e0e0e !important;
+          border: 1.5px solid rgba(255, 255, 255, 0.12) !important;
+          color: #ffffff !important;
         }
         .form-field.focused input {
           border-color: var(--brand-red);
           box-shadow: 0 0 0 4px rgba(247, 55, 79, 0.12);
+        }
+        [data-theme='dark'] .form-field.focused input,
+        .dark .form-field.focused input {
+          border-color: var(--brand-red, #ff4d6a) !important;
+          box-shadow: 0 0 0 4px rgba(247, 55, 79, 0.2) !important;
         }
         .login-error {
           background: rgba(226, 55, 68, 0.08);
@@ -343,12 +395,22 @@ const Login = () => {
           color: var(--text-muted);
           font-size: 0.85rem;
         }
+        [data-theme='dark'] .login-divider,
+        .dark .login-divider {
+          color: #6b7280 !important;
+        }
         .login-divider::before,
         .login-divider::after {
           content: '';
           flex: 1;
           height: 1px;
           background: var(--border-light);
+        }
+        [data-theme='dark'] .login-divider::before,
+        [data-theme='dark'] .login-divider::after,
+        .dark .login-divider::before,
+        .dark .login-divider::after {
+          background: rgba(255, 255, 255, 0.1) !important;
         }
         .social-login-grid {
           display: grid;
@@ -370,15 +432,27 @@ const Login = () => {
           color: var(--text-secondary);
           transition: all 0.25s var(--ease-premium);
         }
-        [data-theme='dark'] .social-btn {
-          background: #0e0e0e;
-          border-color: rgba(255, 255, 255, 0.1);
-          color: #d1d5db;
+        [data-theme='light'] .social-btn {
+          background: #ffffff;
+          border-color: var(--border-medium);
+          color: var(--text-secondary);
+        }
+        [data-theme='dark'] .social-btn,
+        .dark .social-btn {
+          background: #141414 !important;
+          border: 1.5px solid rgba(255, 255, 255, 0.12) !important;
+          color: #e5e7eb !important;
         }
         .social-btn:hover {
           border-color: var(--brand-red);
           color: var(--brand-red);
           background: rgba(247,55,79,0.06);
+        }
+        [data-theme='dark'] .social-btn:hover,
+        .dark .social-btn:hover {
+          background: rgba(247, 55, 79, 0.1) !important;
+          border-color: var(--brand-red, #ff4d6a) !important;
+          color: #ffffff !important;
         }
         .social-btn-icon {
           flex-shrink: 0;
