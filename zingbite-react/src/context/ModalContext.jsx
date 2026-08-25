@@ -82,15 +82,22 @@ export const ModalProvider = ({ children }) => {
               animation: premiumModalFadeIn 0.25s ease-out;
             }
             .premium-modal-card {
-              background: rgba(255, 255, 255, 0.95);
+              background: var(--bg-card, rgba(255, 255, 255, 0.95));
               border-radius: 20px;
-              border: 1px solid rgba(247, 55, 79, 0.2);
-              box-shadow: 0 24px 48px rgba(247, 55, 79, 0.12), 0 0 0 1px rgba(247, 55, 79, 0.02);
+              border: 1px solid var(--border-light, rgba(247, 55, 79, 0.2));
+              box-shadow: 0 24px 48px rgba(0, 0, 0, 0.15), 0 0 0 1px rgba(247, 55, 79, 0.02);
               width: 90%;
               max-width: 440px;
               padding: 30px;
               position: relative;
               animation: premiumModalSlideUp 0.35s cubic-bezier(0.34, 1.56, 0.64, 1);
+            }
+
+            [data-theme='dark'] .premium-modal-card,
+            .dark .premium-modal-card {
+              background: #181818 !important;
+              border-color: rgba(255, 255, 255, 0.1) !important;
+              box-shadow: 0 24px 60px rgba(0, 0, 0, 0.75) !important;
             }
 
             .premium-modal-close-btn {

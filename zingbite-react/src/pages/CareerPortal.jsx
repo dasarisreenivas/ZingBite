@@ -1306,20 +1306,26 @@ const CareerPortal = () => {
           font-weight: 800;
         }
 
-        [data-theme="dark"] .careers-pulse-panel {
+        [data-theme="dark"] .careers-pulse-panel,
+        .dark .careers-pulse-panel {
           background: rgba(16,16,20,0.92);
           color: #f1f1f1;
           border-color: rgba(255,255,255,0.12);
         }
 
-        [data-theme="dark"] .careers-pulse-panel span {
+        [data-theme="dark"] .careers-pulse-panel span,
+        .dark .careers-pulse-panel span {
           color: var(--text-secondary);
         }
 
         [data-theme="dark"] .career-search-box,
         [data-theme="dark"] .career-ghost-btn,
         [data-theme="dark"] .career-modal-close,
-        [data-theme="dark"] .career-form-input {
+        [data-theme="dark"] .career-form-input,
+        .dark .career-search-box,
+        .dark .career-ghost-btn,
+        .dark .career-modal-close,
+        .dark .career-form-input {
           background: var(--bg-card);
         }
 
@@ -1615,7 +1621,8 @@ const CareerPortal = () => {
           box-shadow: var(--career-shadow);
         }
 
-        [data-theme="dark"] .careers-page {
+        [data-theme="dark"] .careers-page,
+        .dark .careers-page {
           --career-ink: #f5f0f1;
           --career-ink-soft: #c9c0c3;
           --career-muted: #968b8e;
@@ -1631,7 +1638,8 @@ const CareerPortal = () => {
           --career-shadow-soft: 0 8px 24px rgba(0, 0, 0, 0.28);
         }
 
-        [data-theme="dark"] .career-role-card {
+        [data-theme="dark"] .career-role-card,
+        .dark .career-role-card {
           background: linear-gradient(145deg, #171315 0%, #211619 100%);
         }
 

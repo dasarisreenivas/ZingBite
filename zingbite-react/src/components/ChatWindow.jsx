@@ -354,12 +354,14 @@ const ChatWindow = ({ type, targetId, peerLabel, onClose }) => {
           color: #fff;
           box-shadow: 0 10px 24px rgba(247, 55, 79, 0.22);
         }
-        [data-theme="dark"] .zb-chat-bubble {
+        [data-theme="dark"] .zb-chat-bubble,
+        .dark .zb-chat-bubble {
           border-color: rgba(255, 255, 255, 0.08);
           background: #181818;
           color: #f4f4f5;
         }
-        [data-theme="dark"] .zb-chat-row.is-support .zb-chat-bubble {
+        [data-theme="dark"] .zb-chat-row.is-support .zb-chat-bubble,
+        .dark .zb-chat-row.is-support .zb-chat-bubble {
           background: linear-gradient(180deg, #181818, #0c0c0c);
         }
         .zb-chat-text {

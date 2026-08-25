@@ -641,8 +641,21 @@
   animation: wishlistShimmer 1.25s infinite;
 }
 
-[data-theme="dark"] .wishlist-skeleton::after {
+[data-theme="dark"] .wishlist-skeleton::after,
+.dark .wishlist-skeleton::after {
   background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.07), transparent);
+}
+
+[data-theme="dark"] .wishlist-remove-btn,
+.dark .wishlist-remove-btn {
+  background: rgba(26, 26, 26, 0.94);
+  border-color: rgba(226, 55, 68, 0.3);
+}
+
+[data-theme="dark"] .wishlist-empty-visual span,
+.dark .wishlist-empty-visual span {
+  background: rgba(26, 26, 26, 0.95);
+  border-color: rgba(247, 55, 79, 0.28);
 }
 
 .wishlist-skeleton.line {

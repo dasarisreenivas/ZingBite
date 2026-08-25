@@ -694,7 +694,8 @@ const Menu = () => {
            ───────────────────────────────────────────────────────────────────────────── */
 
         :root,
-        [data-theme='dark'] {
+        [data-theme='dark'],
+        .dark {
           --menu-bg-page: #111111;
           --menu-bg-card: #111111;
           --menu-bg-surface-sec: #0c0c0c;

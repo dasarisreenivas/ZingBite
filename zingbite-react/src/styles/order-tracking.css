@@ -1790,7 +1790,8 @@
   }
 }
 
-[data-theme="dark"] .track-portal-hero {
+[data-theme="dark"] .track-portal-hero,
+.dark .track-portal-hero {
   background:
     linear-gradient(135deg, rgba(255, 77, 106, 0.18) 0%, rgba(255, 77, 106, 0.08) 48%, rgba(255, 255, 255, 0.055) 78%, rgba(251, 191, 36, 0.12) 100%),
     var(--surface-overlay);
@@ -1805,7 +1806,16 @@
 [data-theme="dark"] .map-overlay-text,
 [data-theme="dark"] .map-route-legend span,
 [data-theme="dark"] .map-recenter-btn,
-[data-theme="dark"] .simulator-panel {
+[data-theme="dark"] .simulator-panel,
+.dark .track-command-panel,
+.dark .track-portal-stat,
+.dark .track-detail-action,
+.dark .track-status-card,
+.dark .track-detail-sheet,
+.dark .map-overlay-text,
+.dark .map-route-legend span,
+.dark .map-recenter-btn,
+.dark .simulator-panel {
   background: rgba(16, 16, 20, 0.9);
   border-color: rgba(255, 77, 106, 0.15);
   box-shadow: 0 24px 70px rgba(0, 0, 0, 0.72);
@@ -1815,18 +1825,28 @@
 [data-theme="dark"] .track-spotlight,
 [data-theme="dark"] .journey-summary,
 [data-theme="dark"] .map-unavailable-state,
-[data-theme="dark"] .track-detail-sheet-card {
+[data-theme="dark"] .track-detail-sheet-card,
+.dark .track-mini-stat,
+.dark .track-spotlight,
+.dark .journey-summary,
+.dark .map-unavailable-state,
+.dark .track-detail-sheet-card {
   background: rgba(22, 22, 26, 0.88);
 }
 
 [data-theme="dark"] .spotlight-progress,
 [data-theme="dark"] .active-order-progress,
-[data-theme="dark"] .track-status-progress {
+[data-theme="dark"] .track-status-progress,
+.dark .spotlight-progress,
+.dark .active-order-progress,
+.dark .track-status-progress {
   background: rgba(255, 255, 255, 0.1);
 }
 
 [data-theme="dark"] .track-command-panel,
-[data-theme="dark"] .track-status-card {
+[data-theme="dark"] .track-status-card,
+.dark .track-command-panel,
+.dark .track-status-card {
   background:
     linear-gradient(135deg, rgba(255, 77, 106, 0.14), rgba(16, 16, 20, 0.92) 62%, rgba(251, 191, 36, 0.1)),
     rgba(16, 16, 20, 0.9);
@@ -1834,11 +1854,15 @@
 
 [data-theme="dark"] .status-chip.status-preparing,
 [data-theme="dark"] .status-chip.status-out-for-delivery,
-[data-theme="dark"] .track-delay-chip {
+[data-theme="dark"] .track-delay-chip,
+.dark .status-chip.status-preparing,
+.dark .status-chip.status-out-for-delivery,
+.dark .track-delay-chip {
   color: #fde68a;
 }
 
-[data-theme="dark"] .status-chip.status-delivered {
+[data-theme="dark"] .status-chip.status-delivered,
+.dark .status-chip.status-delivered {
   color: #bbf7d0;
 }
 
