@@ -371,7 +371,7 @@
 
 .menu-card-desc:not(.expanded) {
   display: -webkit-box;
-  -webkit-line-clamp: 2;
+  -webkit-line-clamp: 4;
   -webkit-box-orient: vertical;
   overflow: hidden;
 }
@@ -383,17 +383,17 @@
   margin-left: 4px;
   color: var(--brand-red, #F7374F);
   font-family: inherit;
-  font-size: 0.80rem;
+  font-size: 0.82rem;
   font-weight: 700;
   cursor: pointer;
   display: inline;
-  text-decoration: underline;
-  text-underline-offset: 2px;
+  text-decoration: none !important;
   transition: color 0.2s ease, opacity 0.2s ease;
 }
 
 .menu-desc-toggle-btn:hover {
   color: var(--brand-red-hover, #e02f43);
+  text-decoration: none !important;
   opacity: 0.85;
 }
 

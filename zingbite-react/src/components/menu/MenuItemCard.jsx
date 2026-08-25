@@ -63,7 +63,9 @@ export const getDishTrailClass = (item, isCombo = false) => {
   return isVegDish(item) ? 'veg-trail' : 'nonveg-trail';
 };
 
-const DESC_CHAR_LIMIT = 85;
+// Allow 3 to 4 lines of description before showing ...more
+const DESC_CHAR_LIMIT = 150;
+const DESC_PREVIEW_LIMIT = 135;
 
 /**
  * High-precision MenuItemCard component matching the reference preview proportions.
@@ -214,7 +216,7 @@ export default function MenuItemCard({
             ) : null}
           </div>
 
-          {/* Rating Row (6–10px below title) */}
+          {/* Rating Row (4–8px below title) */}
           <div className="menu-card-rating-row">
             <span className="menu-rating-star">
               <Star size={13} fill="#FFB703" color="#FFB703" />
@@ -223,7 +225,7 @@ export default function MenuItemCard({
             <span className="menu-rating-count">(100+)</span>
           </div>
 
-          {/* 4-Column Metadata Grid (15–20px below rating) */}
+          {/* 4-Column Metadata Grid (8–12px below rating) */}
           <div className="menu-card-metadata">
             <div className="menu-meta-col">
               <span className="menu-meta-label">Type</span>
@@ -269,7 +271,7 @@ export default function MenuItemCard({
                   <>
                     {isLongDescription ? (
                       <>
-                        {subtitle.slice(0, 80)}...
+                        {subtitle.slice(0, DESC_PREVIEW_LIMIT)}
                         <button
                           type="button"
                           className="menu-desc-toggle-btn"
@@ -280,7 +282,7 @@ export default function MenuItemCard({
                           }}
                           aria-label={`Show more description for ${dishDisplay.title}`}
                         >
-                          more
+                          ...more
                         </button>
                       </>
                     ) : (

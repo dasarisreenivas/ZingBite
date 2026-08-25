@@ -181,7 +181,7 @@ describe('MenuItemCard', () => {
     const longDescDish = {
       ...mockDish,
       menuName: 'Butter Chicken (Murg Makhani)',
-      description: 'A rich and creamy authentic Indian Mughlai dish cooked with roasted boneless chicken, fresh tomatoes, butter, cashew paste, and aromatic spices.'
+      description: 'A rich and creamy authentic Indian Mughlai delicacy prepared with succulent roasted boneless chicken, fresh vine tomatoes, churned butter, slow-ground cashew paste, and signature whole aromatic spices.'
     };
     render(<MenuItemCard item={longDescDish} quantity={0} />);
 
