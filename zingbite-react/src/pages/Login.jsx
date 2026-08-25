@@ -8,6 +8,7 @@ const Login = () => {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
+  const [rememberMe, setRememberMe] = useState(false);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const [focusedField, setFocusedField] = useState(null);
@@ -238,7 +239,7 @@ const Login = () => {
         /* ── Header Title & Subtitle ── */
         .login-title-wrap {
           text-align: center;
-          margin-bottom: 22px;
+          margin-bottom: 20px;
         }
 
         .login-title-wrap h1 {
@@ -296,7 +297,7 @@ const Login = () => {
 
         /* ── Inputs & Labels (Light Theme Default) ── */
         .login-input-group {
-          margin-bottom: 16px;
+          margin-bottom: 14px;
         }
 
         .login-input-label {
@@ -304,7 +305,7 @@ const Login = () => {
           font-size: 0.83rem;
           font-weight: 500;
           color: #4b5563;
-          margin-bottom: 7px;
+          margin-bottom: 6px;
           padding-left: 6px;
           letter-spacing: 0.1px;
           transition: color 0.25s ease;
@@ -313,8 +314,8 @@ const Login = () => {
         .login-input-recessed {
           position: relative;
           width: 100%;
-          height: 52px;
-          border-radius: 26px !important;
+          height: 50px;
+          border-radius: 25px !important;
           background: #ebedf2 !important;
           overflow: hidden !important;
           box-shadow:
@@ -335,7 +336,7 @@ const Login = () => {
 
         .login-input-icon {
           position: absolute;
-          left: 18px;
+          left: 16px;
           color: #6b7280;
           pointer-events: none;
           transition: color 0.25s ease, filter 0.25s ease;
@@ -351,12 +352,12 @@ const Login = () => {
         .login-page .login-input-recessed input {
           width: 100% !important;
           height: 100% !important;
-          padding: 0 48px 0 48px !important;
+          padding: 0 44px 0 44px !important;
           background: transparent !important;
           border: none !important;
           outline: none !important;
-          border-radius: 26px !important;
-          font-size: 0.94rem !important;
+          border-radius: 25px !important;
+          font-size: 0.93rem !important;
           color: #111827 !important;
           font-family: inherit !important;
           box-shadow: none !important;
@@ -390,13 +391,13 @@ const Login = () => {
           caret-color: #111827 !important;
           border: none !important;
           outline: none !important;
-          border-radius: 26px !important;
+          border-radius: 25px !important;
           transition: background-color 5000s ease-in-out 0s;
         }
 
         .login-password-toggle {
           position: absolute;
-          right: 16px;
+          right: 14px;
           background: transparent;
           border: none;
           color: #6b7280;
@@ -414,12 +415,78 @@ const Login = () => {
           color: #111827;
         }
 
+        /* ── Options Row (Remember Me + Forgot Password) ── */
+        .login-options-row {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          margin: 12px 4px 18px;
+          font-size: 0.83rem;
+        }
+
+        .remember-me-toggle {
+          display: flex;
+          align-items: center;
+          gap: 8px;
+          color: #4b5563;
+          cursor: pointer;
+          user-select: none;
+          transition: color 0.2s ease;
+          font-weight: 500;
+        }
+
+        .remember-me-toggle:hover {
+          color: #111827;
+        }
+
+        .remember-checkbox {
+          width: 17px;
+          height: 17px;
+          border-radius: 6px;
+          background: #ebedf2;
+          box-shadow:
+            inset 2px 2px 4px rgba(0, 0, 0, 0.12),
+            inset -1px -1px 3px rgba(255, 255, 255, 0.9);
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          transition: all 0.2s ease;
+          border: none;
+          cursor: pointer;
+          flex-shrink: 0;
+        }
+
+        .remember-checkbox.is-checked {
+          background: #ff2a5f;
+          box-shadow:
+            0 2px 6px rgba(255, 42, 95, 0.4),
+            inset 0 1px 2px rgba(255, 255, 255, 0.3);
+        }
+
+        .forgot-password-link {
+          color: #ff2a5f;
+          font-weight: 600;
+          text-decoration: none;
+          background: none;
+          border: none;
+          cursor: pointer;
+          padding: 0;
+          font-size: 0.83rem;
+          font-family: inherit;
+          transition: color 0.2s ease, opacity 0.2s ease;
+        }
+
+        .forgot-password-link:hover {
+          opacity: 0.85;
+          text-decoration: underline;
+        }
+
         /* ── Submit Button ── */
         .login-submit-btn {
           position: relative;
           width: 100%;
-          height: 52px;
-          border-radius: 26px;
+          height: 50px;
+          border-radius: 25px;
           background: linear-gradient(180deg, #22262e 0%, #15181e 100%);
           box-shadow:
             0 10px 22px rgba(0, 0, 0, 0.18),
@@ -430,7 +497,7 @@ const Login = () => {
           display: flex;
           align-items: center;
           justify-content: center;
-          margin-top: 20px;
+          margin-top: 4px;
           transition: transform 0.2s ease, box-shadow 0.25s ease;
         }
 
@@ -455,7 +522,7 @@ const Login = () => {
 
         .login-submit-text {
           color: #ffffff;
-          font-size: 0.94rem;
+          font-size: 0.93rem;
           font-weight: 700;
           letter-spacing: 1.4px;
           text-transform: uppercase;
@@ -463,7 +530,7 @@ const Login = () => {
 
         .login-submit-arrow {
           position: absolute;
-          right: 22px;
+          right: 20px;
           color: #ff2a5f;
           display: flex;
           align-items: center;
@@ -488,7 +555,7 @@ const Login = () => {
           display: flex;
           align-items: center;
           gap: 14px;
-          margin: 22px 0 18px;
+          margin: 20px 0 16px;
           color: #8b929f;
           font-size: 0.78rem;
           font-weight: 500;
@@ -509,8 +576,8 @@ const Login = () => {
         }
 
         .login-social-pill {
-          height: 46px;
-          border-radius: 23px;
+          height: 44px;
+          border-radius: 22px;
           background: linear-gradient(145deg, #ffffff, #f0f2f6);
           box-shadow:
             0 6px 14px rgba(0, 0, 0, 0.07),
@@ -522,7 +589,7 @@ const Login = () => {
           justify-content: center;
           gap: 9px;
           color: #374151;
-          font-size: 0.86rem;
+          font-size: 0.85rem;
           font-weight: 600;
           transition: transform 0.2s ease, box-shadow 0.25s ease, color 0.2s ease, background 0.25s ease;
         }
@@ -689,6 +756,38 @@ const Login = () => {
           color: #d1d5db !important;
         }
 
+        /* Dark Mode Options Row */
+        [data-theme='dark'] .remember-me-toggle,
+        .dark .remember-me-toggle {
+          color: #8b929f !important;
+        }
+
+        [data-theme='dark'] .remember-me-toggle:hover,
+        .dark .remember-me-toggle:hover {
+          color: #d1d5db !important;
+        }
+
+        [data-theme='dark'] .remember-checkbox,
+        .dark .remember-checkbox {
+          background: #0f1115 !important;
+          box-shadow:
+            inset 2px 2px 5px rgba(0, 0, 0, 0.75),
+            inset -1px -1px 3px rgba(255, 255, 255, 0.03) !important;
+        }
+
+        [data-theme='dark'] .remember-checkbox.is-checked,
+        .dark .remember-checkbox.is-checked {
+          background: #ff2a5f !important;
+          box-shadow:
+            0 2px 8px rgba(255, 42, 95, 0.45),
+            inset 0 1px 3px rgba(255, 255, 255, 0.25) !important;
+        }
+
+        [data-theme='dark'] .forgot-password-link,
+        .dark .forgot-password-link {
+          color: #ff2a5f !important;
+        }
+
         [data-theme='dark'] .login-submit-btn,
         .dark .login-submit-btn {
           background: linear-gradient(180deg, #1e2229 0%, #15181e 100%) !important;
@@ -848,6 +947,40 @@ const Login = () => {
                       {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
                     </button>
                   </div>
+                </div>
+
+                {/* Remember Me & Forgot Password */}
+                <div className="login-options-row">
+                  <label className="remember-me-toggle">
+                    <span 
+                      className={`remember-checkbox ${rememberMe ? 'is-checked' : ''}`}
+                      onClick={() => setRememberMe(prev => !prev)}
+                      role="checkbox"
+                      aria-checked={rememberMe}
+                      tabIndex={0}
+                      onKeyDown={(e) => {
+                        if (e.key === ' ' || e.key === 'Enter') {
+                          e.preventDefault();
+                          setRememberMe(prev => !prev);
+                        }
+                      }}
+                    >
+                      {rememberMe && (
+                        <svg width="10" height="8" viewBox="0 0 11 9" fill="none">
+                          <path d="M1 4.5L4 7.5L10 1.5" stroke="#FFFFFF" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
+                        </svg>
+                      )}
+                    </span>
+                    <span>Remember me</span>
+                  </label>
+
+                  <button
+                    type="button"
+                    className="forgot-password-link"
+                    onClick={() => showAlert("Password reset instructions will be sent to your email.", "info")}
+                  >
+                    Forgot password?
+                  </button>
                 </div>
 
                 {/* Submit Button */}
