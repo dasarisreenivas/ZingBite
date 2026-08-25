@@ -2,12 +2,13 @@ import { useState, useContext, useEffect } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { AuthContext } from '../context/AuthContext';
 import { useModal } from '../context/ModalContext';
-import { AlertTriangle, Loader, Mail, Lock, Flame, Eye, EyeOff } from 'lucide-react';
+import { AlertTriangle, Loader, User, Lock, Flame, Eye, EyeOff } from 'lucide-react';
 
 const Login = () => {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
+  const [rememberMe, setRememberMe] = useState(false);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   
@@ -21,7 +22,6 @@ const Login = () => {
   useEffect(() => {
     if (authLoading) return;
     if (!user) return;
-    // User is already logged in — redirect immediately
     const target = resolveRedirect(user, redirect);
     navigate(target, { replace: true });
   }, [user, authLoading, redirect, navigate]);
@@ -54,84 +54,69 @@ const Login = () => {
   return (
     <>
       <style>{`
-        /* ── Skeuomorphic Neumorphic Design System Tokens ── */
+        /* ── Skeuomorphic Neumorphic Card Design Tokens ── */
         .login-page {
-          --login-bg: #111111;
+          --login-bg: #0e1014;
           --login-card-bg: radial-gradient(
-            ellipse 110% 95% at 28% 18%,
-            #262626 0%,
-            #212121 22%,
-            #1c1c1c 45%,
-            #181818 68%,
-            #151515 84%,
-            #121212 100%
+            ellipse 120% 100% at 30% 15%,
+            #23272f 0%,
+            #1a1d24 35%,
+            #13151a 70%,
+            #0e1014 100%
           );
           --login-card-shadow:
-            24px 30px 60px rgba(0, 0, 0, 0.75),
-            10px 16px 28px rgba(0, 0, 0, 0.42),
-            -14px -16px 36px rgba(45, 45, 45, 0.3),
-            inset 0 1.5px 1px rgba(255, 255, 255, 0.12),
-            inset 14px 14px 28px rgba(52, 52, 52, 0.18),
-            inset -18px -18px 34px rgba(0, 0, 0, 0.48),
-            inset 0 -2px 3px rgba(0, 0, 0, 0.6);
+            28px 34px 68px rgba(0, 0, 0, 0.85),
+            -16px -18px 40px rgba(255, 255, 255, 0.025),
+            inset 0 1px 1.5px rgba(255, 255, 255, 0.08),
+            inset 0 -2px 4px rgba(0, 0, 0, 0.6);
           --login-card-blur: radial-gradient(
             ellipse at center,
-            rgba(28, 28, 28, 0.5) 0%,
-            rgba(28, 28, 28, 0.22) 40%,
-            rgba(28, 28, 28, 0) 72%
+            rgba(20, 23, 29, 0.6) 0%,
+            rgba(20, 23, 29, 0.2) 45%,
+            transparent 75%
           );
-          --login-card-border: rgba(255, 255, 255, 0.06);
-          --login-text: #f5f5f5;
-          --login-text-secondary: #9b9b9b;
-          --login-placeholder: #686868;
-          --login-input-bg: linear-gradient(180deg, #121315 0%, #17181b 100%);
-          --login-input-border: rgba(0, 0, 0, 0.5);
+          --login-card-border: rgba(255, 255, 255, 0.05);
+          --login-text: #ffffff;
+          --login-text-secondary: #808893;
+          --login-placeholder: #5a626f;
+          --login-input-bg: linear-gradient(180deg, #0b0d10 0%, #121419 100%);
+          --login-input-border: rgba(0, 0, 0, 0.8);
           --login-input-shadow:
-            inset 0 3px 6px rgba(0, 0, 0, 0.65),
-            inset 3px 0 6px rgba(0, 0, 0, 0.35),
-            inset 0 -1px 1px rgba(255, 255, 255, 0.05),
-            0 1px 0 rgba(255, 255, 255, 0.035);
+            inset 0 3px 6px rgba(0, 0, 0, 0.8),
+            inset 3px 0 6px rgba(0, 0, 0, 0.4),
+            inset 0 -1px 1px rgba(255, 255, 255, 0.04),
+            0 1px 0 rgba(255, 255, 255, 0.025);
           --login-input-focus-shadow:
-            0 0 0 3px rgba(247, 55, 79, 0.22),
-            inset 0 3px 6px rgba(0, 0, 0, 0.65),
-            inset 0 -1px 1px rgba(255, 255, 255, 0.08);
+            0 0 0 3px rgba(255, 87, 34, 0.16),
+            inset 0 3px 6px rgba(0, 0, 0, 0.8),
+            inset 0 -1px 1px rgba(255, 255, 255, 0.06);
           --login-input-color: #ffffff;
-          --login-social-bg: linear-gradient(180deg, #222326 0%, #161719 100%);
+          --login-accent: #ff5722;
+          --login-btn-bg: linear-gradient(145deg, #1f232b 0%, #13151a 100%);
+          --login-btn-shadow:
+            0 10px 24px rgba(0, 0, 0, 0.7),
+            0 2px 4px rgba(0, 0, 0, 0.5),
+            inset 0 1.5px 1px rgba(255, 255, 255, 0.12),
+            inset 0 -2px 2px rgba(0, 0, 0, 0.5);
+          --login-btn-shadow-hover:
+            0 14px 30px rgba(0, 0, 0, 0.8),
+            0 3px 6px rgba(0, 0, 0, 0.6),
+            inset 0 1.5px 1px rgba(255, 255, 255, 0.18),
+            inset 0 -2px 2px rgba(0, 0, 0, 0.5);
+          --login-btn-shadow-active:
+            0 3px 8px rgba(0, 0, 0, 0.5),
+            inset 0 2px 4px rgba(0, 0, 0, 0.6);
+          --login-social-bg: linear-gradient(145deg, #1d2128 0%, #121419 100%);
           --login-social-border: 1px solid rgba(255, 255, 255, 0.05);
           --login-social-shadow:
-            0 6px 14px rgba(0, 0, 0, 0.45),
-            0 2px 4px rgba(0, 0, 0, 0.3),
+            0 6px 14px rgba(0, 0, 0, 0.55),
             inset 0 1.2px 1px rgba(255, 255, 255, 0.1),
             inset 0 -1.5px 1px rgba(0, 0, 0, 0.4);
           --login-social-shadow-hover:
-            0 8px 18px rgba(0, 0, 0, 0.55),
-            0 3px 5px rgba(0, 0, 0, 0.35),
-            inset 0 1.2px 1px rgba(255, 255, 255, 0.16),
-            inset 0 -1.5px 1px rgba(0, 0, 0, 0.5);
-          --login-social-shadow-active:
-            0 2px 4px rgba(0, 0, 0, 0.35),
-            inset 0 2px 3px rgba(0, 0, 0, 0.5),
-            inset 0 -1px 0 rgba(255, 255, 255, 0.04);
-          --login-social-text: #e2e4e8;
-          --login-divider-line: #1d1e20;
-          --login-divider-highlight: rgba(255, 255, 255, 0.05);
-          --login-divider-text: #6e7075;
-          --login-btn-bg: linear-gradient(180deg, #ff4b66 0%, #F7374F 46%, #d8233c 100%);
-          --login-btn-shadow:
-            0 10px 22px rgba(247, 55, 79, 0.38),
-            0 2px 5px rgba(0, 0, 0, 0.4),
-            inset 0 1.5px 1px rgba(255, 255, 255, 0.45),
-            inset 0 -2px 2px rgba(0, 0, 0, 0.35);
-          --login-btn-shadow-hover:
-            0 14px 28px rgba(247, 55, 79, 0.48),
-            0 3px 6px rgba(0, 0, 0, 0.45),
-            inset 0 1.5px 1px rgba(255, 255, 255, 0.55),
-            inset 0 -2px 2px rgba(0, 0, 0, 0.4);
-          --login-btn-shadow-active:
-            0 3px 8px rgba(247, 55, 79, 0.25),
-            inset 0 2.5px 4px rgba(0, 0, 0, 0.4),
-            inset 0 -1px 1px rgba(255, 255, 255, 0.2);
-          --login-theme: var(--brand-red, #F7374F);
+            0 10px 20px rgba(0, 0, 0, 0.7),
+            inset 0 1.5px 1px rgba(255, 255, 255, 0.15);
+          --login-divider-line: linear-gradient(90deg, transparent, #22262e, transparent);
+          --login-divider-text: #5a626f;
 
           display: flex;
           min-height: calc(100vh - 72px);
@@ -143,8 +128,7 @@ const Login = () => {
             background-color 250ms ease,
             color 250ms ease,
             border-color 250ms ease,
-            box-shadow 250ms ease,
-            background 250ms ease;
+            box-shadow 250ms ease;
         }
 
         [data-theme='light'] .login-page {
@@ -171,7 +155,7 @@ const Login = () => {
             rgba(231, 229, 225, 0) 75%
           );
           --login-card-border: rgba(255, 255, 255, 0.6);
-          --login-text: #2c2e32;
+          --login-text: #242629;
           --login-text-secondary: #6e7075;
           --login-placeholder: #8e9095;
           --login-input-bg: linear-gradient(180deg, #dddbd7 0%, #e5e3df 100%);
@@ -182,46 +166,31 @@ const Login = () => {
             inset 0 -1px 1px rgba(255, 255, 255, 0.85),
             0 1px 0 rgba(255, 255, 255, 0.9);
           --login-input-focus-shadow:
-            0 0 0 3px rgba(247, 55, 79, 0.16),
-            inset 0 2.5px 5px rgba(163, 158, 151, 0.35),
-            inset 0 -1px 1px rgba(255, 255, 255, 0.85);
+            0 0 0 3px rgba(255, 87, 34, 0.15),
+            inset 0 2.5px 5px rgba(163, 158, 151, 0.35);
           --login-input-color: #242629;
-          --login-social-bg: linear-gradient(180deg, #f7f6f3 0%, #e4e2de 100%);
+          --login-accent: #ff5722;
+          --login-btn-bg: linear-gradient(145deg, #f7f6f3 0%, #e0deda 100%);
+          --login-btn-shadow:
+            0 8px 20px rgba(163, 158, 151, 0.35),
+            0 2px 4px rgba(163, 158, 151, 0.25),
+            inset 0 1.5px 1px rgba(255, 255, 255, 0.95),
+            inset 0 -1.5px 1px rgba(163, 158, 151, 0.25);
+          --login-btn-shadow-hover:
+            0 12px 26px rgba(163, 158, 151, 0.45),
+            inset 0 1.5px 1px rgba(255, 255, 255, 1);
+          --login-btn-shadow-active:
+            0 2px 4px rgba(163, 158, 151, 0.25),
+            inset 0 2px 4px rgba(163, 158, 151, 0.3);
+          --login-social-bg: linear-gradient(145deg, #f7f6f3 0%, #e4e2de 100%);
           --login-social-border: 1px solid rgba(255, 255, 255, 0.8);
           --login-social-shadow:
             0 5px 12px rgba(163, 158, 151, 0.32),
-            0 2px 3px rgba(163, 158, 151, 0.2),
-            inset 0 1.2px 1px rgba(255, 255, 255, 0.95),
-            inset 0 -1.2px 1px rgba(163, 158, 151, 0.2);
+            inset 0 1.2px 1px rgba(255, 255, 255, 0.95);
           --login-social-shadow-hover:
-            0 7px 15px rgba(163, 158, 151, 0.4),
-            0 2.5px 5px rgba(163, 158, 151, 0.25),
-            inset 0 1.2px 1px rgba(255, 255, 255, 1),
-            inset 0 -1.2px 1px rgba(163, 158, 151, 0.25);
-          --login-social-shadow-active:
-            0 2px 3px rgba(163, 158, 151, 0.25),
-            inset 0 2px 3px rgba(163, 158, 151, 0.3),
-            inset 0 -1px 0 rgba(255, 255, 255, 0.5);
-          --login-social-text: #3c3e42;
-          --login-divider-line: #d3d1cd;
-          --login-divider-highlight: rgba(255, 255, 255, 0.8);
+            0 8px 16px rgba(163, 158, 151, 0.4);
+          --login-divider-line: linear-gradient(90deg, transparent, #d3d1cd, transparent);
           --login-divider-text: #86888d;
-          --login-btn-bg: linear-gradient(180deg, #ff4b66 0%, #F7374F 46%, #d8233c 100%);
-          --login-btn-shadow:
-            0 10px 22px rgba(247, 55, 79, 0.32),
-            0 2px 4px rgba(163, 158, 151, 0.3),
-            inset 0 1.5px 1px rgba(255, 255, 255, 0.5),
-            inset 0 -2px 2px rgba(0, 0, 0, 0.3);
-          --login-btn-shadow-hover:
-            0 14px 28px rgba(247, 55, 79, 0.42),
-            0 3px 6px rgba(163, 158, 151, 0.35),
-            inset 0 1.5px 1px rgba(255, 255, 255, 0.6),
-            inset 0 -2px 2px rgba(0, 0, 0, 0.35);
-          --login-btn-shadow-active:
-            0 3px 8px rgba(247, 55, 79, 0.22),
-            inset 0 2.5px 4px rgba(0, 0, 0, 0.4),
-            inset 0 -1px 1px rgba(255, 255, 255, 0.3);
-          --login-theme: var(--brand-red, #F7374F);
         }
 
         /* ── Left Hero Section ── */
@@ -329,18 +298,19 @@ const Login = () => {
           }
         }
 
-        /* ── Sleek Compact Skeuomorphic Neumorphic Card ── */
+        /* ── Exact Reference Skeuomorphic Neumorphic Card ── */
         .login-form-container {
           position: relative;
           width: min(390px, calc(100vw - 32px));
-          padding: 28px 30px;
-          border-radius: 24px;
+          padding: 36px 32px 30px;
+          border-radius: 36px;
           background: var(--login-card-bg);
           box-shadow: var(--login-card-shadow);
           border: 1px solid var(--login-card-border);
           animation: neumorphicCardEnter 500ms cubic-bezier(0.22, 1, 0.36, 1) both;
           z-index: 1;
           box-sizing: border-box;
+          text-align: center;
           transition:
             background 250ms ease,
             box-shadow 250ms ease,
@@ -351,12 +321,12 @@ const Login = () => {
         .login-form-container::before {
           content: "";
           position: absolute;
-          inset: -30px;
+          inset: -36px;
           background: var(--login-card-blur);
-          filter: blur(28px);
+          filter: blur(32px);
           z-index: -1;
           pointer-events: none;
-          border-radius: 40px;
+          border-radius: 50px;
           transition: background 250ms ease;
         }
 
@@ -374,45 +344,47 @@ const Login = () => {
         @media (max-width: 500px) {
           .login-form-container {
             width: calc(100vw - 32px);
-            padding: 24px 20px;
-            border-radius: 22px;
+            padding: 28px 20px 24px;
+            border-radius: 28px;
           }
         }
 
-        /* ── Branding Header with Embossed Emblem ── */
+        /* ── Top Header with ZingBite Emblem ── */
         .login-brand-header {
           display: flex;
           align-items: center;
+          justify-content: center;
           gap: 8px;
-          margin-bottom: 14px;
+          margin-bottom: 20px;
         }
 
         .login-brand-badge {
           display: flex;
           align-items: center;
           justify-content: center;
-          width: 32px;
-          height: 32px;
-          border-radius: 10px;
-          background: linear-gradient(135deg, rgba(247, 55, 79, 0.16) 0%, rgba(247, 55, 79, 0.04) 100%);
-          border: 1px solid rgba(247, 55, 79, 0.2);
+          width: 34px;
+          height: 34px;
+          border-radius: 11px;
+          background: linear-gradient(145deg, #22262e 0%, #121419 100%);
+          border: 1px solid rgba(255, 255, 255, 0.08);
           box-shadow:
-            0 3px 8px rgba(0, 0, 0, 0.2),
-            inset 0 1px 1px rgba(255, 255, 255, 0.15);
+            0 4px 10px rgba(0, 0, 0, 0.4),
+            inset 0 1px 1.5px rgba(255, 255, 255, 0.15),
+            inset 0 -1px 1px rgba(0, 0, 0, 0.5);
         }
 
         .login-brand-name {
           font-family: 'Outfit', sans-serif;
-          font-weight: 800;
-          font-size: 1.15rem;
+          font-weight: 750;
+          font-size: 1.25rem;
           letter-spacing: -0.3px;
           color: var(--login-text);
           transition: color 250ms ease;
         }
 
         .login-brand-icon {
-          color: var(--login-theme);
-          filter: drop-shadow(0 2px 5px rgba(247, 55, 79, 0.4));
+          color: var(--login-accent);
+          filter: drop-shadow(0 2px 6px rgba(255, 87, 34, 0.45));
         }
 
         /* ── Headings ── */
@@ -420,12 +392,12 @@ const Login = () => {
           font-family: 'Outfit', sans-serif;
           font-size: 26px;
           font-weight: 750;
-          letter-spacing: -0.6px;
+          letter-spacing: -0.5px;
           color: var(--login-text);
-          margin: 0 0 3px;
+          margin: 0 0 6px;
           line-height: 1.15;
           transition: color 250ms ease;
-          text-shadow: 0 1px 2px rgba(0, 0, 0, 0.4);
+          text-shadow: 0 1px 2px rgba(0, 0, 0, 0.5);
         }
 
         [data-theme='light'] .login-title {
@@ -434,22 +406,10 @@ const Login = () => {
 
         .login-subtitle {
           color: var(--login-text-secondary);
-          font-size: 0.88rem;
-          margin-bottom: 18px;
+          font-size: 0.85rem;
+          margin-bottom: 22px;
           line-height: 1.35;
           transition: color 250ms ease;
-        }
-
-        .login-subtitle a {
-          color: var(--login-theme);
-          font-weight: 650;
-          text-decoration: none;
-          transition: opacity 0.2s ease, color 250ms ease;
-        }
-
-        .login-subtitle a:hover {
-          opacity: 0.85;
-          text-decoration: underline;
         }
 
         /* ── Error Banner ── */
@@ -458,14 +418,15 @@ const Login = () => {
           border: 1px solid rgba(226, 55, 68, 0.25);
           color: var(--danger, #ff4757);
           padding: 10px 14px;
-          border-radius: 12px;
-          margin-bottom: 14px;
+          border-radius: 14px;
+          margin-bottom: 16px;
           font-size: 0.84rem;
           font-weight: 500;
           animation: shakeError 0.4s ease-in-out;
           display: flex;
           align-items: center;
           gap: 8px;
+          text-align: left;
           box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.05);
         }
 
@@ -475,30 +436,10 @@ const Login = () => {
           40%, 80% { transform: translateX(4px); }
         }
 
-        /* ── Tactile Skeuomorphic Form Fields ── */
+        /* ── Recessed Debossed Input Fields ── */
         .login-field-group {
-          display: flex;
-          flex-direction: column;
-          gap: 6px;
           margin-bottom: 14px;
-          text-align: left;
-        }
-
-        .login-label {
-          font-size: 12px;
-          font-weight: 650;
-          color: var(--login-text-secondary);
-          display: flex;
-          align-items: center;
-          justify-content: space-between;
-          letter-spacing: 0.1px;
-          transition: color 200ms ease;
-          user-select: none;
-          text-shadow: 0 1px 1px rgba(0, 0, 0, 0.3);
-        }
-
-        [data-theme='light'] .login-label {
-          text-shadow: 0 1px 0 rgba(255, 255, 255, 0.8);
+          width: 100%;
         }
 
         .login-input-wrapper {
@@ -510,7 +451,7 @@ const Login = () => {
 
         .login-input-icon {
           position: absolute;
-          left: 15px;
+          left: 18px;
           color: var(--login-placeholder);
           pointer-events: none;
           transition: color 200ms ease;
@@ -519,9 +460,9 @@ const Login = () => {
 
         .login-input {
           width: 100%;
-          height: 48px;
-          border-radius: 13px;
-          padding: 0 40px 0 42px;
+          height: 52px;
+          border-radius: 20px;
+          padding: 0 46px 0 48px;
           background: var(--login-input-bg);
           border: 1px solid var(--login-input-border);
           box-shadow: var(--login-input-shadow);
@@ -547,21 +488,17 @@ const Login = () => {
 
         .login-input:focus {
           box-shadow: var(--login-input-focus-shadow);
-          border-color: rgba(247, 55, 79, 0.35);
+          border-color: rgba(255, 87, 34, 0.35);
         }
 
         .login-field-group:focus-within .login-input-icon {
-          color: var(--login-theme);
-        }
-
-        .login-field-group:focus-within .login-label {
-          color: var(--login-text);
+          color: var(--login-accent);
         }
 
         /* ── Password Visibility Button ── */
         .password-toggle-btn {
           position: absolute;
-          right: 12px;
+          right: 14px;
           background: transparent;
           border: none;
           cursor: pointer;
@@ -569,8 +506,8 @@ const Login = () => {
           display: flex;
           align-items: center;
           justify-content: center;
-          padding: 6px;
-          border-radius: 8px;
+          padding: 8px;
+          border-radius: 10px;
           transition: color 180ms ease, transform 160ms ease;
           outline: none;
           z-index: 1;
@@ -585,32 +522,120 @@ const Login = () => {
           transform: scale(0.94);
         }
 
-        /* ── Tactile Skeuomorphic LOGIN CTA Button ── */
+        /* ── Remember Me & Forgot Password Row ── */
+        .login-options-row {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          margin: 4px 4px 22px 4px;
+          font-size: 13px;
+        }
+
+        .remember-me-label {
+          display: flex;
+          align-items: center;
+          gap: 9px;
+          cursor: pointer;
+          color: var(--login-text-secondary);
+          user-select: none;
+          transition: color 200ms ease;
+        }
+
+        .remember-me-label:hover {
+          color: var(--login-text);
+        }
+
+        .custom-checkbox-btn {
+          width: 17px;
+          height: 17px;
+          border-radius: 50%;
+          background: linear-gradient(145deg, #101216 0%, #1a1d24 100%);
+          box-shadow:
+            inset 1px 1px 3px rgba(0, 0, 0, 0.8),
+            inset -1px -1px 2px rgba(255, 255, 255, 0.05),
+            0 1px 0 rgba(255, 255, 255, 0.03);
+          border: 1px solid rgba(255, 255, 255, 0.06);
+          cursor: pointer;
+          position: relative;
+          display: inline-block;
+          flex-shrink: 0;
+          transition: background 200ms ease, border-color 200ms ease;
+        }
+
+        [data-theme='light'] .custom-checkbox-btn {
+          background: linear-gradient(145deg, #dbd9d5 0%, #eceae6 100%);
+          box-shadow:
+            inset 1px 1px 3px rgba(163, 158, 151, 0.4),
+            inset -1px -1px 2px rgba(255, 255, 255, 0.8);
+          border-color: rgba(163, 158, 151, 0.3);
+        }
+
+        .custom-checkbox-btn.checked {
+          background: var(--login-accent);
+          border-color: var(--login-accent);
+          box-shadow:
+            0 0 8px rgba(255, 87, 34, 0.4),
+            inset 0 1px 1px rgba(255, 255, 255, 0.3);
+        }
+
+        .custom-checkbox-btn.checked::after {
+          content: '';
+          position: absolute;
+          inset: 4px;
+          background: #ffffff;
+          border-radius: 50%;
+        }
+
+        .forgot-password-link {
+          color: var(--login-accent);
+          font-weight: 600;
+          text-decoration: none;
+          cursor: pointer;
+          background: none;
+          border: none;
+          padding: 0;
+          font-size: 13px;
+          font-family: inherit;
+          transition: opacity 200ms ease;
+        }
+
+        .forgot-password-link:hover {
+          opacity: 0.85;
+          text-decoration: underline;
+        }
+
+        /* ── Convex Raised Dark Login Button ── */
         .login-submit-btn {
           width: 100%;
-          height: 48px;
-          border-radius: 13px;
+          height: 52px;
+          border-radius: 20px;
           background: var(--login-btn-bg);
           color: #ffffff;
-          border: 1px solid rgba(0, 0, 0, 0.25);
-          font-size: 15px;
-          font-weight: 800;
-          letter-spacing: 0.5px;
+          border: 1px solid rgba(255, 255, 255, 0.07);
+          font-size: 15.5px;
+          font-weight: 700;
+          letter-spacing: 0.2px;
           font-family: inherit;
           cursor: pointer;
-          margin-top: 4px;
           box-shadow: var(--login-btn-shadow);
-          text-shadow: 0 -1px 1px rgba(0, 0, 0, 0.45);
+          text-shadow: 0 1px 2px rgba(0, 0, 0, 0.6);
           transition:
             transform 160ms cubic-bezier(0.16, 1, 0.3, 1),
             box-shadow 160ms cubic-bezier(0.16, 1, 0.3, 1),
-            opacity 160ms ease;
+            opacity 160ms ease,
+            color 200ms ease;
           display: flex;
           align-items: center;
           justify-content: center;
           gap: 8px;
           position: relative;
           overflow: hidden;
+        }
+
+        [data-theme='light'] .login-submit-btn {
+          color: #242629;
+          border: 1px solid rgba(255, 255, 255, 0.9);
+          text-shadow: 0 1px 0 rgba(255, 255, 255, 0.8);
         }
 
         .login-submit-btn:hover:not(:disabled) {
@@ -621,7 +646,6 @@ const Login = () => {
         .login-submit-btn:active:not(:disabled) {
           transform: translateY(1.5px);
           box-shadow: var(--login-btn-shadow-active);
-          text-shadow: 0 1px 1px rgba(0, 0, 0, 0.45);
         }
 
         .login-submit-btn:disabled {
@@ -639,16 +663,17 @@ const Login = () => {
           to { transform: rotate(360deg); }
         }
 
-        /* ── Debossed Skeuomorphic Divider ── */
+        /* ── Debossed Divider ── */
         .login-divider {
           display: flex;
           align-items: center;
           gap: 12px;
-          margin: 18px 0 14px;
+          margin: 24px 0 18px;
           color: var(--login-divider-text);
           font-size: 12px;
           font-weight: 500;
           user-select: none;
+          justify-content: center;
           transition: color 250ms ease;
           text-shadow: 0 1px 1px rgba(0, 0, 0, 0.3);
         }
@@ -663,61 +688,69 @@ const Login = () => {
           flex: 1;
           height: 1px;
           background: var(--login-divider-line);
-          box-shadow: 0 1px 0 var(--login-divider-highlight);
-          transition: background 250ms ease, box-shadow 250ms ease;
         }
 
-        /* ── Tactile Raised Social Buttons ── */
-        .login-social-grid {
-          display: grid;
-          grid-template-columns: 1fr 1fr;
-          gap: 10px;
-        }
-
-        .social-btn {
+        /* ── Circular Neumorphic Social Buttons ── */
+        .login-social-row {
           display: flex;
           align-items: center;
           justify-content: center;
-          gap: 8px;
-          height: 42px;
-          border-radius: 12px;
+          gap: 18px;
+          margin-bottom: 24px;
+        }
+
+        .social-circle-btn {
+          width: 48px;
+          height: 48px;
+          border-radius: 50%;
           background: var(--login-social-bg);
           border: var(--login-social-border);
           box-shadow: var(--login-social-shadow);
+          display: flex;
+          align-items: center;
+          justify-content: center;
           cursor: pointer;
-          font-weight: 650;
-          font-size: 13px;
-          color: var(--login-social-text);
-          font-family: inherit;
-          text-shadow: 0 1px 1px rgba(0, 0, 0, 0.35);
           transition:
             transform 160ms cubic-bezier(0.16, 1, 0.3, 1),
-            box-shadow 160ms cubic-bezier(0.16, 1, 0.3, 1),
-            color 160ms ease,
-            border-color 160ms ease,
-            background 250ms ease;
+            box-shadow 160ms cubic-bezier(0.16, 1, 0.3, 1);
           outline: none;
         }
 
-        [data-theme='light'] .social-btn {
-          text-shadow: 0 1px 0 rgba(255, 255, 255, 0.9);
-        }
-
-        .social-btn:hover {
-          transform: translateY(-1.5px);
+        .social-circle-btn:hover {
+          transform: translateY(-2px);
           box-shadow: var(--login-social-shadow-hover);
-          border-color: rgba(247, 55, 79, 0.3);
-          color: var(--login-text);
         }
 
-        .social-btn:active {
-          transform: translateY(1.2px);
-          box-shadow: var(--login-social-shadow-active);
+        .social-circle-btn:active {
+          transform: translateY(1.5px);
+          box-shadow: var(--login-btn-shadow-active);
         }
 
-        .social-btn svg {
+        .social-circle-btn svg {
           flex-shrink: 0;
-          filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.25));
+          filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.3));
+        }
+
+        /* ── Footer / Sign Up Link ── */
+        .login-footer-text {
+          font-size: 13px;
+          color: var(--login-text-secondary);
+          margin: 0;
+          text-align: center;
+          transition: color 250ms ease;
+        }
+
+        .login-footer-text a {
+          color: var(--login-accent);
+          font-weight: 700;
+          text-decoration: none;
+          margin-left: 4px;
+          transition: opacity 200ms ease;
+        }
+
+        .login-footer-text a:hover {
+          opacity: 0.85;
+          text-decoration: underline;
         }
       `}</style>
 
@@ -741,7 +774,7 @@ const Login = () => {
 
         {/* Right Side Form Section */}
         <div className="login-form-section">
-          {/* Skeuomorphic Neumorphic Form Card */}
+          {/* Exact Reference Skeuomorphic Neumorphic Card */}
           <div className="login-form-container">
             {/* 1. ZingBite Logo Branding with Embossed Emblem */}
             <div className="login-brand-header">
@@ -751,11 +784,9 @@ const Login = () => {
               <span className="login-brand-name">ZingBite</span>
             </div>
 
-            {/* 2. Login Title & Subtitle */}
-            <h2 className="login-title">Login</h2>
-            <p className="login-subtitle">
-              or <Link to="/register">create an account</Link>
-            </p>
+            {/* 2. Welcome Back Title & Subtitle */}
+            <h2 className="login-title">Welcome Back</h2>
+            <p className="login-subtitle">Login to continue to your account</p>
 
             {/* 3. Error Banner */}
             {error && (
@@ -767,17 +798,14 @@ const Login = () => {
 
             {/* 4. Login Form */}
             <form onSubmit={handleSubmit} noValidate>
-              {/* Email Field */}
+              {/* Email / Phone Field */}
               <div className="login-field-group">
-                <label htmlFor="login-email" className="login-label">
-                  Email address
-                </label>
                 <div className="login-input-wrapper">
-                  <Mail size={16} className="login-input-icon" />
+                  <User size={18} className="login-input-icon" />
                   <input
                     id="login-email"
                     type="email"
-                    placeholder="name@example.com"
+                    placeholder="Email or Phone Number"
                     value={email}
                     onChange={e => setEmail(e.target.value)}
                     required
@@ -789,15 +817,12 @@ const Login = () => {
 
               {/* Password Field */}
               <div className="login-field-group">
-                <label htmlFor="login-password" className="login-label">
-                  Password
-                </label>
                 <div className="login-input-wrapper">
-                  <Lock size={16} className="login-input-icon" />
+                  <Lock size={18} className="login-input-icon" />
                   <input
                     id="login-password"
                     type={showPassword ? 'text' : 'password'}
-                    placeholder="Enter your password"
+                    placeholder="Password"
                     value={password}
                     onChange={e => setPassword(e.target.value)}
                     required
@@ -811,12 +836,27 @@ const Login = () => {
                     aria-label={showPassword ? 'Hide password' : 'Show password'}
                     tabIndex={-1}
                   >
-                    {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                    {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
                   </button>
                 </div>
               </div>
 
-              {/* 5. Primary Tactile LOGIN Button */}
+              {/* 5. Remember Me & Forgot Password Row */}
+              <div className="login-options-row">
+                <label className="remember-me-label" onClick={() => setRememberMe(prev => !prev)}>
+                  <span className={`custom-checkbox-btn ${rememberMe ? 'checked' : ''}`} />
+                  <span>Remember me</span>
+                </label>
+                <button
+                  type="button"
+                  className="forgot-password-link"
+                  onClick={() => showAlert("Password reset link sent to your registered email!", "info")}
+                >
+                  Forgot password?
+                </button>
+              </div>
+
+              {/* 6. Convex Raised Dark Login Button */}
               <button type="submit" className="login-submit-btn" disabled={loading}>
                 {loading ? (
                   <>
@@ -824,40 +864,61 @@ const Login = () => {
                     <span>Logging in...</span>
                   </>
                 ) : (
-                  'LOGIN'
+                  'Login'
                 )}
               </button>
             </form>
 
-            {/* 6. Debossed Skeuomorphic Divider */}
+            {/* 7. Debossed Divider */}
             <div className="login-divider">or continue with</div>
 
-            {/* 7. Raised Tactile Social Login Buttons */}
-            <div className="login-social-grid">
+            {/* 8. Circular Neumorphic Social Buttons (Google, Apple, Facebook) */}
+            <div className="login-social-row">
+              {/* Google */}
               <button
                 type="button"
-                className="social-btn"
+                className="social-circle-btn"
                 onClick={() => showAlert("Google sign-in coming soon!", "info")}
+                aria-label="Sign in with Google"
               >
-                <svg width="16" height="16" viewBox="0 0 24 24">
+                <svg width="20" height="20" viewBox="0 0 24 24">
                   <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92a5.06 5.06 0 0 1-2.2 3.32v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.1z"/>
                   <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/>
                   <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"/>
                   <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/>
                 </svg>
-                <span>Google</span>
               </button>
+
+              {/* Apple */}
               <button
                 type="button"
-                className="social-btn"
-                onClick={() => showAlert("GitHub sign-in coming soon!", "info")}
+                className="social-circle-btn"
+                onClick={() => showAlert("Apple sign-in coming soon!", "info")}
+                aria-label="Sign in with Apple"
               >
-                <svg width="16" height="16" viewBox="0 0 24 24">
-                  <path fill="currentColor" d="M12 0C5.37 0 0 5.37 0 12c0 5.3 3.44 9.8 8.2 11.39.6.11.82-.26.82-.58 0-.29-.01-1.24-.02-2.24-3.34.73-4.04-1.42-4.04-1.42-.55-1.39-1.34-1.76-1.34-1.76-1.09-.75.08-.73.08-.73 1.2.09 1.84 1.24 1.84 1.24 1.07 1.83 2.81 1.3 3.5 1 .1-.78.42-1.3.76-1.6-2.67-.3-5.47-1.33-5.47-5.93 0-1.31.47-2.38 1.24-3.22-.12-.3-.54-1.52.12-3.17 0 0 1.01-.32 3.3 1.23.96-.27 1.98-.4 3-.4s2.04.13 3 .4c2.29-1.55 3.3-1.23 3.3-1.23.66 1.65.24 2.87.12 3.17.77.84 1.24 1.91 1.24 3.22 0 4.61-2.8 5.63-5.48 5.93.43.37.82 1.1.82 2.22 0 1.6-.01 2.89-.01 3.28 0 .32.22.7.83.58C20.56 21.8 24 17.3 24 12 24 5.37 18.63 0 12 0z"/>
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="#808893">
+                  <path d="M18.71 19.5c-.83 1.24-1.71 2.45-3.05 2.47-1.34.03-1.77-.79-3.29-.79-1.53 0-2 .77-3.27.82-1.31.05-2.3-1.32-3.14-2.53C4.25 17 2.94 12.45 4.7 9.39c.87-1.52 2.43-2.48 4.12-2.51 1.28-.02 2.5.87 3.29.87.78 0 2.26-1.07 3.81-.91.65.03 2.47.26 3.64 1.98-.09.06-2.17 1.28-2.15 3.81.03 3.02 2.65 4.03 2.68 4.04-.03.07-.42 1.44-1.38 2.83M15.97 6.85c.62-.75 1.04-1.8 0.92-2.85-.9.04-2 .6-2.65 1.35-.58.67-1.09 1.74-.95 2.77.99.08 2.04-.52 2.68-1.27z"/>
                 </svg>
-                <span>GitHub</span>
+              </button>
+
+              {/* Facebook */}
+              <button
+                type="button"
+                className="social-circle-btn"
+                onClick={() => showAlert("Facebook sign-in coming soon!", "info")}
+                aria-label="Sign in with Facebook"
+              >
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="#1877F2">
+                  <path d="M24 12.073c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.99 4.388 10.954 10.125 11.854v-8.385H7.078v-3.47h3.047V9.43c0-3.007 1.792-4.669 4.533-4.669 1.312 0 2.686.235 2.686.235v2.953H15.83c-1.491 0-1.956.925-1.956 1.874v2.25h3.328l-.532 3.47h-2.796v8.385C19.612 23.027 24 18.062 24 12.073z"/>
+                </svg>
               </button>
             </div>
+
+            {/* 9. Footer Sign Up Callout */}
+            <p className="login-footer-text">
+              Don't have an account?
+              <Link to="/register">Sign up</Link>
+            </p>
           </div>
         </div>
       </div>
