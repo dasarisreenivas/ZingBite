@@ -1511,6 +1511,48 @@ body .checkout-payment-card:hover::before {
 }
 
 /* ── Login & Register Dark Theme Global Rules ── */
+[data-theme="light"] .login-form-section {
+  background:
+    radial-gradient(circle at 80% 12%, rgba(247, 55, 79, 0.08), transparent 280px),
+    linear-gradient(180deg, rgba(247, 55, 79, 0.035) 0%, #f4f5f8 42%) !important;
+}
+
+[data-theme="light"] .login-form-container {
+  background: linear-gradient(145deg, #ffffff 0%, #f0f2f6 100%) !important;
+  border: none !important;
+  border-radius: 38px !important;
+  box-shadow:
+    0 24px 55px rgba(28, 28, 28, 0.08),
+    0 8px 20px rgba(28, 28, 28, 0.04),
+    inset 0 2px 4px rgba(255, 255, 255, 0.95),
+    inset 0 -2px 4px rgba(0, 0, 0, 0.03) !important;
+}
+
+[data-theme="light"] .login-page .login-input-recessed input,
+[data-theme="light"] .login-page .login-input-recessed input:focus {
+  background: transparent !important;
+  border: none !important;
+  outline: none !important;
+  box-shadow: none !important;
+  border-radius: 26px !important;
+  color: #111827 !important;
+}
+
+[data-theme="light"] .login-page .login-input-recessed input:-webkit-autofill,
+[data-theme="light"] .login-page .login-input-recessed input:-webkit-autofill:hover,
+[data-theme="light"] .login-page .login-input-recessed input:-webkit-autofill:focus,
+[data-theme="light"] .login-page .login-input-recessed input:-webkit-autofill:active {
+  -webkit-box-shadow: 0 0 0 1000px #ebedf2 inset !important;
+  -webkit-text-fill-color: #111827 !important;
+  box-shadow: 0 0 0 1000px #ebedf2 inset !important;
+  color: #111827 !important;
+  caret-color: #111827 !important;
+  border: none !important;
+  outline: none !important;
+  border-radius: 26px !important;
+  transition: background-color 5000s ease-in-out 0s;
+}
+
 [data-theme="dark"] .login-form-section,
 .dark .login-form-section {
   background: #0d0f13 !important;
@@ -1528,10 +1570,10 @@ body .checkout-payment-card:hover::before {
     inset 0 -12px 22px rgba(0, 0, 0, 0.5) !important;
 }
 
-body .login-page .login-input-recessed input,
-body .login-page .login-input-recessed input:focus,
 [data-theme="dark"] .login-page .login-input-recessed input,
-[data-theme="dark"] .login-page .login-input-recessed input:focus {
+[data-theme="dark"] .login-page .login-input-recessed input:focus,
+.dark .login-page .login-input-recessed input,
+.dark .login-page .login-input-recessed input:focus {
   background: transparent !important;
   border: none !important;
   outline: none !important;
@@ -1540,14 +1582,14 @@ body .login-page .login-input-recessed input:focus,
   color: #ffffff !important;
 }
 
-body .login-page .login-input-recessed input:-webkit-autofill,
-body .login-page .login-input-recessed input:-webkit-autofill:hover,
-body .login-page .login-input-recessed input:-webkit-autofill:focus,
-body .login-page .login-input-recessed input:-webkit-autofill:active,
 [data-theme="dark"] .login-page .login-input-recessed input:-webkit-autofill,
 [data-theme="dark"] .login-page .login-input-recessed input:-webkit-autofill:hover,
 [data-theme="dark"] .login-page .login-input-recessed input:-webkit-autofill:focus,
-[data-theme="dark"] .login-page .login-input-recessed input:-webkit-autofill:active {
+[data-theme="dark"] .login-page .login-input-recessed input:-webkit-autofill:active,
+.dark .login-page .login-input-recessed input:-webkit-autofill,
+.dark .login-page .login-input-recessed input:-webkit-autofill:hover,
+.dark .login-page .login-input-recessed input:-webkit-autofill:focus,
+.dark .login-page .login-input-recessed input:-webkit-autofill:active {
   -webkit-box-shadow: 0 0 0 1000px #0f1115 inset !important;
   -webkit-text-fill-color: #ffffff !important;
   box-shadow: 0 0 0 1000px #0f1115 inset !important;
@@ -1558,6 +1600,7 @@ body .login-page .login-input-recessed input:-webkit-autofill:active,
   border-radius: 26px !important;
   transition: background-color 5000s ease-in-out 0s;
 }
+
 
 
 
