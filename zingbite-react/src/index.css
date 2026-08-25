@@ -1518,15 +1518,47 @@ body .checkout-payment-card:hover::before {
 
 [data-theme="dark"] .login-form-container,
 .dark .login-form-container {
-  background: radial-gradient(ellipse at 50% 18%, #1f232b 0%, #171a20 48%, #13151a 80%, #0f1115 100%) !important;
+  background: radial-gradient(ellipse at 50% 16%, #1f232b 0%, #171a20 48%, #13151a 80%, #0f1115 100%) !important;
   border: none !important;
-  border-radius: 42px !important;
+  border-radius: 38px !important;
   box-shadow:
-    0 32px 75px rgba(0, 0, 0, 0.7),
-    0 12px 30px rgba(0, 0, 0, 0.45),
-    inset 0 1.5px 12px rgba(255, 255, 255, 0.06),
-    inset 0 -14px 26px rgba(0, 0, 0, 0.5) !important;
+    0 28px 65px rgba(0, 0, 0, 0.7),
+    0 10px 25px rgba(0, 0, 0, 0.45),
+    inset 0 1.5px 10px rgba(255, 255, 255, 0.06),
+    inset 0 -12px 22px rgba(0, 0, 0, 0.5) !important;
 }
+
+body .login-page .login-input-recessed input,
+body .login-page .login-input-recessed input:focus,
+[data-theme="dark"] .login-page .login-input-recessed input,
+[data-theme="dark"] .login-page .login-input-recessed input:focus {
+  background: transparent !important;
+  border: none !important;
+  outline: none !important;
+  box-shadow: none !important;
+  border-radius: 26px !important;
+  color: #ffffff !important;
+}
+
+body .login-page .login-input-recessed input:-webkit-autofill,
+body .login-page .login-input-recessed input:-webkit-autofill:hover,
+body .login-page .login-input-recessed input:-webkit-autofill:focus,
+body .login-page .login-input-recessed input:-webkit-autofill:active,
+[data-theme="dark"] .login-page .login-input-recessed input:-webkit-autofill,
+[data-theme="dark"] .login-page .login-input-recessed input:-webkit-autofill:hover,
+[data-theme="dark"] .login-page .login-input-recessed input:-webkit-autofill:focus,
+[data-theme="dark"] .login-page .login-input-recessed input:-webkit-autofill:active {
+  -webkit-box-shadow: 0 0 0 1000px #0f1115 inset !important;
+  -webkit-text-fill-color: #ffffff !important;
+  box-shadow: 0 0 0 1000px #0f1115 inset !important;
+  color: #ffffff !important;
+  caret-color: #ffffff !important;
+  border: none !important;
+  outline: none !important;
+  border-radius: 26px !important;
+  transition: background-color 5000s ease-in-out 0s;
+}
+
 
 
 [data-theme="dark"] .register-form-section,
