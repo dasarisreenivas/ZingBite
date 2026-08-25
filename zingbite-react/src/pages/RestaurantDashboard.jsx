@@ -425,6 +425,7 @@ const RestaurantDashboard = () => {
   const [submittingOnboard, setSubmittingOnboard] = useState(false);
   const [showDrawer, setShowDrawer] = useState(false);
   const [isClosingDrawer, setIsClosingDrawer] = useState(false);
+  const [isOpeningDrawer, setIsOpeningDrawer] = useState(false);
   const [drawerScreen, setDrawerScreen] = useState('select');
   const [isTransitioningScreen, setIsTransitioningScreen] = useState(false);
   const [newItemForm, setNewItemForm] = useState(EMPTY_MENU_ITEM_FORM);
@@ -469,6 +470,7 @@ const RestaurantDashboard = () => {
 
   const openDrawer = useCallback((screen = 'select') => {
     setIsClosingDrawer(false);
+    setIsOpeningDrawer(true);
     setDrawerScreen(screen);
     setIsTransitioningScreen(false);
     setShowDrawer(true);
@@ -478,6 +480,9 @@ const RestaurantDashboard = () => {
       setCategoryDropdownOpen(false);
       setFoodTypeDropdownOpen(false);
     }
+    setTimeout(() => {
+      setIsOpeningDrawer(false);
+    }, 680);
   }, []);
 
   const openEditDrawer = useCallback((item) => {
@@ -502,6 +507,7 @@ const RestaurantDashboard = () => {
   }, [openDrawer]);
 
   const closeDrawer = useCallback(() => {
+    setIsOpeningDrawer(false);
     setIsClosingDrawer(true);
     setTimeout(() => {
       setShowDrawer(false);
@@ -2281,26 +2287,10 @@ const RestaurantDashboard = () => {
           </section>
         </div>
 
-        {showDrawer && typeof document !== 'undefined' && createPortal(
-          <div
-            className={`ra-drawer-backdrop ${isClosingDrawer ? 'is-closing' : 'is-opening'}`}
-            onClick={closeDrawer}
-            role="dialog"
-            aria-modal="true"
-            aria-label="Add Menu Item or Combo Drawer"
-          >
-            <section
-              className={`ra-slide-drawer ${isClosingDrawer ? 'is-closing' : 'is-opening'}`}
-              onClick={event => event.stopPropagation()}
-            >
-              {[1, 2, 3, 4, 5, 6].map((sliceIndex) => (
-                <div
-                  key={sliceIndex}
-                  className={`ra-drawer-slice ra-slice-${sliceIndex}`}
-                  aria-hidden={sliceIndex !== 1}
-                >
-                  <div className="ra-drawer-surface-root">
-                    {/* Full-Bleed Red Header with Neumorphic Logo, Title, and Close Button - Only on selection screen */}
+        {(() => {
+          const drawerContent = (
+            <div className="ra-drawer-surface-root">
+              {/* Full-Bleed Red Header with Neumorphic Logo, Title, and Close Button - Only on selection screen */}
                     {drawerScreen === 'select' && (
                       <header className="ra-drawer-hero-header">
                         {/* Embossed Neumorphic ZingBite Logo */}
@@ -3893,14 +3883,42 @@ const RestaurantDashboard = () => {
                     </div>
                   </div>
                 )}
+              </div>
+            </div>
+          );
+
+          return showDrawer && typeof document !== 'undefined' && createPortal(
+            <div
+              className={`ra-drawer-backdrop ${isClosingDrawer ? 'is-closing' : isOpeningDrawer ? 'is-opening' : 'is-settled'}`}
+              onClick={closeDrawer}
+              role="dialog"
+              aria-modal="true"
+              aria-label="Add Menu Item or Combo Drawer"
+            >
+              <section
+                className={`ra-slide-drawer ${isClosingDrawer ? 'is-closing' : isOpeningDrawer ? 'is-opening' : 'is-settled'}`}
+                onClick={event => event.stopPropagation()}
+              >
+                {isOpeningDrawer || isClosingDrawer ? (
+                  [1, 2, 3, 4, 5, 6].map((sliceIndex) => (
+                    <div
+                      key={sliceIndex}
+                      className={`ra-drawer-slice ra-slice-${sliceIndex}`}
+                      aria-hidden={sliceIndex !== 1}
+                    >
+                      {drawerContent}
                     </div>
+                  ))
+                ) : (
+                  <div className="ra-drawer-slice ra-slice-single">
+                    {drawerContent}
                   </div>
-                </div>
-              ))}
-            </section>
-          </div>,
-          document.body
-        )}
+                )}
+              </section>
+            </div>,
+            document.body
+          );
+        })()}
         {activeChatOrderId && (
           <ChatWidget
             key={activeChatOrderId}
@@ -5469,6 +5487,10 @@ const restaurantAdminStyles = `
     animation: raBackdropFadeIn 400ms cubic-bezier(0.16, 1, 0.3, 1) both;
   }
 
+  .ra-drawer-backdrop.is-settled {
+    opacity: 1;
+  }
+
   .ra-drawer-backdrop.is-closing {
     animation: raBackdropFadeOut 350ms cubic-bezier(0.65, 0, 0.82, 1) both;
     pointer-events: none;
@@ -5609,6 +5631,17 @@ const restaurantAdminStyles = `
     100% {
       transform: translate3d(110%, 0, 0);
     }
+  }
+
+  .ra-slice-single {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    clip-path: none !important;
+    transform: none !important;
+    pointer-events: auto;
+    overflow: hidden;
   }
 
   /* ── 3. Full-Bleed Red Header (Rectangular, Bigger Height, No Borders) ── */
@@ -6585,8 +6618,8 @@ const restaurantAdminStyles = `
     top: calc(100% + 8px);
     left: 0;
     width: 250px;
-    background: #1a1d26;
-    border: none !important;
+    background: #141414;
+    border: 1px solid rgba(255, 255, 255, 0.08) !important;
     border-radius: 18px;
     box-shadow: 0 20px 48px rgba(0, 0, 0, 0.85);
     z-index: 9999;
@@ -6597,6 +6630,7 @@ const restaurantAdminStyles = `
 
   [data-theme='light'] .ra-category-dropdown-menu {
     background: #ffffff;
+    border: 1px solid rgba(0, 0, 0, 0.08) !important;
     box-shadow: 0 18px 44px rgba(180, 190, 210, 0.7);
   }
 
