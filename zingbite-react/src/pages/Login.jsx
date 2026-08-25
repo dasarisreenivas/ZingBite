@@ -2,12 +2,12 @@ import { useState, useContext, useEffect } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { AuthContext } from '../context/AuthContext';
 import { useModal } from '../context/ModalContext';
-import { AlertTriangle, Loader, Mail, Lock, Flame } from 'lucide-react';
+import { AlertTriangle, Loader, Mail, Lock, Flame, Eye, EyeOff, ArrowRight } from 'lucide-react';
 
 const Login = () => {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [rememberMe, setRememberMe] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const [focusedField, setFocusedField] = useState(null);
@@ -58,8 +58,8 @@ const Login = () => {
         .login-page {
           display: flex;
           min-height: calc(100vh - 72px);
-          background: #111111;
-          color: #E8E8E8;
+          background: #0d0f13;
+          color: #ffffff;
           font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, 'Outfit', sans-serif;
           overflow-x: hidden;
         }
@@ -79,7 +79,7 @@ const Login = () => {
           width: 100%;
           height: 100%;
           object-fit: cover;
-          filter: brightness(0.68) contrast(1.08);
+          filter: brightness(0.65) contrast(1.1);
           transition: transform 8s ease;
         }
 
@@ -90,7 +90,7 @@ const Login = () => {
         .login-hero-overlay {
           position: absolute;
           inset: 0;
-          background: linear-gradient(135deg, rgba(255, 49, 95, 0.26) 0%, rgba(17, 17, 17, 0.9) 100%);
+          background: linear-gradient(135deg, rgba(255, 42, 95, 0.28) 0%, rgba(13, 15, 19, 0.92) 100%);
           display: flex;
           flex-direction: column;
           justify-content: center;
@@ -103,7 +103,7 @@ const Login = () => {
           content: '';
           position: absolute;
           inset: 0;
-          background: radial-gradient(ellipse at 50% 75%, rgba(255, 49, 95, 0.16) 0%, transparent 65%);
+          background: radial-gradient(ellipse at 50% 75%, rgba(255, 42, 95, 0.18) 0%, transparent 65%);
         }
 
         .login-hero-overlay h2 {
@@ -129,7 +129,7 @@ const Login = () => {
           margin-top: 28px;
           padding: 10px 22px;
           border-radius: 30px;
-          background: rgba(20, 20, 20, 0.7);
+          background: rgba(18, 20, 26, 0.75);
           box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45), inset 0 1px 4px rgba(255, 255, 255, 0.12);
           color: #ffffff;
           font-size: 0.88rem;
@@ -138,45 +138,45 @@ const Login = () => {
           backdrop-filter: blur(10px);
         }
 
-        /* ── Form Section & Molded Convex Login Card ── */
+        /* ── Form Section & Molded Neumorphic Card ── */
         .login-form-section {
           flex: 1;
           display: flex;
           align-items: center;
           justify-content: center;
           padding: 48px 24px;
-          background: #111111;
+          background: #0d0f13;
           position: relative;
         }
 
         .login-card-wrapper {
           perspective: 1200px;
           width: 100%;
-          max-width: 430px;
+          max-width: 440px;
           display: flex;
           justify-content: center;
         }
 
         .login-form-container {
           width: 100%;
-          max-width: 430px;
-          border-radius: 46px;
-          padding: 44px 38px 40px;
+          max-width: 440px;
+          border-radius: 42px;
+          padding: 42px 34px 38px;
           position: relative;
           transform-style: preserve-3d;
           border: none !important;
           outline: none;
           
-          /* Smooth convex bulged surface: raised front (#1d1d1d/#171717) smoothly falling off to (#121212/#101010) */
+          /* Smooth bulged convex surface */
           background:
-            radial-gradient(ellipse at 48% 26%, #1d1d1d 0%, #171717 46%, #131313 78%, #101010 100%);
+            radial-gradient(ellipse at 50% 18%, #1f232b 0%, #171a20 48%, #13151a 80%, #0f1115 100%);
           
-          /* Shady, diffuse neumorphic falloff and soft inner curvature */
+          /* Soft diffuse outer drop shadow and subtle inner convex rim */
           box-shadow:
-            0 35px 70px rgba(0, 0, 0, 0.55),
-            0 14px 32px rgba(0, 0, 0, 0.35),
-            inset 0 2px 18px rgba(55, 55, 55, 0.14),
-            inset 0 -16px 28px rgba(0, 0, 0, 0.45);
+            0 32px 75px rgba(0, 0, 0, 0.7),
+            0 12px 30px rgba(0, 0, 0, 0.45),
+            inset 0 1.5px 12px rgba(255, 255, 255, 0.06),
+            inset 0 -14px 26px rgba(0, 0, 0, 0.5);
           
           animation: fadeInScale 0.45s ease-out both;
         }
@@ -186,81 +186,99 @@ const Login = () => {
           to { opacity: 1; transform: scale(1) translateY(0); }
         }
 
-        /* ── Raised Circular Icon Avatar Dome ── */
-        .login-avatar-dome {
-          width: 72px;
-          height: 72px;
-          border-radius: 50%;
-          margin: 0 auto 20px;
+        /* ── Brand Dome with Flame & Logo ── */
+        .login-brand-header {
           display: flex;
           align-items: center;
           justify-content: center;
-          background: radial-gradient(circle at 36% 32%, #222222 0%, #171717 60%, #121212 100%);
+          gap: 14px;
+          margin-bottom: 22px;
+        }
+
+        .login-logo-dome {
+          width: 58px;
+          height: 58px;
+          border-radius: 20px;
+          background: linear-gradient(145deg, #1e222a, #13161c);
           box-shadow:
-            0 12px 26px rgba(0, 0, 0, 0.45),
-            0 4px 10px rgba(0, 0, 0, 0.25),
-            inset 0 2px 6px rgba(60, 60, 60, 0.22),
-            inset 0 -4px 10px rgba(0, 0, 0, 0.45);
+            0 10px 22px rgba(0, 0, 0, 0.6),
+            inset 0 1px 2px rgba(255, 255, 255, 0.1),
+            inset 0 -2px 4px rgba(0, 0, 0, 0.5);
+          display: flex;
+          align-items: center;
+          justify-content: center;
           transition: transform 0.25s ease, box-shadow 0.25s ease;
         }
 
-        .login-avatar-dome:hover {
+        .login-logo-dome:hover {
           transform: translateY(-2px);
           box-shadow:
-            0 16px 30px rgba(0, 0, 0, 0.5),
-            0 6px 14px rgba(0, 0, 0, 0.3),
-            inset 0 2px 6px rgba(70, 70, 70, 0.25),
-            inset 0 -4px 10px rgba(0, 0, 0, 0.45);
+            0 14px 28px rgba(0, 0, 0, 0.68),
+            inset 0 1px 3px rgba(255, 255, 255, 0.14);
         }
 
-        .login-avatar-icon {
-          color: #FF315F;
-          filter: drop-shadow(0 2px 6px rgba(255, 49, 95, 0.35));
+        .login-logo-icon {
+          color: #ff2a5f;
+          filter: drop-shadow(0 2px 8px rgba(255, 42, 95, 0.45));
         }
 
-        .login-header-text {
+        .login-brand-title {
+          font-size: 1.7rem;
+          font-weight: 800;
+          letter-spacing: -0.4px;
+          color: #ffffff;
+        }
+
+        .login-brand-title .accent {
+          color: #ff2a5f;
+        }
+
+        /* ── Header Title & Subtitle ── */
+        .login-title-wrap {
           text-align: center;
           margin-bottom: 28px;
         }
 
-        .login-header-text h2 {
-          font-size: 1.75rem;
-          font-weight: 700;
-          color: #E8E8E8;
+        .login-title-wrap h1 {
+          font-size: 2.2rem;
+          font-weight: 800;
+          color: #ffffff;
           margin: 0 0 6px;
-          letter-spacing: -0.2px;
+          letter-spacing: -0.4px;
         }
 
-        .login-header-text .subtitle {
-          color: #777777;
+        .login-title-wrap .subtitle {
           font-size: 0.92rem;
+          color: #717680;
           margin: 0;
+          font-weight: 500;
         }
 
-        .login-header-text .subtitle a {
-          color: #FF315F;
-          font-weight: 600;
+        .login-title-wrap .subtitle a {
+          color: #ff2a5f;
+          font-weight: 700;
           text-decoration: none;
           margin-left: 4px;
-          transition: color 0.2s ease;
+          transition: opacity 0.2s ease;
         }
 
-        .login-header-text .subtitle a:hover {
-          color: #ff547a;
+        .login-title-wrap .subtitle a:hover {
+          opacity: 0.85;
           text-decoration: underline;
         }
 
         /* ── Error Banner ── */
         .login-error {
-          background: #161012;
+          background: #181114;
           box-shadow:
-            inset 3px 4px 8px rgba(0, 0, 0, 0.5),
-            inset -2px -2px 5px rgba(45, 20, 25, 0.2);
-          color: #FF315F;
+            inset 3px 4px 8px rgba(0, 0, 0, 0.55),
+            inset -2px -2px 5px rgba(255, 42, 95, 0.15);
+          color: #ff2a5f;
           padding: 12px 16px;
-          border-radius: 16px;
-          margin-bottom: 22px;
+          border-radius: 18px;
+          margin-bottom: 20px;
           font-size: 0.88rem;
+          font-weight: 500;
           animation: shake 0.4s ease-in-out;
           display: flex;
           align-items: center;
@@ -274,172 +292,148 @@ const Login = () => {
           40%, 80% { transform: translateX(6px); }
         }
 
-        /* ── Recessed / Molded Inputs ── */
-        .form-field {
-          position: relative;
-          margin-bottom: 18px;
+        /* ── Recessed Inputs & Labels ── */
+        .login-input-group {
+          margin-bottom: 20px;
         }
 
-        .form-field-recessed {
+        .login-input-label {
+          display: block;
+          font-size: 0.85rem;
+          font-weight: 500;
+          color: #8b929f;
+          margin-bottom: 8px;
+          padding-left: 6px;
+          letter-spacing: 0.1px;
+        }
+
+        .login-input-recessed {
           position: relative;
           width: 100%;
-          border-radius: 20px;
-          background: #101010;
+          height: 56px;
+          border-radius: 28px;
+          background: #0f1115;
           box-shadow:
-            inset 6px 7px 14px rgba(0, 0, 0, 0.55),
-            inset -3px -3px 8px rgba(35, 35, 35, 0.15);
+            inset 4px 5px 10px rgba(0, 0, 0, 0.75),
+            inset -2px -2px 6px rgba(255, 255, 255, 0.03);
+          display: flex;
+          align-items: center;
           transition: box-shadow 0.25s ease;
         }
 
-        .form-field-recessed.focused {
+        .login-input-recessed.focused {
           box-shadow:
-            inset 8px 9px 18px rgba(0, 0, 0, 0.68),
-            inset -3px -3px 8px rgba(45, 45, 45, 0.22);
+            inset 5px 6px 12px rgba(0, 0, 0, 0.85),
+            inset -2px -2px 6px rgba(255, 42, 95, 0.08);
         }
 
-        .form-field input {
+        .login-input-icon {
+          position: absolute;
+          left: 20px;
+          color: #5a6270;
+          pointer-events: none;
+          transition: color 0.25s ease, filter 0.25s ease;
+        }
+
+        .login-input-recessed.focused .login-input-icon {
+          color: #ff2a5f;
+          filter: drop-shadow(0 0 6px rgba(255, 42, 95, 0.35));
+        }
+
+        .login-input-recessed input {
           width: 100%;
-          padding: 16px 18px 16px 48px;
+          height: 100%;
+          padding: 0 50px 0 52px;
           background: transparent;
           border: none;
           outline: none;
-          border-radius: 20px;
           font-size: 0.95rem;
+          color: #ffffff;
           font-family: inherit;
-          color: #E8E8E8;
-          transition: color 0.2s ease;
         }
 
-        .form-field input::placeholder {
-          color: #606060;
-          font-size: 0.92rem;
+        .login-input-recessed input::placeholder {
+          color: #4f5765;
         }
 
-        .form-field .field-icon {
+        .login-password-toggle {
           position: absolute;
-          left: 18px;
-          top: 50%;
-          transform: translateY(-50%);
-          color: #777777;
-          transition: color 0.25s ease, filter 0.25s ease;
-          pointer-events: none;
-          z-index: 1;
-        }
-
-        .form-field-recessed.focused .field-icon {
-          color: #FF315F;
-          filter: drop-shadow(0 0 6px rgba(255, 49, 95, 0.3));
-        }
-
-        /* ── Options Row (Remember Me + Forgot Password) ── */
-        .login-options-row {
-          display: flex;
-          align-items: center;
-          justify-content: space-between;
-          margin: 12px 4px 22px;
-          font-size: 0.85rem;
-        }
-
-        .remember-me-toggle {
-          display: flex;
-          align-items: center;
-          gap: 8px;
-          color: #777777;
+          right: 18px;
+          background: transparent;
+          border: none;
+          color: #5a6270;
           cursor: pointer;
-          user-select: none;
-          transition: color 0.2s ease;
-        }
-
-        .remember-me-toggle:hover {
-          color: #a0a0a0;
-        }
-
-        .remember-checkbox {
-          width: 17px;
-          height: 17px;
-          border-radius: 6px;
-          background: #101010;
-          box-shadow:
-            inset 2px 2px 5px rgba(0, 0, 0, 0.55),
-            inset -1px -1px 3px rgba(35, 35, 35, 0.15);
           display: flex;
           align-items: center;
           justify-content: center;
-          transition: all 0.2s ease;
-          border: none;
-          cursor: pointer;
-        }
-
-        .remember-checkbox.is-checked {
-          background: #FF315F;
-          box-shadow:
-            0 2px 8px rgba(255, 49, 95, 0.4),
-            inset 0 1px 3px rgba(255, 255, 255, 0.25);
-        }
-
-        .forgot-password-link {
-          color: #FF315F;
-          font-weight: 600;
-          text-decoration: none;
-          background: none;
-          border: none;
-          cursor: pointer;
-          padding: 0;
-          font-size: 0.85rem;
-          font-family: inherit;
+          padding: 6px;
+          border-radius: 50%;
           transition: color 0.2s ease;
         }
 
-        .forgot-password-link:hover {
-          text-decoration: underline;
-          color: #ff547a;
+        .login-password-toggle:hover {
+          color: #d1d5db;
         }
 
-        /* ── Raised Molded Sign In Button ── */
-        .login-submit {
+        /* ── Tactile Raised LOGIN Button ── */
+        .login-submit-btn {
+          position: relative;
           width: 100%;
-          padding: 16px 20px;
-          background: linear-gradient(145deg, #1a1a1a 0%, #131313 100%);
-          color: #FF315F;
-          border: none;
-          border-radius: 20px;
-          font-size: 1rem;
-          font-weight: 700;
-          letter-spacing: 0.5px;
-          font-family: inherit;
-          cursor: pointer;
+          height: 56px;
+          border-radius: 28px;
+          background: linear-gradient(180deg, #1e2229 0%, #15181e 100%);
           box-shadow:
-            0 14px 30px rgba(0, 0, 0, 0.35),
-            0 4px 13px rgba(0, 0, 0, 0.18),
-            inset 0 1px 8px rgba(45, 45, 45, 0.18),
-            inset 0 -3px 8px rgba(0, 0, 0, 0.35);
-          transition: transform 0.2s ease, box-shadow 0.25s ease, color 0.2s ease;
+            0 10px 22px rgba(0, 0, 0, 0.5),
+            inset 0 1px 2px rgba(255, 255, 255, 0.09),
+            inset 0 -2px 4px rgba(0, 0, 0, 0.4);
+          border: none;
+          cursor: pointer;
           display: flex;
           align-items: center;
           justify-content: center;
-          gap: 8px;
+          margin-top: 26px;
+          transition: transform 0.2s ease, box-shadow 0.25s ease;
         }
 
-        .login-submit:hover:not(:disabled) {
+        .login-submit-btn:hover:not(:disabled) {
           transform: translateY(-2px);
-          color: #ff547a;
           box-shadow:
-            0 18px 36px rgba(0, 0, 0, 0.45),
-            0 6px 16px rgba(0, 0, 0, 0.22),
-            inset 0 1px 10px rgba(55, 55, 55, 0.22),
-            inset 0 -3px 8px rgba(0, 0, 0, 0.35);
+            0 14px 28px rgba(0, 0, 0, 0.6),
+            inset 0 1px 2px rgba(255, 255, 255, 0.12),
+            inset 0 -2px 4px rgba(0, 0, 0, 0.4);
         }
 
-        .login-submit:active:not(:disabled) {
+        .login-submit-btn:active:not(:disabled) {
           transform: translateY(0);
           box-shadow:
-            inset 5px 6px 12px rgba(0, 0, 0, 0.55),
-            inset -3px -3px 8px rgba(35, 35, 35, 0.16);
+            inset 4px 5px 10px rgba(0, 0, 0, 0.75),
+            inset -1px -1px 3px rgba(255, 255, 255, 0.04);
         }
 
-        .login-submit:disabled {
+        .login-submit-btn:disabled {
           opacity: 0.6;
           cursor: not-allowed;
+        }
+
+        .login-submit-text {
+          color: #ffffff;
+          font-size: 0.95rem;
+          font-weight: 700;
+          letter-spacing: 1.4px;
+          text-transform: uppercase;
+        }
+
+        .login-submit-arrow {
+          position: absolute;
+          right: 24px;
+          color: #ff2a5f;
+          display: flex;
+          align-items: center;
+          transition: transform 0.2s ease;
+        }
+
+        .login-submit-btn:hover:not(:disabled) .login-submit-arrow {
+          transform: translateX(3px);
         }
 
         .spin-icon {
@@ -452,65 +446,63 @@ const Login = () => {
         }
 
         /* ── Divider & Social Buttons ── */
-        .login-divider {
+        .login-divider-row {
           display: flex;
           align-items: center;
           gap: 14px;
-          margin: 26px 0 18px;
-          color: #777777;
-          font-size: 0.82rem;
+          margin: 28px 0 22px;
+          color: #5a6270;
+          font-size: 0.8rem;
           font-weight: 500;
         }
 
-        .login-divider::before,
-        .login-divider::after {
+        .login-divider-row::before,
+        .login-divider-row::after {
           content: '';
           flex: 1;
           height: 1px;
-          background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.07), transparent);
+          background: rgba(255, 255, 255, 0.06);
         }
 
-        .social-login-grid {
+        .login-social-grid {
           display: grid;
           grid-template-columns: 1fr 1fr;
-          gap: 12px;
+          gap: 14px;
         }
 
-        .social-btn {
+        .login-social-pill {
+          height: 50px;
+          border-radius: 25px;
+          background: linear-gradient(180deg, #1c2026 0%, #14171c 100%);
+          box-shadow:
+            0 8px 18px rgba(0, 0, 0, 0.45),
+            inset 0 1px 2px rgba(255, 255, 255, 0.08),
+            inset 0 -2px 4px rgba(0, 0, 0, 0.35);
+          border: none;
+          cursor: pointer;
           display: flex;
           align-items: center;
           justify-content: center;
-          gap: 9px;
-          padding: 12px 14px;
-          border-radius: 18px;
-          background: linear-gradient(145deg, #161616, #121212);
-          border: none;
-          cursor: pointer;
+          gap: 10px;
+          color: #d1d5db;
+          font-size: 0.88rem;
           font-weight: 600;
-          font-size: 0.86rem;
-          color: #777777;
-          box-shadow:
-            0 8px 18px rgba(0, 0, 0, 0.28),
-            0 2px 6px rgba(0, 0, 0, 0.16),
-            inset 0 1px 4px rgba(45, 45, 45, 0.15),
-            inset 0 -2px 5px rgba(0, 0, 0, 0.3);
           transition: transform 0.2s ease, box-shadow 0.25s ease, color 0.2s ease;
         }
 
-        .social-btn:hover {
+        .login-social-pill:hover {
           transform: translateY(-2px);
-          color: #E8E8E8;
+          color: #ffffff;
           box-shadow:
-            0 12px 24px rgba(0, 0, 0, 0.38),
-            0 4px 10px rgba(0, 0, 0, 0.20),
-            inset 0 1px 6px rgba(55, 55, 55, 0.2);
+            0 12px 24px rgba(0, 0, 0, 0.55),
+            inset 0 1px 2px rgba(255, 255, 255, 0.1);
         }
 
-        .social-btn:active {
+        .login-social-pill:active {
           transform: translateY(0);
           box-shadow:
-            inset 4px 4px 8px rgba(0, 0, 0, 0.5),
-            inset -2px -2px 5px rgba(35, 35, 35, 0.15);
+            inset 4px 4px 8px rgba(0, 0, 0, 0.65),
+            inset -1px -1px 3px rgba(255, 255, 255, 0.04);
         }
 
         @media (max-width: 768px) {
@@ -518,17 +510,12 @@ const Login = () => {
             padding: 32px 16px;
           }
           .login-form-container {
-            padding: 34px 24px 30px;
-            border-radius: 38px;
-            width: calc(100% - 16px);
+            padding: 34px 22px 30px;
+            border-radius: 36px;
+            width: calc(100% - 12px);
           }
-          .login-avatar-dome {
-            width: 64px;
-            height: 64px;
-            margin-bottom: 16px;
-          }
-          .login-header-text h2 {
-            font-size: 1.5rem;
+          .login-title-wrap h1 {
+            font-size: 1.85rem;
           }
         }
       `}</style>
@@ -540,7 +527,7 @@ const Login = () => {
             <h2>Welcome<br/>Back!</h2>
             <p>Order your favorite food from the best restaurants in town</p>
             <div className="hero-flame">
-              <Flame size={16} color="#FF315F" /> 50% OFF your first order
+              <Flame size={16} color="#ff2a5f" /> 50% OFF your first order
             </div>
           </div>
         </div>
@@ -548,15 +535,21 @@ const Login = () => {
         <div className="login-form-section">
           <div className="login-card-wrapper">
             <div className="login-form-container">
-              {/* Molded Raised Avatar Dome */}
-              <div className="login-avatar-dome">
-                <Flame size={32} className="login-avatar-icon" fill="#FF315F" />
+              {/* Brand Header Dome */}
+              <div className="login-brand-header">
+                <div className="login-logo-dome">
+                  <Flame size={28} className="login-logo-icon" fill="#ff2a5f" />
+                </div>
+                <div className="login-brand-title">
+                  Zing<span className="accent">Bite</span>
+                </div>
               </div>
 
-              <div className="login-header-text">
-                <h2>Welcome Back</h2>
+              {/* Login Title */}
+              <div className="login-title-wrap">
+                <h1>Login</h1>
                 <p className="subtitle">
-                  Don't have an account? <Link to="/register">Sign up</Link>
+                  or <Link to="/register">create an account</Link>
                 </p>
               </div>
 
@@ -568,85 +561,78 @@ const Login = () => {
               )}
 
               <form onSubmit={handleSubmit} noValidate>
-                <div className="form-field">
-                  <div className={`form-field-recessed ${focusedField === 'email' ? 'focused' : ''}`}>
-                    <Mail size={17} className="field-icon" />
+                {/* Email Address */}
+                <div className="login-input-group">
+                  <label className="login-input-label">Email address</label>
+                  <div className={`login-input-recessed ${focusedField === 'email' ? 'focused' : ''}`}>
+                    <Mail size={17} className="login-input-icon" />
                     <input
                       type="email"
                       value={email}
                       onChange={e => setEmail(e.target.value)}
                       onFocus={() => setFocusedField('email')}
                       onBlur={() => setFocusedField(null)}
-                      placeholder="Email address"
+                      placeholder="name@email.com"
                       autoComplete="email"
                       required
                     />
                   </div>
                 </div>
 
-                <div className="form-field">
-                  <div className={`form-field-recessed ${focusedField === 'password' ? 'focused' : ''}`}>
-                    <Lock size={17} className="field-icon" />
+                {/* Password */}
+                <div className="login-input-group">
+                  <label className="login-input-label">Password</label>
+                  <div className={`login-input-recessed ${focusedField === 'password' ? 'focused' : ''}`}>
+                    <Lock size={17} className="login-input-icon" />
                     <input
-                      type="password"
+                      type={showPassword ? "text" : "password"}
                       value={password}
                       onChange={e => setPassword(e.target.value)}
                       onFocus={() => setFocusedField('password')}
                       onBlur={() => setFocusedField(null)}
-                      placeholder="Password"
+                      placeholder="••••••••"
                       autoComplete="current-password"
                       required
                     />
+                    <button
+                      type="button"
+                      className="login-password-toggle"
+                      onClick={() => setShowPassword(prev => !prev)}
+                      aria-label={showPassword ? "Hide password" : "Show password"}
+                    >
+                      {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+                    </button>
                   </div>
                 </div>
 
-                <div className="login-options-row">
-                  <label className="remember-me-toggle">
-                    <span 
-                      className={`remember-checkbox ${rememberMe ? 'is-checked' : ''}`}
-                      onClick={() => setRememberMe(prev => !prev)}
-                      role="checkbox"
-                      aria-checked={rememberMe}
-                      tabIndex={0}
-                      onKeyDown={(e) => {
-                        if (e.key === ' ' || e.key === 'Enter') {
-                          e.preventDefault();
-                          setRememberMe(prev => !prev);
-                        }
-                      }}
-                    >
-                      {rememberMe && (
-                        <svg width="11" height="9" viewBox="0 0 11 9" fill="none">
-                          <path d="M1 4.5L4 7.5L10 1.5" stroke="#FFFFFF" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
-                        </svg>
-                      )}
+                {/* Submit Button */}
+                <button type="submit" className="login-submit-btn" disabled={loading}>
+                  {loading ? (
+                    <span className="login-submit-text" style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                      <Loader size={16} className="spin-icon" /> Signing in...
                     </span>
-                    <span>Remember me</span>
-                  </label>
-
-                  <button
-                    type="button"
-                    className="forgot-password-link"
-                    onClick={() => showAlert("Password reset instructions will be sent to your email.", "info")}
-                  >
-                    Forgot password?
-                  </button>
-                </div>
-
-                <button type="submit" className="login-submit" disabled={loading}>
-                  {loading ? <><Loader size={16} className="spin-icon" /> Signing in...</> : 'Sign In'}
+                  ) : (
+                    <>
+                      <span className="login-submit-text">LOGIN</span>
+                      <span className="login-submit-arrow">
+                        <ArrowRight size={18} />
+                      </span>
+                    </>
+                  )}
                 </button>
               </form>
 
-              <div className="login-divider">or continue with</div>
+              {/* Divider */}
+              <div className="login-divider-row">or continue with</div>
 
-              <div className="social-login-grid">
-                <button type="button" className="social-btn" onClick={() => showAlert("Google sign-in coming soon!", "info")}>
-                  <svg width="16" height="16" viewBox="0 0 24 24"><path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92a5.06 5.06 0 0 1-2.2 3.32v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.1z"/><path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/><path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"/><path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/></svg>
+              {/* Social Login Buttons */}
+              <div className="login-social-grid">
+                <button type="button" className="login-social-pill" onClick={() => showAlert("Google sign-in coming soon!", "info")}>
+                  <svg width="18" height="18" viewBox="0 0 24 24"><path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92a5.06 5.06 0 0 1-2.2 3.32v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.1z"/><path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/><path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"/><path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/></svg>
                   <span>Google</span>
                 </button>
-                <button type="button" className="social-btn" onClick={() => showAlert("GitHub sign-in coming soon!", "info")}>
-                  <svg width="16" height="16" viewBox="0 0 24 24"><path fill="currentColor" d="M12 0C5.37 0 0 5.37 0 12c0 5.3 3.44 9.8 8.2 11.39.6.11.82-.26.82-.58 0-.29-.01-1.24-.02-2.24-3.34.73-4.04-1.42-4.04-1.42-.55-1.39-1.34-1.76-1.34-1.76-1.09-.75.08-.73.08-.73 1.2.09 1.84 1.24 1.84 1.24 1.07 1.83 2.81 1.3 3.5 1 .1-.78.42-1.3.76-1.6-2.67-.3-5.47-1.33-5.47-5.93 0-1.31.47-2.38 1.24-3.22-.12-.3-.54-1.52.12-3.17 0 0 1.01-.32 3.3 1.23.96-.27 1.98-.4 3-.4s2.04.13 3 .4c2.29-1.55 3.3-1.23 3.3-1.23.66 1.65.24 2.87.12 3.17.77.84 1.24 1.91 1.24 3.22 0 4.61-2.8 5.63-5.48 5.93.43.37.82 1.1.82 2.22 0 1.6-.01 2.89-.01 3.28 0 .32.22.7.83.58C20.56 21.8 24 17.3 24 12 24 5.37 18.63 0 12 0z"/></svg>
+                <button type="button" className="login-social-pill" onClick={() => showAlert("GitHub sign-in coming soon!", "info")}>
+                  <svg width="18" height="18" viewBox="0 0 24 24"><path fill="currentColor" d="M12 0C5.37 0 0 5.37 0 12c0 5.3 3.44 9.8 8.2 11.39.6.11.82-.26.82-.58 0-.29-.01-1.24-.02-2.24-3.34.73-4.04-1.42-4.04-1.42-.55-1.39-1.34-1.76-1.34-1.76-1.09-.75.08-.73.08-.73 1.2.09 1.84 1.24 1.84 1.24 1.07 1.83 2.81 1.3 3.5 1 .1-.78.42-1.3.76-1.6-2.67-.3-5.47-1.33-5.47-5.93 0-1.31.47-2.38 1.24-3.22-.12-.3-.54-1.52.12-3.17 0 0 1.01-.32 3.3 1.23.96-.27 1.98-.4 3-.4s2.04.13 3 .4c2.29-1.55 3.3-1.23 3.3-1.23.66 1.65.24 2.87.12 3.17.77.84 1.24 1.91 1.24 3.22 0 4.61-2.8 5.63-5.48 5.93.43.37.82 1.1.82 2.22 0 1.6-.01 2.89-.01 3.28 0 .32.22.7.83.58C20.56 21.8 24 17.3 24 12 24 5.37 18.63 0 12 0z"/></svg>
                   <span>GitHub</span>
                 </button>
               </div>

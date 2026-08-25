@@ -1513,30 +1513,21 @@ body .checkout-payment-card:hover::before {
 /* ── Login & Register Dark Theme Global Rules ── */
 [data-theme="dark"] .login-form-section,
 .dark .login-form-section {
-  background: #111111 !important;
+  background: #0d0f13 !important;
 }
 
 [data-theme="dark"] .login-form-container,
 .dark .login-form-container {
-  background: radial-gradient(ellipse at 48% 28%, #1d1d1d 0%, #171717 45%, #131313 78%, #101010 100%) !important;
+  background: radial-gradient(ellipse at 50% 18%, #1f232b 0%, #171a20 48%, #13151a 80%, #0f1115 100%) !important;
   border: none !important;
-  border-radius: 46px !important;
+  border-radius: 42px !important;
   box-shadow:
-    0 35px 70px rgba(0, 0, 0, 0.55),
-    0 14px 32px rgba(0, 0, 0, 0.35),
-    inset 0 2px 18px rgba(55, 55, 55, 0.14),
-    inset 0 -16px 28px rgba(0, 0, 0, 0.45) !important;
+    0 32px 75px rgba(0, 0, 0, 0.7),
+    0 12px 30px rgba(0, 0, 0, 0.45),
+    inset 0 1.5px 12px rgba(255, 255, 255, 0.06),
+    inset 0 -14px 26px rgba(0, 0, 0, 0.5) !important;
 }
 
-[data-theme="dark"] .login-form-container h2,
-.dark .login-form-container h2 {
-  color: #E8E8E8 !important;
-}
-
-[data-theme="dark"] .login-form-container .subtitle,
-.dark .login-form-container .subtitle {
-  color: #777777 !important;
-}
 
 [data-theme="dark"] .register-form-section,
 .dark .register-form-section {
