@@ -128,7 +128,9 @@ const Login = () => {
           align-items: center;
           justify-content: center;
           padding: 40px 20px;
-          background: linear-gradient(180deg, rgba(247,55,79,0.035) 0%, #fff 42%);
+          background:
+            radial-gradient(circle at 80% 12%, rgba(247,55,79,0.08), transparent 280px),
+            linear-gradient(180deg, rgba(247,55,79,0.035) 0%, var(--bg-main, #111111) 42%);
           position: relative;
         }
         .login-form-section::before {
@@ -142,14 +144,19 @@ const Login = () => {
         }
         .login-form-container {
           width: 100%;
-          max-width: 400px;
-          background: rgba(255,255,255,0.96);
-          border: 1px solid rgba(247,55,79,0.1);
+          max-width: 420px;
+          background: var(--surface-overlay, rgba(17, 17, 17, 0.98));
+          border: 1px solid var(--card-border, rgba(255, 255, 255, 0.08));
           border-radius: 20px;
           padding: 36px;
-          box-shadow: 0 18px 50px rgba(28,28,28,0.08);
+          box-shadow: 0 18px 50px rgba(0, 0, 0, 0.35);
           animation: fadeInScale 0.5s ease-out both;
           position: relative;
+          backdrop-filter: blur(12px);
+          -webkit-backdrop-filter: blur(12px);
+        }
+        [data-theme='light'] .login-form-container {
+          box-shadow: 0 18px 50px rgba(28, 28, 28, 0.08);
         }
         .login-form-container::before {
           content: '';
@@ -215,16 +222,18 @@ const Login = () => {
           font-size: 0.95rem;
           pointer-events: none;
           transition: all 0.25s var(--ease-premium);
-          background: #fff;
+          background: transparent;
           padding: 0 4px;
         }
         .form-field.focused label,
         .form-field.filled label {
-          top: 0;
+          top: -8px;
           left: 16px;
           font-size: 0.75rem;
           color: var(--brand-red);
           font-weight: 600;
+          background: var(--surface-overlay, #111111);
+          border-radius: 4px;
         }
         .form-field .field-icon {
           position: absolute;
@@ -248,15 +257,21 @@ const Login = () => {
           font-family: inherit;
           outline: none;
           transition: all 0.25s var(--ease-premium);
-          background: #fff;
+          background: var(--bg-card, #111111);
+          color: var(--text-primary);
+        }
+        [data-theme='dark'] .form-field input {
+          background: #0a0a0a;
+          border-color: rgba(255, 255, 255, 0.1);
+          color: #f3f4f6;
         }
         .form-field.focused input {
           border-color: var(--brand-red);
-          box-shadow: 0 0 0 4px rgba(247, 55, 79, 0.08);
+          box-shadow: 0 0 0 4px rgba(247, 55, 79, 0.12);
         }
         .login-error {
-          background: rgba(226, 55, 68, 0.06);
-          border: 1px solid rgba(226, 55, 68, 0.2);
+          background: rgba(226, 55, 68, 0.08);
+          border: 1px solid rgba(226, 55, 68, 0.25);
           color: var(--danger);
           padding: 12px 16px;
           border-radius: 10px;
@@ -345,20 +360,29 @@ const Login = () => {
           align-items: center;
           justify-content: center;
           gap: 8px;
-          padding: 10px;
+          padding: 11px;
           border: 1.5px solid var(--border-medium);
-          border-radius: 10px;
-          background: #fff;
+          border-radius: 12px;
+          background: var(--bg-card, #111111);
           cursor: pointer;
           font-weight: 600;
-          font-size: 0.85rem;
+          font-size: 0.88rem;
           color: var(--text-secondary);
           transition: all 0.25s var(--ease-premium);
+        }
+        [data-theme='dark'] .social-btn {
+          background: #0e0e0e;
+          border-color: rgba(255, 255, 255, 0.1);
+          color: #d1d5db;
         }
         .social-btn:hover {
           border-color: var(--brand-red);
           color: var(--brand-red);
-          background: rgba(247,55,79,0.03);
+          background: rgba(247,55,79,0.06);
+        }
+        .social-btn-icon {
+          flex-shrink: 0;
+          fill: currentColor;
         }
       `}</style>
 
@@ -424,7 +448,7 @@ const Login = () => {
                 Google
               </button>
               <button type="button" className="social-btn" onClick={() => showAlert("GitHub sign-in coming soon!", "info")}>
-                <svg width="16" height="16" viewBox="0 0 24 24"><path fill="#333" d="M12 0C5.37 0 0 5.37 0 12c0 5.3 3.44 9.8 8.2 11.39.6.11.82-.26.82-.58 0-.29-.01-1.24-.02-2.24-3.34.73-4.04-1.42-4.04-1.42-.55-1.39-1.34-1.76-1.34-1.76-1.09-.75.08-.73.08-.73 1.2.09 1.84 1.24 1.84 1.24 1.07 1.83 2.81 1.3 3.5 1 .1-.78.42-1.3.76-1.6-2.67-.3-5.47-1.33-5.47-5.93 0-1.31.47-2.38 1.24-3.22-.12-.3-.54-1.52.12-3.17 0 0 1.01-.32 3.3 1.23.96-.27 1.98-.4 3-.4s2.04.13 3 .4c2.29-1.55 3.3-1.23 3.3-1.23.66 1.65.24 2.87.12 3.17.77.84 1.24 1.91 1.24 3.22 0 4.61-2.8 5.63-5.48 5.93.43.37.82 1.1.82 2.22 0 1.6-.01 2.89-.01 3.28 0 .32.22.7.83.58C20.56 21.8 24 17.3 24 12 24 5.37 18.63 0 12 0z"/></svg>
+                <svg width="16" height="16" viewBox="0 0 24 24"><path fill="currentColor" d="M12 0C5.37 0 0 5.37 0 12c0 5.3 3.44 9.8 8.2 11.39.6.11.82-.26.82-.58 0-.29-.01-1.24-.02-2.24-3.34.73-4.04-1.42-4.04-1.42-.55-1.39-1.34-1.76-1.34-1.76-1.09-.75.08-.73.08-.73 1.2.09 1.84 1.24 1.84 1.24 1.07 1.83 2.81 1.3 3.5 1 .1-.78.42-1.3.76-1.6-2.67-.3-5.47-1.33-5.47-5.93 0-1.31.47-2.38 1.24-3.22-.12-.3-.54-1.52.12-3.17 0 0 1.01-.32 3.3 1.23.96-.27 1.98-.4 3-.4s2.04.13 3 .4c2.29-1.55 3.3-1.23 3.3-1.23.66 1.65.24 2.87.12 3.17.77.84 1.24 1.91 1.24 3.22 0 4.61-2.8 5.63-5.48 5.93.43.37.82 1.1.82 2.22 0 1.6-.01 2.89-.01 3.28 0 .32.22.7.83.58C20.56 21.8 24 17.3 24 12 24 5.37 18.63 0 12 0z"/></svg>
                 GitHub
               </button>
             </div>

@@ -284,13 +284,18 @@ const Register = () => {
         .register-form-container {
           width: 100%;
           max-width: 560px;
-          background: var(--surface-overlay);
-          border: 1px solid var(--card-border);
-          border-radius: 8px;
+          background: var(--surface-overlay, rgba(17, 17, 17, 0.98));
+          border: 1px solid var(--card-border, rgba(255, 255, 255, 0.08));
+          border-radius: 20px;
           padding: clamp(24px, 3vw, 34px);
-          box-shadow: 0 18px 50px rgba(28,28,28,0.08);
+          box-shadow: 0 18px 50px rgba(0, 0, 0, 0.35);
           animation: fadeInScale 0.42s var(--ease-premium) both;
           position: relative;
+          backdrop-filter: blur(12px);
+          -webkit-backdrop-filter: blur(12px);
+        }
+        [data-theme='light'] .register-form-container {
+          box-shadow: 0 18px 50px rgba(28, 28, 28, 0.08);
         }
         .register-form-container::before {
           content: '';
@@ -300,7 +305,7 @@ const Register = () => {
           right: -1px;
           height: 4px;
           background: linear-gradient(90deg, var(--brand-red), #ff6b81, var(--brand-red));
-          border-radius: 8px 8px 0 0;
+          border-radius: 20px 20px 0 0;
         }
         @keyframes fadeInScale {
           from { opacity: 0; transform: scale(0.96) translateY(12px); }
@@ -327,6 +332,9 @@ const Register = () => {
           font-weight: 600;
           text-decoration: none;
         }
+        .register-form-container .subtitle a:hover {
+          color: var(--brand-red-hover);
+        }
         .form-field {
           position: relative;
           margin-bottom: 0;
@@ -340,16 +348,18 @@ const Register = () => {
           font-size: 0.95rem;
           pointer-events: none;
           transition: top 0.22s var(--ease-premium), left 0.22s var(--ease-premium), color 0.22s var(--ease-premium), font-size 0.22s var(--ease-premium);
-          background: var(--surface-overlay);
+          background: transparent;
           padding: 0 4px;
         }
         .form-field.focused label,
         .form-field.filled label {
-          top: 0;
+          top: -8px;
           left: 16px;
           font-size: 0.72rem;
           color: var(--brand-red);
           font-weight: 600;
+          background: var(--surface-overlay, #111111);
+          border-radius: 4px;
         }
         .form-field .field-icon {
           position: absolute;
@@ -374,13 +384,20 @@ const Register = () => {
           font-family: inherit;
           outline: none;
           transition: border-color 0.22s var(--ease-premium), box-shadow 0.22s var(--ease-premium), background 0.22s var(--ease-premium);
-          background: var(--bg-card);
+          background: var(--bg-card, #111111);
+          color: var(--text-primary);
           resize: vertical;
+        }
+        [data-theme='dark'] .form-field input,
+        [data-theme='dark'] .form-field textarea {
+          background: #0a0a0a;
+          border-color: rgba(255, 255, 255, 0.1);
+          color: #f3f4f6;
         }
         .form-field.focused input,
         .form-field.focused textarea {
           border-color: var(--brand-red);
-          box-shadow: 0 0 0 4px rgba(247, 55, 79, 0.08);
+          box-shadow: 0 0 0 4px rgba(247, 55, 79, 0.12);
         }
         .form-field textarea {
           min-height: 70px;
@@ -416,15 +433,25 @@ const Register = () => {
           font-size: 0.9rem;
           font-family: inherit;
           outline: none;
-          background: var(--bg-card);
+          background: var(--bg-card, #111111);
+          color: var(--text-primary);
           cursor: pointer;
           transition: border-color 0.22s var(--ease-premium), box-shadow 0.22s var(--ease-premium), background 0.22s var(--ease-premium);
           appearance: none;
           font-weight: 500;
         }
+        [data-theme='dark'] .phone-prefix-select {
+          background: #0a0a0a;
+          border-color: rgba(255, 255, 255, 0.1);
+          color: #f3f4f6;
+        }
+        .phone-prefix-select option {
+          background: var(--bg-card, #111111);
+          color: var(--text-primary, #ffffff);
+        }
         .phone-input-group.focused .phone-prefix-select {
           border-color: var(--brand-red);
-          box-shadow: 0 0 0 4px rgba(247, 55, 79, 0.08);
+          box-shadow: 0 0 0 4px rgba(247, 55, 79, 0.12);
         }
         .select-chevron {
           position: absolute;
@@ -463,8 +490,8 @@ const Register = () => {
           color: var(--brand-red-hover);
         }
         .register-error {
-          background: rgba(226, 55, 68, 0.06);
-          border: 1px solid rgba(226, 55, 68, 0.2);
+          background: rgba(226, 55, 68, 0.08);
+          border: 1px solid rgba(226, 55, 68, 0.25);
           color: var(--danger);
           padding: 12px 16px;
           border-radius: 10px;
@@ -525,6 +552,16 @@ const Register = () => {
           cursor: pointer;
           transition: color 0.22s var(--ease-premium), border-color 0.22s var(--ease-premium), background 0.22s var(--ease-premium), transform 160ms var(--ease-premium);
         }
+        [data-theme='dark'] .locate-btn {
+          background: rgba(247, 55, 79, 0.08);
+          border-color: rgba(255, 255, 255, 0.12);
+          color: #d1d5db;
+        }
+        [data-theme='dark'] .locate-btn:hover {
+          background: rgba(247, 55, 79, 0.14);
+          color: #ff6b81;
+          border-color: var(--brand-red);
+        }
         .locate-btn:active:not(:disabled) {
           transform: scale(0.98);
         }
@@ -543,10 +580,16 @@ const Register = () => {
         .register-map {
           height: 180px;
           border: 1px solid var(--border-medium);
-          border-radius: var(--radius-sm);
+          border-radius: 12px;
           margin-top: 2px;
           overflow: hidden;
           z-index: 1;
+        }
+        [data-theme='dark'] .register-map {
+          border-color: rgba(255, 255, 255, 0.12);
+        }
+        [data-theme='dark'] .register-map .leaflet-tile {
+          filter: brightness(0.6) invert(1) contrast(3) hue-rotate(200deg) saturate(0.3) brightness(0.7);
         }
         .custom-register-marker {
           background: transparent;
@@ -558,7 +601,7 @@ const Register = () => {
           height: 18px;
           margin: 1px 0 0 3px;
           background: var(--brand-red);
-          border: 2px solid #fff;
+          border: 2px solid var(--bg-card, #111111);
           border-radius: 50% 50% 50% 0;
           box-shadow: 0 6px 16px rgba(247, 55, 79, 0.35);
           font-size: 0 !important;
