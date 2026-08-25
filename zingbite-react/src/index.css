@@ -750,85 +750,6 @@ body textarea:focus {
   animation: routeReveal 0.48s var(--ease-premium) both;
 }
 
-.premium-ambient-scene {
-  position: fixed;
-  inset: 72px 0 0;
-  z-index: 0;
-  pointer-events: none;
-  overflow: hidden;
-  perspective: 1100px;
-  opacity: 0.9;
-}
-
-.ambient-slab,
-.ambient-ribbon {
-  position: absolute;
-  display: block;
-  transform-style: preserve-3d;
-  border: 1px solid rgba(247, 55, 79, 0.12);
-  background:
-    linear-gradient(135deg, rgba(255, 255, 255, 0.84), rgba(247, 55, 79, 0.08)),
-    linear-gradient(180deg, rgba(255, 255, 255, 0.82), rgba(248, 249, 250, 0.56));
-  box-shadow:
-    0 24px 80px rgba(28, 28, 28, 0.08),
-    inset 0 1px 0 rgba(255, 255, 255, 0.78);
-  will-change: transform;
-}
-
-.ambient-slab {
-  border-radius: 8px;
-}
-
-.ambient-ribbon {
-  height: 8px;
-  border-radius: 999px;
-  background: linear-gradient(90deg, transparent, rgba(247, 55, 79, 0.22), transparent);
-  border-color: rgba(247, 55, 79, 0.08);
-}
-
-.slab-one {
-  width: 230px;
-  height: 138px;
-  top: 9vh;
-  right: -82px;
-  transform: rotateX(58deg) rotateZ(-18deg) translateZ(-80px);
-  animation: slabFloatOne 13s var(--ease-soft) infinite;
-}
-
-.slab-two {
-  width: 168px;
-  height: 112px;
-  top: 48vh;
-  left: -70px;
-  transform: rotateX(62deg) rotateZ(22deg) translateZ(-120px);
-  animation: slabFloatTwo 16s var(--ease-soft) infinite;
-}
-
-.slab-three {
-  width: 190px;
-  height: 92px;
-  right: 12vw;
-  bottom: 8vh;
-  transform: rotateX(66deg) rotateZ(10deg) translateZ(-130px);
-  animation: slabFloatThree 18s var(--ease-soft) infinite;
-}
-
-.ribbon-one {
-  width: 320px;
-  top: 22vh;
-  left: 9vw;
-  transform: rotateZ(-14deg) rotateY(44deg);
-  animation: ribbonSweep 12s var(--ease-soft) infinite;
-}
-
-.ribbon-two {
-  width: 260px;
-  bottom: 17vh;
-  right: 18vw;
-  transform: rotateZ(17deg) rotateY(-38deg);
-  animation: ribbonSweep 15s var(--ease-soft) infinite reverse;
-}
-
 @keyframes routeReveal {
   from {
     opacity: 0;
@@ -842,25 +763,6 @@ body textarea:focus {
   }
 }
 
-@keyframes slabFloatOne {
-  0%, 100% { transform: rotateX(58deg) rotateZ(-18deg) translate3d(0, 0, -80px); }
-  50% { transform: rotateX(62deg) rotateZ(-10deg) translate3d(-18px, -18px, -24px); }
-}
-
-@keyframes slabFloatTwo {
-  0%, 100% { transform: rotateX(62deg) rotateZ(22deg) translate3d(0, 0, -120px); }
-  50% { transform: rotateX(58deg) rotateZ(15deg) translate3d(18px, -14px, -50px); }
-}
-
-@keyframes slabFloatThree {
-  0%, 100% { transform: rotateX(66deg) rotateZ(10deg) translate3d(0, 0, -130px); }
-  50% { transform: rotateX(60deg) rotateZ(18deg) translate3d(0, -16px, -62px); }
-}
-
-@keyframes ribbonSweep {
-  0%, 100% { opacity: 0.34; transform: rotateZ(-14deg) rotateY(44deg) translateX(0); }
-  50% { opacity: 0.74; transform: rotateZ(-9deg) rotateY(36deg) translateX(26px); }
-}
 
 /* ===== CLICK AND MICRO-INTERACTION SYSTEM ===== */
 
@@ -1161,19 +1063,6 @@ body .chat-panel-container {
 }
 
 @media (max-width: 768px) {
-  .premium-ambient-scene {
-    opacity: 0.42;
-  }
-
-  .slab-one {
-    right: -150px;
-  }
-
-  .slab-two,
-  .ribbon-two {
-    display: none;
-  }
-
   body .home-hero {
     min-height: min(62vh, 460px) !important;
   }

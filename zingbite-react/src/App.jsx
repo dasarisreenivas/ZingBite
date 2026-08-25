@@ -54,18 +54,6 @@ function PageViewTracker() {
   return null;
 }
 
-function PremiumAtmosphere() {
-  return (
-    <div className="premium-ambient-scene" aria-hidden="true">
-      <span className="ambient-slab slab-one" />
-      <span className="ambient-slab slab-two" />
-      <span className="ambient-slab slab-three" />
-      <span className="ambient-ribbon ribbon-one" />
-      <span className="ambient-ribbon ribbon-two" />
-    </div>
-  );
-}
-
 function InteractionFX() {
   return null;
 }
@@ -94,7 +82,6 @@ function App() {
                 <PageViewTracker />
                 <InteractionFX />
                 <div className="app-shell">
-                  <PremiumAtmosphere />
                   <Header />
                   <main className="app-main">
                     <ErrorBoundary>
