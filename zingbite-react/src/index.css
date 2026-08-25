@@ -1613,7 +1613,10 @@ body .checkout-payment-card:hover::before {
 [data-theme="light"] .register-form-container {
   background: linear-gradient(145deg, #ffffff 0%, #f0f2f6 100%) !important;
   border: none !important;
-  border-radius: 38px !important;
+  border-radius: 36px !important;
+  max-height: calc(100vh - 100px) !important;
+  overflow-y: auto !important;
+  overflow-x: hidden !important;
   box-shadow:
     0 24px 55px rgba(28, 28, 28, 0.08),
     0 8px 20px rgba(28, 28, 28, 0.04),
@@ -1657,13 +1660,17 @@ body .checkout-payment-card:hover::before {
 .dark .register-form-container {
   background: radial-gradient(ellipse at 50% 16%, #1f232b 0%, #171a20 48%, #13151a 80%, #0f1115 100%) !important;
   border: none !important;
-  border-radius: 38px !important;
+  border-radius: 36px !important;
+  max-height: calc(100vh - 100px) !important;
+  overflow-y: auto !important;
+  overflow-x: hidden !important;
   box-shadow:
     0 28px 65px rgba(0, 0, 0, 0.7),
     0 10px 25px rgba(0, 0, 0, 0.45),
     inset 0 1.5px 10px rgba(255, 255, 255, 0.06),
     inset 0 -12px 22px rgba(0, 0, 0, 0.5) !important;
 }
+
 
 [data-theme="dark"] .register-page .register-input-recessed input,
 [data-theme="dark"] .register-page .register-input-recessed input:focus,

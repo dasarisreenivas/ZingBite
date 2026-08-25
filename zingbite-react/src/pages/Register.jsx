@@ -199,8 +199,10 @@ const Register = () => {
         .register-page {
           display: flex;
           min-height: calc(100vh - 72px);
+          height: calc(100vh - 72px);
+          max-height: calc(100vh - 72px);
           font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, 'Outfit', sans-serif;
-          overflow-x: hidden;
+          overflow: hidden;
           background: #f4f5f8;
           color: #111827;
           transition: background-color 0.25s ease, color 0.25s ease;
@@ -208,6 +210,7 @@ const Register = () => {
 
         .register-hero {
           flex: 1.05;
+          height: 100%;
           position: relative;
           overflow: hidden;
           display: none;
@@ -283,10 +286,13 @@ const Register = () => {
         /* ── Form Section & Molded Convex Card ── */
         .register-form-section {
           flex: 1.25;
+          height: 100%;
+          max-height: 100%;
           display: flex;
           align-items: center;
           justify-content: center;
-          padding: 24px 20px 32px;
+          padding: 16px 20px;
+          overflow: hidden;
           background:
             radial-gradient(circle at 80% 12%, rgba(247, 55, 79, 0.08), transparent 280px),
             linear-gradient(180deg, rgba(247, 55, 79, 0.035) 0%, #f4f5f8 42%);
@@ -298,16 +304,19 @@ const Register = () => {
           perspective: 1200px;
           width: 100%;
           max-width: 560px;
+          max-height: calc(100vh - 96px);
           display: flex;
           justify-content: center;
-          margin-top: -8px;
         }
 
         .register-form-container {
           width: 100%;
           max-width: 560px;
-          border-radius: 38px;
-          padding: 30px 32px 26px;
+          max-height: calc(100vh - 100px);
+          overflow-y: auto;
+          overflow-x: hidden;
+          border-radius: 36px;
+          padding: 26px 28px 22px;
           position: relative;
           transform-style: preserve-3d;
           border: none !important;
@@ -320,6 +329,23 @@ const Register = () => {
             inset 0 -2px 4px rgba(0, 0, 0, 0.03);
           animation: fadeInScale 0.45s ease-out both;
           transition: background 0.25s ease, box-shadow 0.25s ease;
+          scrollbar-width: thin;
+          scrollbar-color: rgba(140, 140, 140, 0.25) transparent;
+        }
+
+        .register-form-container::-webkit-scrollbar {
+          width: 5px;
+        }
+        .register-form-container::-webkit-scrollbar-track {
+          background: transparent;
+          margin: 16px 0;
+        }
+        .register-form-container::-webkit-scrollbar-thumb {
+          background: rgba(140, 140, 140, 0.25);
+          border-radius: 10px;
+        }
+        .register-form-container::-webkit-scrollbar-thumb:hover {
+          background: rgba(255, 42, 95, 0.5);
         }
 
         @keyframes fadeInScale {
@@ -333,13 +359,13 @@ const Register = () => {
           align-items: center;
           justify-content: center;
           gap: 12px;
-          margin-bottom: 16px;
+          margin-bottom: 12px;
         }
 
         .register-logo-dome {
-          width: 52px;
-          height: 52px;
-          border-radius: 18px;
+          width: 48px;
+          height: 48px;
+          border-radius: 16px;
           background: linear-gradient(145deg, #ffffff, #e6e9ef);
           box-shadow:
             0 8px 18px rgba(0, 0, 0, 0.08),
@@ -364,7 +390,7 @@ const Register = () => {
         }
 
         .register-brand-title {
-          font-size: 1.55rem;
+          font-size: 1.45rem;
           font-weight: 800;
           letter-spacing: -0.4px;
           color: #111827;
@@ -378,20 +404,20 @@ const Register = () => {
         /* ── Title & Subtitle ── */
         .register-title-wrap {
           text-align: center;
-          margin-bottom: 22px;
+          margin-bottom: 16px;
         }
 
         .register-title-wrap h1 {
-          font-size: 2.05rem;
+          font-size: 1.9rem;
           font-weight: 800;
           color: #111827;
-          margin: 0 0 4px;
+          margin: 0 0 3px;
           letter-spacing: -0.4px;
           transition: color 0.25s ease;
         }
 
         .register-title-wrap .subtitle {
-          font-size: 0.88rem;
+          font-size: 0.86rem;
           color: #6b7280;
           margin: 0;
           font-weight: 500;
@@ -418,8 +444,8 @@ const Register = () => {
           color: #e01e50;
           padding: 10px 14px;
           border-radius: 16px;
-          margin-bottom: 16px;
-          font-size: 0.86rem;
+          margin-bottom: 14px;
+          font-size: 0.85rem;
           font-weight: 500;
           animation: shake 0.4s ease-in-out;
           display: flex;
@@ -438,7 +464,7 @@ const Register = () => {
         .register-form-grid {
           display: grid;
           grid-template-columns: repeat(2, minmax(0, 1fr));
-          gap: 14px;
+          gap: 12px;
         }
 
         .register-span-full {
@@ -452,10 +478,10 @@ const Register = () => {
 
         .register-input-label {
           display: block;
-          font-size: 0.83rem;
+          font-size: 0.82rem;
           font-weight: 500;
           color: #4b5563;
-          margin-bottom: 6px;
+          margin-bottom: 5px;
           padding-left: 6px;
           letter-spacing: 0.1px;
           transition: color 0.25s ease;
@@ -464,8 +490,8 @@ const Register = () => {
         .register-input-recessed {
           position: relative;
           width: 100%;
-          height: 50px;
-          border-radius: 25px !important;
+          height: 48px;
+          border-radius: 24px !important;
           background: #ebedf2 !important;
           overflow: hidden !important;
           box-shadow:
@@ -506,8 +532,8 @@ const Register = () => {
           background: transparent !important;
           border: none !important;
           outline: none !important;
-          border-radius: 25px !important;
-          font-size: 0.92rem !important;
+          border-radius: 24px !important;
+          font-size: 0.91rem !important;
           color: #111827 !important;
           font-family: inherit !important;
           box-shadow: none !important;
@@ -542,7 +568,7 @@ const Register = () => {
           caret-color: #111827 !important;
           border: none !important;
           outline: none !important;
-          border-radius: 25px !important;
+          border-radius: 24px !important;
           transition: background-color 5000s ease-in-out 0s;
         }
 
@@ -575,8 +601,8 @@ const Register = () => {
 
         .register-phone-prefix-recessed {
           position: relative;
-          height: 50px;
-          border-radius: 25px !important;
+          height: 48px;
+          border-radius: 24px !important;
           background: #ebedf2 !important;
           overflow: hidden !important;
           box-shadow:
@@ -618,8 +644,8 @@ const Register = () => {
         .register-textarea-recessed {
           position: relative;
           width: 100%;
-          min-height: 74px;
-          border-radius: 22px !important;
+          min-height: 64px;
+          border-radius: 20px !important;
           background: #ebedf2 !important;
           overflow: hidden !important;
           box-shadow:
@@ -638,7 +664,7 @@ const Register = () => {
         .register-textarea-icon {
           position: absolute;
           left: 16px;
-          top: 16px;
+          top: 14px;
           color: #6b7280;
           pointer-events: none;
           z-index: 2;
@@ -652,13 +678,13 @@ const Register = () => {
         .register-textarea-recessed textarea {
           width: 100% !important;
           height: 100% !important;
-          min-height: 74px;
-          padding: 14px 18px 14px 44px !important;
+          min-height: 64px;
+          padding: 12px 18px 12px 44px !important;
           background: transparent !important;
           border: none !important;
           outline: none !important;
-          border-radius: 22px !important;
-          font-size: 0.92rem !important;
+          border-radius: 20px !important;
+          font-size: 0.91rem !important;
           color: #111827 !important;
           font-family: inherit !important;
           resize: vertical;
@@ -676,15 +702,15 @@ const Register = () => {
           align-items: center;
           justify-content: center;
           gap: 8px;
-          height: 44px;
-          border-radius: 22px;
+          height: 42px;
+          border-radius: 21px;
           background: linear-gradient(145deg, #ffffff, #f0f2f6);
           box-shadow:
             0 6px 14px rgba(0, 0, 0, 0.07),
             inset 0 1px 2px rgba(255, 255, 255, 0.95);
           border: none;
           color: #4b5563;
-          font-size: 0.86rem;
+          font-size: 0.85rem;
           font-weight: 600;
           cursor: pointer;
           transition: transform 0.2s ease, box-shadow 0.25s ease, color 0.2s ease, background 0.25s ease;
@@ -712,8 +738,8 @@ const Register = () => {
 
         /* ── Leaflet Map ── */
         .register-map {
-          height: 160px;
-          border-radius: 20px;
+          height: 150px;
+          border-radius: 18px;
           overflow: hidden;
           z-index: 1;
           box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.15);
@@ -729,7 +755,7 @@ const Register = () => {
         }
 
         .terms-checkbox-field label {
-          font-size: 0.85rem;
+          font-size: 0.84rem;
           color: #4b5563;
           cursor: pointer;
           line-height: 1.4;
@@ -750,8 +776,8 @@ const Register = () => {
         .register-submit-btn {
           position: relative;
           width: 100%;
-          height: 52px;
-          border-radius: 26px;
+          height: 50px;
+          border-radius: 25px;
           background: linear-gradient(180deg, #22262e 0%, #15181e 100%);
           box-shadow:
             0 10px 22px rgba(0, 0, 0, 0.18),
@@ -762,7 +788,7 @@ const Register = () => {
           display: flex;
           align-items: center;
           justify-content: center;
-          margin-top: 6px;
+          margin-top: 4px;
           transition: transform 0.2s ease, box-shadow 0.25s ease;
         }
 
@@ -787,7 +813,7 @@ const Register = () => {
 
         .register-submit-text {
           color: #ffffff;
-          font-size: 0.94rem;
+          font-size: 0.92rem;
           font-weight: 700;
           letter-spacing: 1.4px;
           text-transform: uppercase;
@@ -795,7 +821,7 @@ const Register = () => {
 
         .register-submit-arrow {
           position: absolute;
-          right: 22px;
+          right: 20px;
           color: #ff2a5f;
           display: flex;
           align-items: center;
@@ -853,6 +879,12 @@ const Register = () => {
             0 10px 25px rgba(0, 0, 0, 0.45),
             inset 0 1.5px 10px rgba(255, 255, 255, 0.06),
             inset 0 -12px 22px rgba(0, 0, 0, 0.5) !important;
+          scrollbar-color: rgba(255, 255, 255, 0.15) transparent !important;
+        }
+
+        [data-theme='dark'] .register-form-container::-webkit-scrollbar-thumb,
+        .dark .register-form-container::-webkit-scrollbar-thumb {
+          background: rgba(255, 255, 255, 0.15) !important;
         }
 
         [data-theme='dark'] .register-logo-dome,
@@ -1051,12 +1083,27 @@ const Register = () => {
         }
 
         @media (max-width: 768px) {
+          .register-page {
+            height: auto;
+            min-height: calc(100vh - 72px);
+            max-height: none;
+            overflow: visible;
+            display: block;
+          }
           .register-form-section {
+            height: auto;
+            max-height: none;
+            overflow: visible;
             padding: 20px 14px;
           }
+          .register-card-wrapper {
+            max-height: none;
+          }
           .register-form-container {
+            max-height: none;
+            overflow: visible;
             padding: 24px 18px 20px;
-            border-radius: 34px;
+            border-radius: 32px;
             width: calc(100% - 8px);
           }
           .register-form-grid {
@@ -1086,7 +1133,7 @@ const Register = () => {
               {/* Brand Header Dome */}
               <div className="register-brand-header">
                 <div className="register-logo-dome">
-                  <Flame size={26} className="register-logo-icon" fill="#ff2a5f" />
+                  <Flame size={24} className="register-logo-icon" fill="#ff2a5f" />
                 </div>
                 <div className="register-brand-title">
                   Zing<span className="accent">Bite</span>
@@ -1114,7 +1161,7 @@ const Register = () => {
                   <div className="register-input-group">
                     <label className="register-input-label">Full Name</label>
                     <div className={`register-input-recessed ${focusedField === 'username' ? 'focused' : ''}`}>
-                      <User size={17} className="register-input-icon" />
+                      <User size={16} className="register-input-icon" />
                       <input
                         type="text"
                         name="username"
@@ -1133,7 +1180,7 @@ const Register = () => {
                   <div className="register-input-group">
                     <label className="register-input-label">Email address</label>
                     <div className={`register-input-recessed ${focusedField === 'email' ? 'focused' : ''}`}>
-                      <Mail size={17} className="register-input-icon" />
+                      <Mail size={16} className="register-input-icon" />
                       <input
                         type="email"
                         name="email"
@@ -1168,7 +1215,7 @@ const Register = () => {
                       </div>
 
                       <div className={`register-input-recessed ${focusedField === 'mobile' ? 'focused' : ''}`}>
-                        <Phone size={17} className="register-input-icon" />
+                        <Phone size={16} className="register-input-icon" />
                         <input
                           type="tel"
                           name="mobile"
@@ -1188,7 +1235,7 @@ const Register = () => {
                   <div className="register-input-group">
                     <label className="register-input-label">Password</label>
                     <div className={`register-input-recessed ${focusedField === 'password' ? 'focused' : ''}`}>
-                      <Lock size={17} className="register-input-icon" />
+                      <Lock size={16} className="register-input-icon" />
                       <input
                         type={showPassword ? "text" : "password"}
                         name="password"
@@ -1206,7 +1253,7 @@ const Register = () => {
                         onClick={() => setShowPassword(prev => !prev)}
                         aria-label={showPassword ? "Hide password" : "Show password"}
                       >
-                        {showPassword ? <EyeOff size={17} /> : <Eye size={17} />}
+                        {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
                       </button>
                     </div>
                   </div>
@@ -1215,7 +1262,7 @@ const Register = () => {
                   <div className="register-input-group">
                     <label className="register-input-label">Confirm Password</label>
                     <div className={`register-input-recessed ${focusedField === 'confirmPassword' ? 'focused' : ''}`}>
-                      <Lock size={17} className="register-input-icon" />
+                      <Lock size={16} className="register-input-icon" />
                       <input
                         type={showConfirmPassword ? "text" : "password"}
                         name="confirmPassword"
@@ -1233,7 +1280,7 @@ const Register = () => {
                         onClick={() => setShowConfirmPassword(prev => !prev)}
                         aria-label={showConfirmPassword ? "Hide password" : "Show password"}
                       >
-                        {showConfirmPassword ? <EyeOff size={17} /> : <Eye size={17} />}
+                        {showConfirmPassword ? <EyeOff size={16} /> : <Eye size={16} />}
                       </button>
                     </div>
                   </div>
@@ -1242,7 +1289,7 @@ const Register = () => {
                   <div className="register-input-group register-span-full">
                     <label className="register-input-label">Delivery Address</label>
                     <div className={`register-textarea-recessed ${focusedField === 'address' ? 'focused' : ''}`}>
-                      <MapPin size={17} className="register-textarea-icon" />
+                      <MapPin size={16} className="register-textarea-icon" />
                       <textarea
                         name="address"
                         value={formData.address}
