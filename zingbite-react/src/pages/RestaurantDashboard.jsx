@@ -425,7 +425,6 @@ const RestaurantDashboard = () => {
   const [submittingOnboard, setSubmittingOnboard] = useState(false);
   const [showDrawer, setShowDrawer] = useState(false);
   const [isClosingDrawer, setIsClosingDrawer] = useState(false);
-  const [isOpeningDrawer, setIsOpeningDrawer] = useState(false);
   const [drawerScreen, setDrawerScreen] = useState('select');
   const [isTransitioningScreen, setIsTransitioningScreen] = useState(false);
   const [newItemForm, setNewItemForm] = useState(EMPTY_MENU_ITEM_FORM);
@@ -437,6 +436,7 @@ const RestaurantDashboard = () => {
   const [editFoodTypeDropdownOpen, setEditFoodTypeDropdownOpen] = useState(false);
   const [activeComboProperty, setActiveComboProperty] = useState(null);
   const [comboFoodTypeDropdownOpen, setComboFoodTypeDropdownOpen] = useState(false);
+  const [dropdownAnchor, setDropdownAnchor] = useState(null);
   const [comboForm, setComboForm] = useState(EMPTY_COMBO_FORM);
   const [editItem, setEditItem] = useState(null);
   const [editDishForm, setEditDishForm] = useState(EMPTY_DISH_FORM);
@@ -466,23 +466,28 @@ const RestaurantDashboard = () => {
         ref.scrollTop = st;
       }
     });
-  }, []);
+    if (categoryDropdownOpen || foodTypeDropdownOpen || editCategoryDropdownOpen || editFoodTypeDropdownOpen || comboFoodTypeDropdownOpen) {
+      setCategoryDropdownOpen(false);
+      setFoodTypeDropdownOpen(false);
+      setEditCategoryDropdownOpen(false);
+      setEditFoodTypeDropdownOpen(false);
+      setComboFoodTypeDropdownOpen(false);
+      setDropdownAnchor(null);
+    }
+  }, [categoryDropdownOpen, foodTypeDropdownOpen, editCategoryDropdownOpen, editFoodTypeDropdownOpen, comboFoodTypeDropdownOpen]);
 
   const openDrawer = useCallback((screen = 'select') => {
     setIsClosingDrawer(false);
-    setIsOpeningDrawer(true);
     setDrawerScreen(screen);
     setIsTransitioningScreen(false);
     setShowDrawer(true);
+    setDropdownAnchor(null);
     if (screen === 'item') {
       setNewItemForm(EMPTY_MENU_ITEM_FORM);
       setActiveProperty(null);
       setCategoryDropdownOpen(false);
       setFoodTypeDropdownOpen(false);
     }
-    setTimeout(() => {
-      setIsOpeningDrawer(false);
-    }, 680);
   }, []);
 
   const openEditDrawer = useCallback((item) => {
@@ -490,6 +495,7 @@ const RestaurantDashboard = () => {
     setActiveEditProperty(null);
     setEditCategoryDropdownOpen(false);
     setEditFoodTypeDropdownOpen(false);
+    setDropdownAnchor(null);
     setEditDishForm({
       name: getMenuName(item),
       price: String(item.price ?? ''),
@@ -507,8 +513,13 @@ const RestaurantDashboard = () => {
   }, [openDrawer]);
 
   const closeDrawer = useCallback(() => {
-    setIsOpeningDrawer(false);
     setIsClosingDrawer(true);
+    setCategoryDropdownOpen(false);
+    setFoodTypeDropdownOpen(false);
+    setEditCategoryDropdownOpen(false);
+    setEditFoodTypeDropdownOpen(false);
+    setComboFoodTypeDropdownOpen(false);
+    setDropdownAnchor(null);
     setTimeout(() => {
       setShowDrawer(false);
       setIsClosingDrawer(false);
@@ -517,13 +528,8 @@ const RestaurantDashboard = () => {
       setEditDishForm(EMPTY_DISH_FORM);
       setNewItemForm(EMPTY_MENU_ITEM_FORM);
       setActiveProperty(null);
-      setCategoryDropdownOpen(false);
-      setFoodTypeDropdownOpen(false);
       setActiveEditProperty(null);
-      setEditCategoryDropdownOpen(false);
-      setEditFoodTypeDropdownOpen(false);
       setActiveComboProperty(null);
-      setComboFoodTypeDropdownOpen(false);
       setIsTransitioningScreen(false);
     }, 360);
   }, []);
@@ -2730,8 +2736,10 @@ const RestaurantDashboard = () => {
                       {/* 7. Category Custom Dropdown */}
                       <div
                         className={`ra-property-row ra-property-category-row ${activeProperty === 'category' ? 'is-active' : ''} ${categoryDropdownOpen && activeProperty === 'category' ? 'is-dropdown-open' : ''}`}
-                        onClick={() => {
+                        onClick={(e) => {
                           setActiveProperty('category');
+                          const rect = e.currentTarget.getBoundingClientRect();
+                          setDropdownAnchor({ top: rect.bottom + 6, left: rect.left, width: rect.width });
                           setCategoryDropdownOpen(prev => !prev);
                           setFoodTypeDropdownOpen(false);
                         }}
@@ -2741,6 +2749,8 @@ const RestaurantDashboard = () => {
                           if (e.key === 'Enter' || e.key === ' ') {
                             e.preventDefault();
                             setActiveProperty('category');
+                            const rect = e.currentTarget.getBoundingClientRect();
+                            setDropdownAnchor({ top: rect.bottom + 6, left: rect.left, width: rect.width });
                             setCategoryDropdownOpen(prev => !prev);
                             setFoodTypeDropdownOpen(false);
                           }
@@ -2762,54 +2772,16 @@ const RestaurantDashboard = () => {
                               className={`ra-category-chevron ${categoryDropdownOpen && activeProperty === 'category' ? 'is-open' : ''}`}
                             />
                           </div>
-
-                          {categoryDropdownOpen && activeProperty === 'category' && (
-                            <div
-                              className="ra-category-dropdown-menu"
-                              onClick={(e) => e.stopPropagation()}
-                              role="listbox"
-                              aria-label="Category Selection"
-                            >
-                              <div className="ra-category-dropdown-scroller">
-                                {MENU_CATEGORIES.map((cat, idx) => {
-                                  const isSelected = newItemForm.category === cat;
-                                  return (
-                                    <div
-                                      key={cat}
-                                      role="option"
-                                      aria-selected={isSelected}
-                                      tabIndex={0}
-                                      className={`ra-category-dropdown-option ${isSelected ? 'is-selected' : ''}`}
-                                      style={{ '--option-index': idx }}
-                                      onClick={(e) => {
-                                        e.stopPropagation();
-                                        setNewItemForm(prev => ({ ...prev, category: cat }));
-                                        setCategoryDropdownOpen(false);
-                                      }}
-                                      onKeyDown={(e) => {
-                                        if (e.key === 'Enter' || e.key === ' ') {
-                                          e.preventDefault();
-                                          setNewItemForm(prev => ({ ...prev, category: cat }));
-                                          setCategoryDropdownOpen(false);
-                                        }
-                                      }}
-                                    >
-                                      <span>{cat}</span>
-                                      {isSelected && <CheckCircle2 size={14} className="ra-category-option-check" />}
-                                    </div>
-                                  );
-                                })}
-                              </div>
-                            </div>
-                          )}
                         </div>
                       </div>
 
                       {/* 8. Food Type */}
                       <div
                         className={`ra-property-row ra-property-category-row ${activeProperty === 'foodType' ? 'is-active' : ''} ${foodTypeDropdownOpen && activeProperty === 'foodType' ? 'is-dropdown-open' : ''}`}
-                        onClick={() => {
+                        onClick={(e) => {
                           setActiveProperty('foodType');
+                          const rect = e.currentTarget.getBoundingClientRect();
+                          setDropdownAnchor({ top: rect.bottom + 6, left: rect.left, width: rect.width });
                           setFoodTypeDropdownOpen(prev => !prev);
                           setCategoryDropdownOpen(false);
                         }}
@@ -2819,6 +2791,8 @@ const RestaurantDashboard = () => {
                           if (e.key === 'Enter' || e.key === ' ') {
                             e.preventDefault();
                             setActiveProperty('foodType');
+                            const rect = e.currentTarget.getBoundingClientRect();
+                            setDropdownAnchor({ top: rect.bottom + 6, left: rect.left, width: rect.width });
                             setFoodTypeDropdownOpen(prev => !prev);
                             setCategoryDropdownOpen(false);
                           }
@@ -2843,49 +2817,6 @@ const RestaurantDashboard = () => {
                               className={`ra-category-chevron ${foodTypeDropdownOpen && activeProperty === 'foodType' ? 'is-open' : ''}`}
                             />
                           </div>
-
-                          {foodTypeDropdownOpen && activeProperty === 'foodType' && (
-                            <div
-                              className="ra-category-dropdown-menu"
-                              onClick={(e) => e.stopPropagation()}
-                              role="listbox"
-                              aria-label="Food Type Selection"
-                            >
-                              <div className="ra-category-dropdown-scroller">
-                                {FOOD_TYPE_OPTIONS.map((ft, idx) => {
-                                  const isSelected = (newItemForm.foodType || 'veg') === ft.id;
-                                  return (
-                                    <div
-                                      key={ft.id}
-                                      role="option"
-                                      aria-selected={isSelected}
-                                      tabIndex={0}
-                                      className={`ra-category-dropdown-option ${isSelected ? 'is-selected' : ''}`}
-                                      style={{ '--option-index': idx }}
-                                      onClick={(e) => {
-                                        e.stopPropagation();
-                                        setNewItemForm(prev => ({ ...prev, foodType: ft.id }));
-                                        setFoodTypeDropdownOpen(false);
-                                      }}
-                                      onKeyDown={(e) => {
-                                        if (e.key === 'Enter' || e.key === ' ') {
-                                          e.preventDefault();
-                                          setNewItemForm(prev => ({ ...prev, foodType: ft.id }));
-                                          setFoodTypeDropdownOpen(false);
-                                        }
-                                      }}
-                                    >
-                                      <div className="ra-dropdown-option-content">
-                                        <FoodTypeSymbol type={ft.id} />
-                                        <span>{ft.label}</span>
-                                      </div>
-                                      {isSelected && <CheckCircle2 size={14} className="ra-category-option-check" />}
-                                    </div>
-                                  );
-                                })}
-                              </div>
-                            </div>
-                          )}
                         </div>
                       </div>
                     </div>
@@ -3263,8 +3194,10 @@ const RestaurantDashboard = () => {
                       {/* 7. Category Custom Dropdown */}
                       <div
                         className={`ra-property-row ra-property-category-row ${activeEditProperty === 'category' ? 'is-active' : ''} ${editCategoryDropdownOpen && activeEditProperty === 'category' ? 'is-dropdown-open' : ''}`}
-                        onClick={() => {
+                        onClick={(e) => {
                           setActiveEditProperty('category');
+                          const rect = e.currentTarget.getBoundingClientRect();
+                          setDropdownAnchor({ top: rect.bottom + 6, left: rect.left, width: rect.width });
                           setEditCategoryDropdownOpen(prev => !prev);
                           setEditFoodTypeDropdownOpen(false);
                         }}
@@ -3274,6 +3207,8 @@ const RestaurantDashboard = () => {
                           if (e.key === 'Enter' || e.key === ' ') {
                             e.preventDefault();
                             setActiveEditProperty('category');
+                            const rect = e.currentTarget.getBoundingClientRect();
+                            setDropdownAnchor({ top: rect.bottom + 6, left: rect.left, width: rect.width });
                             setEditCategoryDropdownOpen(prev => !prev);
                             setEditFoodTypeDropdownOpen(false);
                           }
@@ -3295,54 +3230,16 @@ const RestaurantDashboard = () => {
                               className={`ra-category-chevron ${editCategoryDropdownOpen && activeEditProperty === 'category' ? 'is-open' : ''}`}
                             />
                           </div>
-
-                          {editCategoryDropdownOpen && activeEditProperty === 'category' && (
-                            <div
-                              className="ra-category-dropdown-menu"
-                              onClick={(e) => e.stopPropagation()}
-                              role="listbox"
-                              aria-label="Category Selection"
-                            >
-                              <div className="ra-category-dropdown-scroller">
-                                {MENU_CATEGORIES.map((cat, idx) => {
-                                  const isSelected = editDishForm.category === cat;
-                                  return (
-                                    <div
-                                      key={cat}
-                                      role="option"
-                                      aria-selected={isSelected}
-                                      tabIndex={0}
-                                      className={`ra-category-dropdown-option ${isSelected ? 'is-selected' : ''}`}
-                                      style={{ '--option-index': idx }}
-                                      onClick={(e) => {
-                                        e.stopPropagation();
-                                        setEditDishForm(prev => ({ ...prev, category: cat }));
-                                        setEditCategoryDropdownOpen(false);
-                                      }}
-                                      onKeyDown={(e) => {
-                                        if (e.key === 'Enter' || e.key === ' ') {
-                                          e.preventDefault();
-                                          setEditDishForm(prev => ({ ...prev, category: cat }));
-                                          setEditCategoryDropdownOpen(false);
-                                        }
-                                      }}
-                                    >
-                                      <span>{cat}</span>
-                                      {isSelected && <CheckCircle2 size={14} className="ra-category-option-check" />}
-                                    </div>
-                                  );
-                                })}
-                              </div>
-                            </div>
-                          )}
                         </div>
                       </div>
 
                       {/* 8. Food Type */}
                       <div
                         className={`ra-property-row ra-property-category-row ${activeEditProperty === 'foodType' ? 'is-active' : ''} ${editFoodTypeDropdownOpen && activeEditProperty === 'foodType' ? 'is-dropdown-open' : ''}`}
-                        onClick={() => {
+                        onClick={(e) => {
                           setActiveEditProperty('foodType');
+                          const rect = e.currentTarget.getBoundingClientRect();
+                          setDropdownAnchor({ top: rect.bottom + 6, left: rect.left, width: rect.width });
                           setEditFoodTypeDropdownOpen(prev => !prev);
                           setEditCategoryDropdownOpen(false);
                         }}
@@ -3352,6 +3249,8 @@ const RestaurantDashboard = () => {
                           if (e.key === 'Enter' || e.key === ' ') {
                             e.preventDefault();
                             setActiveEditProperty('foodType');
+                            const rect = e.currentTarget.getBoundingClientRect();
+                            setDropdownAnchor({ top: rect.bottom + 6, left: rect.left, width: rect.width });
                             setEditFoodTypeDropdownOpen(prev => !prev);
                             setEditCategoryDropdownOpen(false);
                           }
@@ -3376,49 +3275,6 @@ const RestaurantDashboard = () => {
                               className={`ra-category-chevron ${editFoodTypeDropdownOpen && activeEditProperty === 'foodType' ? 'is-open' : ''}`}
                             />
                           </div>
-
-                          {editFoodTypeDropdownOpen && activeEditProperty === 'foodType' && (
-                            <div
-                              className="ra-category-dropdown-menu"
-                              onClick={(e) => e.stopPropagation()}
-                              role="listbox"
-                              aria-label="Food Type Selection"
-                            >
-                              <div className="ra-category-dropdown-scroller">
-                                {FOOD_TYPE_OPTIONS.map((ft, idx) => {
-                                  const isSelected = (editDishForm.foodType || 'veg') === ft.id;
-                                  return (
-                                    <div
-                                      key={ft.id}
-                                      role="option"
-                                      aria-selected={isSelected}
-                                      tabIndex={0}
-                                      className={`ra-category-dropdown-option ${isSelected ? 'is-selected' : ''}`}
-                                      style={{ '--option-index': idx }}
-                                      onClick={(e) => {
-                                        e.stopPropagation();
-                                        setEditDishForm(prev => ({ ...prev, foodType: ft.id, dietType: ft.id }));
-                                        setEditFoodTypeDropdownOpen(false);
-                                      }}
-                                      onKeyDown={(e) => {
-                                        if (e.key === 'Enter' || e.key === ' ') {
-                                          e.preventDefault();
-                                          setEditDishForm(prev => ({ ...prev, foodType: ft.id, dietType: ft.id }));
-                                          setEditFoodTypeDropdownOpen(false);
-                                        }
-                                      }}
-                                    >
-                                      <div className="ra-dropdown-option-content">
-                                        <FoodTypeSymbol type={ft.id} />
-                                        <span>{ft.label}</span>
-                                      </div>
-                                      {isSelected && <CheckCircle2 size={14} className="ra-category-option-check" />}
-                                    </div>
-                                  );
-                                })}
-                              </div>
-                            </div>
-                          )}
                         </div>
                       </div>
                     </div>
@@ -3727,8 +3583,10 @@ const RestaurantDashboard = () => {
                       {/* Combo Food Type */}
                       <div
                         className={`ra-property-row ra-property-category-row ${activeComboProperty === 'foodType' ? 'is-active' : ''} ${comboFoodTypeDropdownOpen && activeComboProperty === 'foodType' ? 'is-dropdown-open' : ''}`}
-                        onClick={() => {
+                        onClick={(e) => {
                           setActiveComboProperty('foodType');
+                          const rect = e.currentTarget.getBoundingClientRect();
+                          setDropdownAnchor({ top: rect.bottom + 6, left: rect.left, width: rect.width });
                           setComboFoodTypeDropdownOpen(prev => !prev);
                         }}
                         role="button"
@@ -3737,7 +3595,8 @@ const RestaurantDashboard = () => {
                           if (e.key === 'Enter' || e.key === ' ') {
                             e.preventDefault();
                             setActiveComboProperty('foodType');
-                            setComboFoodTypeDropdownOpen(prev => !prev);
+                            const rect = e.currentTarget.getBoundingClientRect();
+                            setDropdownAnchor({ top: rect.bottom + 6, left: rect.left, width: rect.width });
                           }
                         }}
                       >
@@ -3760,49 +3619,6 @@ const RestaurantDashboard = () => {
                               className={`ra-category-chevron ${comboFoodTypeDropdownOpen && activeComboProperty === 'foodType' ? 'is-open' : ''}`}
                             />
                           </div>
-
-                          {comboFoodTypeDropdownOpen && activeComboProperty === 'foodType' && (
-                            <div
-                              className="ra-category-dropdown-menu"
-                              onClick={(e) => e.stopPropagation()}
-                              role="listbox"
-                              aria-label="Combo Food Type Selection"
-                            >
-                              <div className="ra-category-dropdown-scroller">
-                                {FOOD_TYPE_OPTIONS.map((ft, idx) => {
-                                  const isSelected = (comboForm.foodType || 'veg') === ft.id;
-                                  return (
-                                    <div
-                                      key={ft.id}
-                                      role="option"
-                                      aria-selected={isSelected}
-                                      tabIndex={0}
-                                      className={`ra-category-dropdown-option ${isSelected ? 'is-selected' : ''}`}
-                                      style={{ '--option-index': idx }}
-                                      onClick={(e) => {
-                                        e.stopPropagation();
-                                        setComboForm(prev => ({ ...prev, foodType: ft.id }));
-                                        setComboFoodTypeDropdownOpen(false);
-                                      }}
-                                      onKeyDown={(e) => {
-                                        if (e.key === 'Enter' || e.key === ' ') {
-                                          e.preventDefault();
-                                          setComboForm(prev => ({ ...prev, foodType: ft.id }));
-                                          setComboFoodTypeDropdownOpen(false);
-                                        }
-                                      }}
-                                    >
-                                      <div className="ra-dropdown-option-content">
-                                        <FoodTypeSymbol type={ft.id} />
-                                        <span>{ft.label}</span>
-                                      </div>
-                                      {isSelected && <CheckCircle2 size={14} className="ra-category-option-check" />}
-                                    </div>
-                                  );
-                                })}
-                              </div>
-                            </div>
-                          )}
                         </div>
                       </div>
 
@@ -3889,29 +3705,268 @@ const RestaurantDashboard = () => {
 
           return showDrawer && typeof document !== 'undefined' && createPortal(
             <div
-              className={`ra-drawer-backdrop ${isClosingDrawer ? 'is-closing' : isOpeningDrawer ? 'is-opening' : 'is-settled'}`}
+              className={`ra-drawer-backdrop ${isClosingDrawer ? 'is-closing' : 'is-opening'}`}
               onClick={closeDrawer}
               role="dialog"
               aria-modal="true"
               aria-label="Add Menu Item or Combo Drawer"
             >
               <section
-                className={`ra-slide-drawer ${isClosingDrawer ? 'is-closing' : isOpeningDrawer ? 'is-opening' : 'is-settled'}`}
+                className={`ra-slide-drawer ${isClosingDrawer ? 'is-closing' : 'is-opening'}`}
                 onClick={event => event.stopPropagation()}
               >
-                {isOpeningDrawer || isClosingDrawer ? (
-                  [1, 2, 3, 4, 5, 6].map((sliceIndex) => (
-                    <div
-                      key={sliceIndex}
-                      className={`ra-drawer-slice ra-slice-${sliceIndex}`}
-                      aria-hidden={sliceIndex !== 1}
-                    >
-                      {drawerContent}
-                    </div>
-                  ))
-                ) : (
-                  <div className="ra-drawer-slice ra-slice-single">
+                {[1, 2, 3, 4, 5, 6].map((sliceIndex) => (
+                  <div
+                    key={sliceIndex}
+                    className={`ra-drawer-slice ra-slice-${sliceIndex}`}
+                    aria-hidden={sliceIndex !== 1}
+                  >
                     {drawerContent}
+                  </div>
+                ))}
+
+                {/* Floating Unclipped Dropdown Popups Layer */}
+                {categoryDropdownOpen && activeProperty === 'category' && dropdownAnchor && (
+                  <div
+                    className="ra-category-dropdown-menu is-floating"
+                    style={{
+                      position: 'fixed',
+                      top: dropdownAnchor.top,
+                      left: dropdownAnchor.left,
+                      width: Math.max(240, dropdownAnchor.width),
+                      zIndex: 100000
+                    }}
+                    onClick={e => e.stopPropagation()}
+                    role="listbox"
+                    aria-label="Category Selection"
+                  >
+                    <div className="ra-category-dropdown-scroller">
+                      {MENU_CATEGORIES.map((cat, idx) => {
+                        const isSelected = newItemForm.category === cat;
+                        return (
+                          <div
+                            key={cat}
+                            role="option"
+                            aria-selected={isSelected}
+                            tabIndex={0}
+                            className={`ra-category-dropdown-option ${isSelected ? 'is-selected' : ''}`}
+                            style={{ '--option-index': idx }}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setNewItemForm(prev => ({ ...prev, category: cat }));
+                              setCategoryDropdownOpen(false);
+                            }}
+                            onKeyDown={(e) => {
+                              if (e.key === 'Enter' || e.key === ' ') {
+                                e.preventDefault();
+                                setNewItemForm(prev => ({ ...prev, category: cat }));
+                                setCategoryDropdownOpen(false);
+                              }
+                            }}
+                          >
+                            <span>{cat}</span>
+                            {isSelected && <CheckCircle2 size={14} className="ra-category-option-check" />}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+
+                {foodTypeDropdownOpen && activeProperty === 'foodType' && dropdownAnchor && (
+                  <div
+                    className="ra-category-dropdown-menu is-floating"
+                    style={{
+                      position: 'fixed',
+                      top: dropdownAnchor.top,
+                      left: dropdownAnchor.left,
+                      width: Math.max(240, dropdownAnchor.width),
+                      zIndex: 100000
+                    }}
+                    onClick={e => e.stopPropagation()}
+                    role="listbox"
+                    aria-label="Food Type Selection"
+                  >
+                    <div className="ra-category-dropdown-scroller">
+                      {FOOD_TYPE_OPTIONS.map((ft, idx) => {
+                        const isSelected = (newItemForm.foodType || 'veg') === ft.id;
+                        return (
+                          <div
+                            key={ft.id}
+                            role="option"
+                            aria-selected={isSelected}
+                            tabIndex={0}
+                            className={`ra-category-dropdown-option ${isSelected ? 'is-selected' : ''}`}
+                            style={{ '--option-index': idx }}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setNewItemForm(prev => ({ ...prev, foodType: ft.id }));
+                              setFoodTypeDropdownOpen(false);
+                            }}
+                            onKeyDown={(e) => {
+                              if (e.key === 'Enter' || e.key === ' ') {
+                                e.preventDefault();
+                                setNewItemForm(prev => ({ ...prev, foodType: ft.id }));
+                                setFoodTypeDropdownOpen(false);
+                              }
+                            }}
+                          >
+                            <div className="ra-dropdown-option-content">
+                              <FoodTypeSymbol type={ft.id} />
+                              <span>{ft.label}</span>
+                            </div>
+                            {isSelected && <CheckCircle2 size={14} className="ra-category-option-check" />}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+
+                {editCategoryDropdownOpen && activeEditProperty === 'category' && dropdownAnchor && (
+                  <div
+                    className="ra-category-dropdown-menu is-floating"
+                    style={{
+                      position: 'fixed',
+                      top: dropdownAnchor.top,
+                      left: dropdownAnchor.left,
+                      width: Math.max(240, dropdownAnchor.width),
+                      zIndex: 100000
+                    }}
+                    onClick={e => e.stopPropagation()}
+                    role="listbox"
+                    aria-label="Category Selection"
+                  >
+                    <div className="ra-category-dropdown-scroller">
+                      {MENU_CATEGORIES.map((cat, idx) => {
+                        const isSelected = editDishForm.category === cat;
+                        return (
+                          <div
+                            key={cat}
+                            role="option"
+                            aria-selected={isSelected}
+                            tabIndex={0}
+                            className={`ra-category-dropdown-option ${isSelected ? 'is-selected' : ''}`}
+                            style={{ '--option-index': idx }}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setEditDishForm(prev => ({ ...prev, category: cat }));
+                              setEditCategoryDropdownOpen(false);
+                            }}
+                            onKeyDown={(e) => {
+                              if (e.key === 'Enter' || e.key === ' ') {
+                                e.preventDefault();
+                                setEditDishForm(prev => ({ ...prev, category: cat }));
+                                setEditCategoryDropdownOpen(false);
+                              }
+                            }}
+                          >
+                            <span>{cat}</span>
+                            {isSelected && <CheckCircle2 size={14} className="ra-category-option-check" />}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+
+                {editFoodTypeDropdownOpen && activeEditProperty === 'foodType' && dropdownAnchor && (
+                  <div
+                    className="ra-category-dropdown-menu is-floating"
+                    style={{
+                      position: 'fixed',
+                      top: dropdownAnchor.top,
+                      left: dropdownAnchor.left,
+                      width: Math.max(240, dropdownAnchor.width),
+                      zIndex: 100000
+                    }}
+                    onClick={e => e.stopPropagation()}
+                    role="listbox"
+                    aria-label="Food Type Selection"
+                  >
+                    <div className="ra-category-dropdown-scroller">
+                      {FOOD_TYPE_OPTIONS.map((ft, idx) => {
+                        const isSelected = (editDishForm.foodType || 'veg') === ft.id;
+                        return (
+                          <div
+                            key={ft.id}
+                            role="option"
+                            aria-selected={isSelected}
+                            tabIndex={0}
+                            className={`ra-category-dropdown-option ${isSelected ? 'is-selected' : ''}`}
+                            style={{ '--option-index': idx }}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setEditDishForm(prev => ({ ...prev, foodType: ft.id, dietType: ft.id }));
+                              setEditFoodTypeDropdownOpen(false);
+                            }}
+                            onKeyDown={(e) => {
+                              if (e.key === 'Enter' || e.key === ' ') {
+                                e.preventDefault();
+                                setEditDishForm(prev => ({ ...prev, foodType: ft.id, dietType: ft.id }));
+                                setEditFoodTypeDropdownOpen(false);
+                              }
+                            }}
+                          >
+                            <div className="ra-dropdown-option-content">
+                              <FoodTypeSymbol type={ft.id} />
+                              <span>{ft.label}</span>
+                            </div>
+                            {isSelected && <CheckCircle2 size={14} className="ra-category-option-check" />}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+
+                {comboFoodTypeDropdownOpen && activeComboProperty === 'foodType' && dropdownAnchor && (
+                  <div
+                    className="ra-category-dropdown-menu is-floating"
+                    style={{
+                      position: 'fixed',
+                      top: dropdownAnchor.top,
+                      left: dropdownAnchor.left,
+                      width: Math.max(240, dropdownAnchor.width),
+                      zIndex: 100000
+                    }}
+                    onClick={e => e.stopPropagation()}
+                    role="listbox"
+                    aria-label="Combo Food Type Selection"
+                  >
+                    <div className="ra-category-dropdown-scroller">
+                      {FOOD_TYPE_OPTIONS.map((ft, idx) => {
+                        const isSelected = (comboForm.foodType || 'veg') === ft.id;
+                        return (
+                          <div
+                            key={ft.id}
+                            role="option"
+                            aria-selected={isSelected}
+                            tabIndex={0}
+                            className={`ra-category-dropdown-option ${isSelected ? 'is-selected' : ''}`}
+                            style={{ '--option-index': idx }}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setComboForm(prev => ({ ...prev, foodType: ft.id }));
+                              setComboFoodTypeDropdownOpen(false);
+                            }}
+                            onKeyDown={(e) => {
+                              if (e.key === 'Enter' || e.key === ' ') {
+                                e.preventDefault();
+                                setComboForm(prev => ({ ...prev, foodType: ft.id }));
+                                setComboFoodTypeDropdownOpen(false);
+                              }
+                            }}
+                          >
+                            <div className="ra-dropdown-option-content">
+                              <FoodTypeSymbol type={ft.id} />
+                              <span>{ft.label}</span>
+                            </div>
+                            {isSelected && <CheckCircle2 size={14} className="ra-category-option-check" />}
+                          </div>
+                        );
+                      })}
+                    </div>
                   </div>
                 )}
               </section>
@@ -5633,16 +5688,6 @@ const restaurantAdminStyles = `
     }
   }
 
-  .ra-slice-single {
-    position: absolute;
-    inset: 0;
-    width: 100%;
-    height: 100%;
-    clip-path: none !important;
-    transform: none !important;
-    pointer-events: auto;
-    overflow: hidden;
-  }
 
   /* ── 3. Full-Bleed Red Header (Rectangular, Bigger Height, No Borders) ── */
   .ra-drawer-hero-header {
