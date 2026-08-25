@@ -1510,7 +1510,34 @@ body .checkout-payment-card:hover::before {
   animation: neonBorderSpin 1.5s linear infinite !important;
 }
 
-/* ── Register Dark Theme Global Rules ── */
+/* ── Login & Register Dark Theme Global Rules ── */
+[data-theme="dark"] .login-form-section,
+.dark .login-form-section {
+  background: #111111 !important;
+}
+
+[data-theme="dark"] .login-form-container,
+.dark .login-form-container {
+  background: radial-gradient(ellipse at 48% 28%, #1d1d1d 0%, #171717 45%, #131313 78%, #101010 100%) !important;
+  border: none !important;
+  border-radius: 46px !important;
+  box-shadow:
+    0 35px 70px rgba(0, 0, 0, 0.55),
+    0 14px 32px rgba(0, 0, 0, 0.35),
+    inset 0 2px 18px rgba(55, 55, 55, 0.14),
+    inset 0 -16px 28px rgba(0, 0, 0, 0.45) !important;
+}
+
+[data-theme="dark"] .login-form-container h2,
+.dark .login-form-container h2 {
+  color: #E8E8E8 !important;
+}
+
+[data-theme="dark"] .login-form-container .subtitle,
+.dark .login-form-container .subtitle {
+  color: #777777 !important;
+}
+
 [data-theme="dark"] .register-form-section,
 .dark .register-form-section {
   background:
