@@ -470,16 +470,20 @@
   color: var(--zb-order-text-secondary);
 }
 
-/* ── 4. 7-Stage Delivery Timeline (100% Column Centered) ── */
+/* ── 4. 7-Stage Delivery Timeline (Compact, Reduced Width, Centered Icons) ── */
 .zb-order-timeline-section {
   display: flex;
   flex-direction: column;
+  align-items: center;
   width: 100%;
+  margin: 4px 0;
 }
 
 .zb-timeline-container {
   position: relative;
   width: 100%;
+  max-width: 940px;
+  margin: 0 auto;
   padding-top: 4px;
 }
 
@@ -500,14 +504,16 @@
   width: 100%;
   position: relative;
   z-index: 2;
+  justify-items: center;
 }
 
 .zb-stage-column {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 10px;
+  gap: 12px;
   width: 100%;
+  max-width: 122px;
 }
 
 .zb-step-badge-node {
@@ -534,45 +540,76 @@
 
 .zb-status-card {
   width: 100%;
+  max-width: 122px;
   background: var(--zb-box-bg);
   border: 1px solid var(--zb-order-border);
-  border-radius: 18px;
-  padding: 18px 6px;
+  border-radius: 20px;
+  padding: 16px 6px;
   display: flex;
   flex-direction: column;
   align-items: center;
-  text-align: center;
-  gap: 6px;
-  min-height: 124px;
-  box-shadow: var(--zb-order-shadow-tactile);
   justify-content: center;
+  min-height: 128px;
+  box-shadow: var(--zb-order-shadow-tactile);
   box-sizing: border-box;
   transition: transform 0.2s ease, box-shadow 0.2s ease;
 }
 
-.zb-status-icon-wrap {
-  color: var(--zb-brand-red);
-  margin-bottom: 2px;
+.zb-status-card-inner {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  height: 100%;
+  gap: 6px;
+  text-align: center;
 }
 
-.zb-status-label-wrap {
-  min-height: 28px;
+.zb-status-icon-wrap {
+  width: 100%;
+  height: 28px;
   display: flex;
   align-items: center;
   justify-content: center;
+  color: var(--zb-brand-red);
+  margin: 0 auto;
+}
+
+.zb-status-icon-wrap svg {
+  display: block;
+  margin: 0 auto;
+}
+
+.zb-status-label-wrap {
+  width: 100%;
+  min-height: 32px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 0 2px;
 }
 
 .zb-status-name {
   color: var(--zb-order-text-primary);
-  font-size: 12.5px;
+  font-size: 12px;
   font-weight: 700;
-  line-height: 1.2;
+  line-height: 1.25;
+  text-align: center;
+  display: block;
+  width: 100%;
 }
 
 .zb-status-time-wrap {
+  width: 100%;
+  min-height: 30px;
   display: flex;
   flex-direction: column;
-  gap: 1px;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  text-align: center;
 }
 
 .zb-status-date,
@@ -580,7 +617,10 @@
   color: var(--zb-order-text-muted);
   font-size: 10.5px;
   font-weight: 500;
-  line-height: 1.25;
+  line-height: 1.2;
+  text-align: center;
+  display: block;
+  width: 100%;
 }
 
 /* Delivered stage is FULL SOLID BRAND RED in both themes */
