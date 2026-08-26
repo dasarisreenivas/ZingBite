@@ -1,12 +1,15 @@
 import { createContext, useState, useEffect, useContext } from 'react';
 
-export const ThemeContext = createContext();
+export const ThemeContext = createContext({
+  darkMode: false,
+  toggleTheme: () => {}
+});
 
 export const ThemeProvider = ({ children }) => {
   const [darkMode, setDarkMode] = useState(() => {
     if (typeof window === 'undefined') return false;
 
-    const saved = window.localStorage?.getItem('zingbite_theme');
+    const saved = window.localStorage?.getItem('zingbite-theme') || window.localStorage?.getItem('zingbite_theme');
     if (saved) return saved === 'dark';
     return window.matchMedia?.('(prefers-color-scheme: dark)').matches ?? false;
   });
@@ -19,11 +22,9 @@ export const ThemeProvider = ({ children }) => {
     root.setAttribute('data-theme', darkMode ? 'dark' : 'light');
     root.style.colorScheme = darkMode ? 'dark' : 'light';
 
-    if (darkMode) {
-      window.localStorage?.setItem('zingbite_theme', 'dark');
-    } else {
-      window.localStorage?.setItem('zingbite_theme', 'light');
-    }
+    const themeValue = darkMode ? 'dark' : 'light';
+    window.localStorage?.setItem('zingbite-theme', themeValue);
+    window.localStorage?.setItem('zingbite_theme', themeValue);
   }, [darkMode]);
 
   const toggleTheme = () => setDarkMode(prev => !prev);

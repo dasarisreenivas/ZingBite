@@ -539,8 +539,6 @@ const Menu = () => {
     }));
   };
 
-  const hasMoreMenuItems = visibleMenuCount < normalItems.length;
-
   const renderDishCard = (item, idx, isCombo = false) => {
     const qty = getCartQuantity(item.menuId);
     const itemAvailable = item.isAvailable !== false && (item.quantity === undefined || item.quantity === null || Number(item.quantity) > 0);

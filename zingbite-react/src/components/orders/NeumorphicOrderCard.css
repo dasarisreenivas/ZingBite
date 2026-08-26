@@ -1,0 +1,766 @@
+/* ==========================================================================
+   ZingBite Neumorphic Order Card System
+   Theme Tokens & Pixel-Perfect Styling matching reference images in both Light & Dark modes
+   Convex Pill Stack + Diagonal Striped Hazard Ribbon + Solid Clean Red Brand Elements
+   ========================================================================== */
+
+/* ── Light Mode Color System ── */
+:root,
+[data-theme='light'] {
+  --zb-order-bg: #FFFFFF;
+  --zb-order-page-bg: #F4F6F8;
+  --zb-order-raised: #FFFFFF;
+  --zb-order-recessed: #F3F4F6;
+  --zb-order-surface-inner: #FAFAFA;
+  
+  --zb-order-text-primary: #111827;
+  --zb-order-text-secondary: #4B5563;
+  --zb-order-text-muted: #6B7280;
+  
+  --zb-order-border: #E5E7EB;
+  --zb-order-border-subtle: #F3F4F6;
+  
+  --zb-order-shadow: 10px 10px 24px rgba(166, 171, 189, 0.35), -10px -10px 24px #FFFFFF, inset 0 1px 1px rgba(255, 255, 255, 0.9);
+  --zb-order-shadow-recessed: inset 2px 2px 5px rgba(0, 0, 0, 0.08), inset -2px -2px 5px #FFFFFF;
+  --zb-order-shadow-tactile: 6px 6px 14px rgba(166, 171, 189, 0.28), -6px -6px 14px #FFFFFF, inset 0 1px 1px rgba(255, 255, 255, 0.9);
+
+  --zb-box-bg: #FFFFFF;
+  --zb-box-shadow: 6px 6px 14px rgba(166, 171, 189, 0.28), -6px -6px 14px #FFFFFF, inset 0 1px 1px rgba(255, 255, 255, 0.9);
+  --zb-icon-box-bg: #F3F4F6;
+
+  --zb-brand-red: #D83A35;
+  --zb-brand-red-hover: #B52C28;
+  --zb-brand-red-dark: #8F1F1C;
+  --zb-brand-red-text: #FFFFFF;
+}
+
+/* ── Dark Mode Color System ── */
+[data-theme='dark'],
+.dark {
+  --zb-order-bg: #141517;
+  --zb-order-page-bg: #0B0C0E;
+  --zb-order-raised: #1A1B1E;
+  --zb-order-recessed: #0C0D0F;
+  --zb-order-surface-inner: #16171A;
+  
+  --zb-order-text-primary: #FFFFFF;
+  --zb-order-text-secondary: #E4E4E7;
+  --zb-order-text-muted: #71717A;
+  
+  --zb-order-border: #232428;
+  --zb-order-border-subtle: rgba(255, 255, 255, 0.03);
+  
+  --zb-order-shadow: 12px 12px 28px rgba(0, 0, 0, 0.7), -6px -6px 16px rgba(255, 255, 255, 0.015), inset 0 1px 1px rgba(255, 255, 255, 0.04);
+  --zb-order-shadow-recessed: inset 3px 3px 7px rgba(0, 0, 0, 0.8), inset -1px -1px 3px rgba(255, 255, 255, 0.03);
+  --zb-order-shadow-tactile: 5px 5px 12px #070708, -3px -3px 8px rgba(255, 255, 255, 0.015), inset 0 1px 1px rgba(255, 255, 255, 0.03);
+
+  --zb-box-bg: #0E0F11;
+  --zb-box-shadow: inset 3px 3px 7px rgba(0, 0, 0, 0.8), inset -1px -1px 3px rgba(255, 255, 255, 0.03);
+  --zb-icon-box-bg: rgba(255, 255, 255, 0.03);
+
+  --zb-brand-red: #D83A35;
+  --zb-brand-red-hover: #B52C28;
+  --zb-brand-red-dark: #8F1F1C;
+  --zb-brand-red-text: #FFFFFF;
+}
+
+/* ── Container Wrapper & Controls ── */
+.zb-orders-management-wrapper {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.zb-orders-controls-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+  padding: 14px 22px;
+  background: var(--zb-order-bg);
+  border: 1px solid var(--zb-order-border);
+  border-radius: 28px;
+  box-shadow: var(--zb-order-shadow);
+}
+
+.zb-orders-search-box {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: var(--zb-order-recessed);
+  border: 1px solid var(--zb-order-border);
+  border-radius: 14px;
+  padding: 8px 16px;
+  flex: 1;
+  min-width: 240px;
+  box-shadow: var(--zb-order-shadow-recessed);
+}
+
+.zb-search-icon {
+  color: var(--zb-brand-red);
+  flex-shrink: 0;
+}
+
+.zb-search-input {
+  background: transparent;
+  border: none;
+  outline: none;
+  color: var(--zb-order-text-primary);
+  font-family: inherit;
+  font-size: 13.5px;
+  width: 100%;
+}
+
+.zb-search-input::placeholder {
+  color: var(--zb-order-text-muted);
+}
+
+.zb-orders-filter-chips {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.zb-filter-chip {
+  background: var(--zb-order-recessed);
+  color: var(--zb-order-text-secondary);
+  border: 1px solid var(--zb-order-border);
+  border-radius: 9999px;
+  padding: 6px 14px;
+  font-size: 11.5px;
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: var(--zb-order-shadow-tactile);
+  transition: all 0.2s ease;
+}
+
+.zb-filter-chip:hover {
+  color: var(--zb-order-text-primary);
+  border-color: var(--zb-brand-red);
+}
+
+.zb-filter-chip.is-active {
+  background: var(--zb-brand-red);
+  color: #FFFFFF;
+  border-color: var(--zb-brand-red-dark);
+}
+
+.zb-orders-bulk-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12.5px;
+}
+
+.zb-btn-subtle-link {
+  background: none;
+  border: none;
+  color: var(--zb-order-text-muted);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  padding: 4px 6px;
+  transition: color 0.2s ease;
+}
+
+.zb-btn-subtle-link:hover {
+  color: var(--zb-brand-red);
+}
+
+.zb-divider-dot {
+  color: var(--zb-order-text-muted);
+}
+
+.zb-order-list-container {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  width: 100%;
+}
+
+/* ── Neumorphic Order Card ── */
+.zb-neumorphic-order-card {
+  background: var(--zb-order-bg);
+  border-radius: 36px;
+  border: 1px solid var(--zb-order-border);
+  box-shadow: var(--zb-order-shadow);
+  overflow: hidden;
+  transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+  box-sizing: border-box;
+  width: 100%;
+}
+
+.zb-neumorphic-order-card.is-collapsed {
+  min-height: 72px;
+}
+
+.zb-neumorphic-order-card.is-expanded {
+  border-color: rgba(216, 58, 53, 0.35);
+}
+
+/* ── 1. Collapsed Header Bar ── */
+.zb-order-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 16px 26px;
+  min-height: 72px;
+  background: transparent;
+  cursor: pointer;
+  user-select: none;
+  border: none;
+  outline: none;
+  width: 100%;
+  box-sizing: border-box;
+  transition: background-color 0.2s ease;
+}
+
+.zb-order-header:hover {
+  background-color: rgba(0, 0, 0, 0.015);
+}
+
+[data-theme='dark'] .zb-order-header:hover,
+.dark .zb-order-header:hover {
+  background-color: rgba(255, 255, 255, 0.015);
+}
+
+.zb-order-header-left {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.zb-order-id {
+  margin: 0;
+  font-family: 'Outfit', 'Inter', system-ui, sans-serif;
+  font-size: 24px;
+  font-weight: 900;
+  letter-spacing: -0.5px;
+  color: var(--zb-order-text-primary);
+  line-height: 1;
+}
+
+.zb-order-status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 14px;
+  border-radius: 9999px;
+  font-size: 11px;
+  font-weight: 900;
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
+  background: var(--zb-brand-red);
+  color: #FFFFFF;
+  box-shadow: 0 2px 6px rgba(216, 58, 53, 0.35);
+}
+
+.zb-status-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #FFFFFF;
+  display: inline-block;
+}
+
+.zb-order-summary-text {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--zb-order-text-muted);
+}
+
+.zb-order-header-right {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+}
+
+.zb-order-amount {
+  font-family: 'Outfit', 'Inter', system-ui, sans-serif;
+  font-size: 20px;
+  font-weight: 800;
+  color: var(--zb-order-text-primary);
+  white-space: nowrap;
+}
+
+.zb-order-chevron-btn {
+  width: 38px;
+  height: 38px;
+  border-radius: 12px;
+  background: var(--zb-order-recessed);
+  border: 1px solid var(--zb-order-border);
+  box-shadow: var(--zb-order-shadow-recessed);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  color: var(--zb-brand-red);
+  padding: 0;
+  transition: transform 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.zb-order-chevron-btn .zb-chevron-icon {
+  transition: transform 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.zb-order-chevron-btn.is-open .zb-chevron-icon {
+  transform: rotate(90deg);
+}
+
+/* ── 2. Expandable Card Body ── */
+.zb-order-card-body {
+  padding: 2px 28px 28px 28px;
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+  box-sizing: border-box;
+  animation: zbBodyFadeIn 0.2s ease-out;
+}
+
+@keyframes zbBodyFadeIn {
+  from { opacity: 0; transform: translateY(-4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+/* Striped Hazard Ribbon Divider */
+.zb-striped-ribbon-divider {
+  width: 100%;
+  height: 14px;
+  border-radius: 4px;
+  background: repeating-linear-gradient(
+    135deg,
+    #D83A35,
+    #D83A35 24px,
+    #4B5563 24px,
+    #4B5563 48px,
+    #1F2937 48px,
+    #1F2937 72px
+  );
+  margin-bottom: 6px;
+}
+
+/* Inner Title Row */
+.zb-inner-title-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 2px;
+}
+
+.zb-inner-title-left {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.zb-inner-order-id {
+  margin: 0;
+  font-family: 'Outfit', 'Inter', system-ui, sans-serif;
+  font-size: 34px;
+  font-weight: 900;
+  letter-spacing: -0.5px;
+  color: var(--zb-order-text-primary);
+  line-height: 1;
+}
+
+.zb-inner-status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: var(--zb-brand-red);
+  color: #FFFFFF;
+  border-radius: 9999px;
+  padding: 6px 16px;
+  font-size: 11.5px;
+  font-weight: 900;
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
+}
+
+.zb-inner-check-icon {
+  color: #FFFFFF;
+}
+
+.zb-inner-amount {
+  font-family: 'Outfit', 'Inter', system-ui, sans-serif;
+  font-size: 30px;
+  font-weight: 900;
+  color: var(--zb-order-text-primary);
+}
+
+/* ── 3. Customer 4-Box Grid ── */
+.zb-order-customer-panel {
+  width: 100%;
+}
+
+.zb-order-customer-grid {
+  display: grid;
+  grid-template-columns: 1fr 1.1fr 1.8fr 1.1fr;
+  gap: 14px;
+  width: 100%;
+}
+
+.zb-customer-box {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  background: var(--zb-box-bg);
+  border: 1px solid var(--zb-order-border);
+  border-radius: 18px;
+  padding: 16px 18px;
+  box-shadow: var(--zb-box-shadow);
+  min-height: 80px;
+  box-sizing: border-box;
+}
+
+.zb-box-icon {
+  width: 38px;
+  height: 38px;
+  border-radius: 12px;
+  background: var(--zb-icon-box-bg);
+  color: var(--zb-brand-red);
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.zb-box-content {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+  flex: 1;
+}
+
+.zb-box-label {
+  color: var(--zb-order-text-muted);
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 0.8px;
+  text-transform: uppercase;
+}
+
+.zb-box-value {
+  color: var(--zb-order-text-primary);
+  font-size: 13.5px;
+  font-weight: 700;
+  line-height: 1.35;
+  word-break: break-word;
+}
+
+.zb-phone-link {
+  color: var(--zb-order-text-primary);
+  text-decoration: none;
+}
+
+.zb-phone-link:hover {
+  color: var(--zb-brand-red);
+  text-decoration: underline;
+}
+
+.zb-address-text {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--zb-order-text-secondary);
+}
+
+/* ── 4. 7-Stage Delivery Timeline (100% Column Centered) ── */
+.zb-order-timeline-section {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+}
+
+.zb-timeline-container {
+  position: relative;
+  width: 100%;
+  padding-top: 4px;
+}
+
+.zb-stepper-line {
+  position: absolute;
+  top: 17px;
+  left: calc((100% / 7) / 2);
+  right: calc((100% / 7) / 2);
+  height: 0;
+  border-top: 2px dashed var(--zb-brand-red);
+  z-index: 1;
+}
+
+.zb-timeline-columns {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 12px;
+  width: 100%;
+  position: relative;
+  z-index: 2;
+}
+
+.zb-stage-column {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+}
+
+.zb-step-badge-node {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  width: 100%;
+  height: 26px;
+}
+
+.zb-step-badge {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: var(--zb-brand-red);
+  color: #FFFFFF;
+  font-size: 11.5px;
+  font-weight: 800;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 2px 6px rgba(216, 58, 53, 0.4);
+}
+
+.zb-status-card {
+  width: 100%;
+  background: var(--zb-box-bg);
+  border: 1px solid var(--zb-order-border);
+  border-radius: 18px;
+  padding: 18px 6px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 6px;
+  min-height: 124px;
+  box-shadow: var(--zb-order-shadow-tactile);
+  justify-content: center;
+  box-sizing: border-box;
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.zb-status-icon-wrap {
+  color: var(--zb-brand-red);
+  margin-bottom: 2px;
+}
+
+.zb-status-label-wrap {
+  min-height: 28px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.zb-status-name {
+  color: var(--zb-order-text-primary);
+  font-size: 12.5px;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.zb-status-time-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.zb-status-date,
+.zb-status-time {
+  color: var(--zb-order-text-muted);
+  font-size: 10.5px;
+  font-weight: 500;
+  line-height: 1.25;
+}
+
+/* Delivered stage is FULL SOLID BRAND RED in both themes */
+.zb-status-card.is-delivered-stage {
+  background: var(--zb-brand-red) !important;
+  color: #FFFFFF !important;
+  box-shadow: 0 8px 24px rgba(216, 58, 53, 0.45) !important;
+  border-color: var(--zb-brand-red-dark) !important;
+}
+
+.zb-status-card.is-delivered-stage .zb-status-icon-wrap,
+.zb-status-card.is-delivered-stage .zb-status-icon-wrap svg {
+  color: #FFFFFF !important;
+}
+
+.zb-status-card.is-delivered-stage .zb-status-name {
+  color: #FFFFFF !important;
+  font-weight: 800;
+}
+
+.zb-status-card.is-delivered-stage .zb-status-date,
+.zb-status-card.is-delivered-stage .zb-status-time {
+  color: #FFFFFF !important;
+  opacity: 0.95;
+  font-weight: 600;
+}
+
+/* ── 5. Footer & Actions ── */
+.zb-order-card-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 6px;
+  flex-wrap: wrap;
+  gap: 14px;
+}
+
+.zb-order-date-capsule {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  background: var(--zb-box-bg);
+  border: 1px solid var(--zb-order-border);
+  border-radius: 14px;
+  padding: 12px 20px;
+  box-shadow: var(--zb-box-shadow);
+  color: var(--zb-order-text-primary);
+  font-size: 13.5px;
+  font-weight: 600;
+}
+
+.zb-date-icon {
+  color: var(--zb-brand-red);
+}
+
+.zb-order-actions-group {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.zb-btn-next-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: var(--zb-order-recessed);
+  border: 1px solid var(--zb-brand-red);
+  color: var(--zb-brand-red);
+  border-radius: 14px;
+  padding: 11px 18px;
+  font-size: 13.5px;
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: var(--zb-order-shadow-tactile);
+  transition: all 0.2s ease;
+}
+
+.zb-btn-next-action:hover {
+  background: var(--zb-brand-red);
+  color: #FFFFFF;
+}
+
+.zb-btn-chat {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  background: var(--zb-brand-red);
+  color: #FFFFFF;
+  border: none;
+  border-radius: 14px;
+  padding: 12px 24px;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: 0 6px 20px rgba(216, 58, 53, 0.4);
+  transition: all 0.2s ease;
+}
+
+.zb-btn-chat:hover {
+  background: var(--zb-brand-red-hover);
+  transform: translateY(-1px);
+}
+
+/* Empty Card State */
+.zb-orders-empty-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 48px 24px;
+  background: var(--zb-order-bg);
+  border-radius: 28px;
+  border: 1px dashed var(--zb-order-border);
+  box-shadow: var(--zb-order-shadow);
+  color: var(--zb-order-text-muted);
+}
+
+.zb-empty-icon {
+  color: var(--zb-brand-red);
+  margin-bottom: 12px;
+}
+
+.zb-orders-empty-card h3 {
+  color: var(--zb-order-text-primary);
+  margin: 0 0 6px 0;
+  font-size: 18px;
+}
+
+.zb-orders-empty-card p {
+  margin: 0;
+  font-size: 13px;
+}
+
+/* ── Responsive Rules ── */
+@media (max-width: 1024px) {
+  .zb-order-customer-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  .zb-timeline-columns {
+    grid-template-columns: repeat(4, 1fr);
+  }
+
+  .zb-stepper-line {
+    display: none;
+  }
+}
+
+@media (max-width: 640px) {
+  .zb-order-header {
+    padding: 14px 18px;
+  }
+
+  .zb-order-id {
+    font-size: 20px;
+  }
+
+  .zb-inner-order-id {
+    font-size: 24px;
+  }
+
+  .zb-inner-amount {
+    font-size: 22px;
+  }
+
+  .zb-order-customer-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .zb-timeline-columns {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  .zb-order-card-footer {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .zb-btn-chat {
+    justify-content: center;
+  }
+}

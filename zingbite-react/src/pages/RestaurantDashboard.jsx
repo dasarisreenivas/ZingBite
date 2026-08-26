@@ -71,6 +71,7 @@ import {
   TableRow,
 } from '../components/base-ui/table';
 import { AnimatedSearchBar } from '../components/ui/AnimatedSearchBar';
+import OrderList from '../components/orders/OrderList';
 
 const RESTAURANT_DASHBOARD_PAGE_SIZE = 6;
 const FALLBACK_RESTAURANT_IMAGE = 'https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?q=80&w=2070&auto=format&fit=crop';
@@ -1603,110 +1604,14 @@ const RestaurantDashboard = () => {
                   </div>
                 )}
 
-                <header className="ra-view-header">
-                  <div>
-                    <h2>Orders Manager</h2>
-                    <p>{filteredOrders.length} orders in view</p>
-                  </div>
-                  <div className="ra-filter-row filter-chip-group" aria-label="Order status filters">
-                    {ORDER_FILTERS.map(status => (
-                      <button
-                        type="button"
-                        className={`filter-chip ${orderFilter === status ? 'is-active' : ''}`}
-                        aria-pressed={orderFilter === status}
-                        key={status}
-                        onClick={() => setOrderFilter(status)}
-                      >
-                        {status}
-                      </button>
-                    ))}
-                  </div>
-                </header>
-
-                {visibleOrders.length === 0 ? (
-                  <EmptyState icon={ClipboardList} title="No orders here" body="New restaurant orders will land in this queue." />
-                ) : (
-                  <div className="ra-order-list">
-                    {visibleOrders.map(order => {
-                      const nextAction = getNextAction(order.status);
-                      return (
-                        <article className={`ra-order-card ra-status-${getStatusClass(order.status)}`} key={order.orderId}>
-                          <div className="ra-order-head">
-                            <div>
-                              <h3>{order.formattedId || `ZB-${order.orderId}`}</h3>
-                              <span className={`ra-status-pill ra-status-${getStatusClass(order.status)}`}>
-                                {formatStatus(order.status)}
-                              </span>
-                            </div>
-                            <strong>Rs {money(order.total)}</strong>
-                          </div>
-
-                          <div className="ra-order-grid">
-                            <div>
-                              <small>Customer</small>
-                              <span>{order.userName || 'Customer'}</span>
-                            </div>
-                            <div>
-                              <small>Phone</small>
-                              {order.userPhone ? (
-                                <a href={`tel:${order.userPhone}`}>
-                                  <Phone size={13} />
-                                  {order.userPhone}
-                                </a>
-                              ) : (
-                                <span>Not provided</span>
-                              )}
-                            </div>
-                            <div>
-                              <small>Address</small>
-                              <span>{order.userAddress || 'Not provided'}</span>
-                            </div>
-                            <div>
-                              <small>Rider</small>
-                              <span>{order.riderName || 'Awaiting match'}</span>
-                            </div>
-                          </div>
-
-                          <OrderProgress status={order.status} />
-
-                          <div className="ra-order-foot">
-                            <span>Ordered {order.time || 'today'}</span>
-                            <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
-                              <button
-                                type="button"
-                                className="ra-btn ra-btn-ghost"
-                                style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', padding: '6px 12px' }}
-                                onClick={() => setActiveChatOrderId(order.orderId)}
-                              >
-                                <MessageSquare size={14} />
-                                Chat
-                              </button>
-                              {nextAction && (
-                                <button
-                                  className="ra-btn ra-btn-primary"
-                                  disabled={actionLoading === `order-${order.orderId}`}
-                                  onClick={() => handleUpdateOrderStatus(order.orderId, nextAction.nextStatus)}
-                                >
-                                  {actionLoading === `order-${order.orderId}` ? <Loader className="ra-spin" size={15} /> : <ChevronRight size={15} />}
-                                  {nextAction.label}
-                                </button>
-                              )}
-                            </div>
-                          </div>
-                        </article>
-                      );
-                    })}
-
-                    {visibleOrderCount < filteredOrders.length && (
-                      <button
-                        className="ra-btn ra-btn-ghost ra-load-more"
-                        onClick={() => setVisibleOrderCount(count => count + RESTAURANT_DASHBOARD_PAGE_SIZE)}
-                      >
-                        Load more orders
-                      </button>
-                    )}
-                  </div>
-                )}
+                <OrderList
+                  orders={orders}
+                  onChat={(ord) => setActiveChatOrderId(ord.orderId || ord.id)}
+                  onUpdateStatus={handleUpdateOrderStatus}
+                  actionLoading={actionLoading}
+                  title="Orders Manager"
+                  subtitle="Active and historical restaurant customer orders"
+                />
               </div>
             )}
 
