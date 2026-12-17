@@ -77,24 +77,13 @@ public class SurgePricingService {
                     weatherReason = "Clear";
                 }
             }
-        } else {
-            String latStr = String.valueOf(latitude);
-            String lngStr = String.valueOf(longitude);
-            boolean endsWith999 = latStr.endsWith(".999") || lngStr.endsWith(".999")
-                || Math.abs((Math.abs(latitude) % 1) - 0.999) < 1e-4
-                || Math.abs((Math.abs(longitude) % 1) - 0.999) < 1e-4;
-
-            if (endsWith999) {
-                weatherMultiplier = 1.5f;
-                weatherReason = "Thunderstorm";
-            }
         }
 
         return new SurgeDetails(weatherMultiplier, weatherReason);
     }
 
     public static SurgeDetails calculateSurge(double latitude, double longitude, String mockWeather) {
-        return calculateSurge(latitude, longitude, mockWeather, LocalTime.now());
+        return calculateSurge(latitude, longitude, mockWeather, LocalTime.now(java.time.ZoneId.of(AppConfig.get("ZINGBITE_TIME_ZONE", "Asia/Kolkata"))));
     }
 
     public static SurgeDetails calculateSurge(double latitude, double longitude, String mockWeather, LocalTime time) {
@@ -107,18 +96,6 @@ public class SurgePricingService {
             weatherMultiplier = mockResult.getMultiplier();
             weatherReason = mockResult.getReason();
             bypassed = true;
-        } else {
-            String latStr = String.valueOf(latitude);
-            String lngStr = String.valueOf(longitude);
-            boolean endsWith999 = latStr.endsWith(".999") || lngStr.endsWith(".999")
-                || Math.abs((Math.abs(latitude) % 1) - 0.999) < 1e-4
-                || Math.abs((Math.abs(longitude) % 1) - 0.999) < 1e-4;
-
-            if (endsWith999) {
-                weatherMultiplier = 1.5f;
-                weatherReason = "Thunderstorm";
-                bypassed = true;
-            }
         }
 
         if (!bypassed) {

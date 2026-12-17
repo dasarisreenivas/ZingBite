@@ -1,8 +1,11 @@
 package com.app.zingbiteutils;
 
+import com.app.zingbitemodels.GroupRoomState;
+import com.google.gson.Gson;
+import jakarta.persistence.LockModeType;
 import java.util.*;
-import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.Consumer;
+import org.hibernate.Session;
 
 public class GroupOrderManager {
     public static class GroupRoom {
@@ -11,42 +14,73 @@ public class GroupOrderManager {
         public int restaurantId;
         public int hostId;
         public boolean isActive = true;
-        public Set<Integer> participants = ConcurrentHashMap.newKeySet();
-        // userId -> (menuId -> quantity)
-        public Map<Integer, Map<Integer, Integer>> userCarts = new ConcurrentHashMap<>();
+        public Set<Integer> participants = new HashSet<>();
+        public Map<Integer, Map<Integer, Integer>> userCarts = new HashMap<>();
     }
-
-    private static final Map<Integer, GroupRoom> roomsById = new ConcurrentHashMap<>();
-    private static final Map<String, GroupRoom> roomsByCode = new ConcurrentHashMap<>();
-    private static final AtomicInteger roomSeq = new AtomicInteger(1);
+    private static final Gson GSON = new Gson();
 
     public static GroupRoom createRoom(int restaurantId, int hostId) {
-        GroupRoom room = new GroupRoom();
-        room.roomId = roomSeq.getAndIncrement();
-        room.roomCode = UUID.randomUUID().toString().substring(0, 6).toUpperCase(Locale.US);
-        room.restaurantId = restaurantId;
-        room.hostId = hostId;
-        room.participants.add(hostId);
-        room.userCarts.put(hostId, new ConcurrentHashMap<>());
-        
-        roomsById.put(room.roomId, room);
-        roomsByCode.put(room.roomCode, room);
-        return room;
+        try (Session session = DBUtils.openSession()) {
+            var tx = session.beginTransaction();
+            try {
+                session.createMutationQuery("delete from GroupRoomState where expiresAt < :now").setParameter("now", new Date()).executeUpdate();
+                GroupRoom room = new GroupRoom();
+                room.restaurantId = restaurantId;
+                room.hostId = hostId;
+                room.roomCode = UUID.randomUUID().toString().replace("-", "").substring(0, 12).toUpperCase(Locale.ROOT);
+                room.participants.add(hostId);
+                room.userCarts.put(hostId, new HashMap<>());
+                GroupRoomState state = new GroupRoomState();
+                state.code = room.roomCode;
+                state.expiresAt = new Date(System.currentTimeMillis() + 24 * 60 * 60 * 1000L);
+                session.persist(state);
+                session.flush();
+                room.roomId = state.id;
+                state.payload = GSON.toJson(room);
+                tx.commit();
+                return room;
+            } catch (RuntimeException e) { if (tx.isActive()) tx.rollback(); throw e; }
+        }
     }
 
-    public static GroupRoom getRoomById(int roomId) {
-        return roomsById.get(roomId);
+    public static GroupRoom getRoomById(int id) {
+        try (Session session = DBUtils.openSession()) { return decode(session.get(GroupRoomState.class, id)); }
     }
 
     public static GroupRoom getRoomByCode(String code) {
         if (code == null) return null;
-        return roomsByCode.get(code.trim().toUpperCase(Locale.US));
+        try (Session session = DBUtils.openSession()) {
+            return decode(session.createQuery("from GroupRoomState where code = :code", GroupRoomState.class)
+                    .setParameter("code", code.trim().toUpperCase(Locale.ROOT)).uniqueResult());
+        }
     }
 
-    public static void removeRoom(int roomId) {
-        GroupRoom room = roomsById.remove(roomId);
-        if (room != null && room.roomCode != null) {
-            roomsByCode.remove(room.roomCode);
+    public static GroupRoom update(int id, Consumer<GroupRoom> mutation) {
+        try (Session session = DBUtils.openSession()) {
+            var tx = session.beginTransaction();
+            try {
+                GroupRoomState state = session.find(GroupRoomState.class, id, LockModeType.PESSIMISTIC_WRITE);
+                GroupRoom room = decode(state);
+                if (room == null) throw new IllegalArgumentException("Room has expired");
+                mutation.accept(room);
+                state.payload = GSON.toJson(room);
+                tx.commit();
+                return room;
+            } catch (RuntimeException e) { if (tx.isActive()) tx.rollback(); throw e; }
         }
+    }
+
+    public static void removeRoom(int id) {
+        try (Session session = DBUtils.openSession()) {
+            var tx = session.beginTransaction();
+            try {
+                session.createMutationQuery("delete from GroupRoomState where id = :id").setParameter("id", id).executeUpdate();
+                tx.commit();
+            } catch (RuntimeException e) { if (tx.isActive()) tx.rollback(); throw e; }
+        }
+    }
+
+    private static GroupRoom decode(GroupRoomState state) {
+        return state == null || state.expiresAt.before(new Date()) ? null : GSON.fromJson(state.payload, GroupRoom.class);
     }
 }

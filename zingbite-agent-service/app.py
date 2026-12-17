@@ -1,4 +1,5 @@
 import os
+import threading
 import joblib
 from flask import Flask, request, jsonify
 from config import AgentConfig
@@ -94,6 +95,7 @@ def build_tools(recommender_model):
 tools = build_tools(recommender)
 
 orchestrator = AgentOrchestrator(dialogue_manager, nlg, tools, memory)
+_train_lock = threading.Lock()
 
 @app.route("/health", methods=["GET"])
 def health():
@@ -106,28 +108,32 @@ def health():
 @app.route("/train", methods=["POST"])
 def train():
     global recommender, tools, orchestrator
-    try:
-        train_all()
-        # Reload models
-        intent_clf.load(config.models_dir / "zing_intent" / "model.joblib")
-        sentiment_clf.load(config.models_dir / "zing_sentiment" / "model.joblib")
-        embeddings.load(config.models_dir / "zing_embed" / "model.joblib")
-        recommender = ZingRecommender.load(config.models_dir / "zing_rec" / "model.joblib")
-        food_kg.load(config.models_dir / "zing_foodkg" / "graph.json")
-        if dict_path.exists():
-            foods, cuisines, restaurants = joblib.load(dict_path)
-            ner.update_dictionary(foods, cuisines, restaurants)
-        tools = build_tools(recommender)
-        orchestrator = AgentOrchestrator(dialogue_manager, nlg, tools, memory)
-        return jsonify({"status": "success", "message": "All models trained and reloaded successfully."})
-    except Exception as e:
-        return jsonify({"status": "error", "message": str(e)}), 500
+    with _train_lock:
+        try:
+            train_all()
+            # Reload models
+            intent_clf.load(config.models_dir / "zing_intent" / "model.joblib")
+            sentiment_clf.load(config.models_dir / "zing_sentiment" / "model.joblib")
+            embeddings.load(config.models_dir / "zing_embed" / "model.joblib")
+            recommender = ZingRecommender.load(config.models_dir / "zing_rec" / "model.joblib")
+            food_kg.load(config.models_dir / "zing_foodkg" / "graph.json")
+            if dict_path.exists():
+                foods, cuisines, restaurants = joblib.load(dict_path)
+                ner.update_dictionary(foods, cuisines, restaurants)
+            tools = build_tools(recommender)
+            orchestrator = AgentOrchestrator(dialogue_manager, nlg, tools, memory)
+            return jsonify({"status": "success", "message": "All models trained and reloaded successfully."})
+        except Exception as e:
+            return jsonify({"status": "error", "message": str(e)}), 500
 
 @app.route("/agent/chat", methods=["POST"])
 def chat():
-    data = request.get_json(silent=True) or {}
-    message = data.get("message", "").strip()
-    session_id = data.get("sessionId") or "default_session"
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        data = {}
+    raw_message = data.get("message")
+    message = raw_message.strip() if isinstance(raw_message, str) else ""
+    session_id = str(data.get("sessionId") or "default_session")
     
     if not message:
         return jsonify({"status": "error", "message": "Missing 'message' parameter"}), 400

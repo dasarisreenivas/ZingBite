@@ -3,14 +3,17 @@ package com.app.zingbiteutils;
 import java.util.Locale;
 
 public final class CartPricingUtils {
-    private static final double SHIPPING_FEE = 50.0;
-    private static final double TAX_FEE = 50.0;
-    private static final double FREE_SHIPPING_SUBTOTAL = 1000.0;
+    private static final double SHIPPING_FEE = AppConfig.nonNegativeAmount("ZINGBITE_DELIVERY_FEE", 50.0);
+    private static final double FREE_SHIPPING_SUBTOTAL = AppConfig.nonNegativeAmount("ZINGBITE_FREE_DELIVERY_THRESHOLD", 1000.0);
+    private static final double TAX_RATE = AppConfig.nonNegativeAmount("ZINGBITE_TAX_RATE", 0.05);
 
     private CartPricingUtils() {}
 
     public static Coupon validateCoupon(String rawCode) {
         String code = normalizeCode(rawCode);
+        if (code.isEmpty() || !isCouponEnabled(code)) {
+            return new Coupon(false, code, "", 0, 0, "", "Coupon is not active");
+        }
         switch (code) {
             case "ZING50":
                 return new Coupon(true, code, "percent", 50.0, 150.0, "50% OFF up to \u20B9150", null);
@@ -31,12 +34,16 @@ public final class CartPricingUtils {
         if (!Double.isFinite(subtotal)) {
             throw new IllegalArgumentException("Subtotal must be a finite amount");
         }
+        if (!Double.isFinite(surgeMultiplier)) {
+            throw new IllegalArgumentException("Surge multiplier must be a finite number");
+        }
+        double effectiveSurge = Math.max(1.0, surgeMultiplier);
         double normalizedSubtotal = Math.max(0.0, subtotal);
         double baseShipping = normalizedSubtotal == 0.0 || normalizedSubtotal >= FREE_SHIPPING_SUBTOTAL ? 0.0 : SHIPPING_FEE;
         double baseDeliveryFee = normalizedSubtotal == 0.0 ? 0.0 : SHIPPING_FEE;
-        double surgeFee = baseDeliveryFee * (surgeMultiplier - 1.0);
+        double surgeFee = baseDeliveryFee * (effectiveSurge - 1.0);
         double shipping = baseShipping + surgeFee;
-        double tax = normalizedSubtotal == 0.0 ? 0.0 : Math.round(normalizedSubtotal * 0.05 * 100.0) / 100.0;
+        double tax = normalizedSubtotal == 0.0 ? 0.0 : Math.round(normalizedSubtotal * TAX_RATE * 100.0) / 100.0;
         double discount = 0.0;
         Coupon coupon = validateCoupon(rawCouponCode);
 
@@ -54,7 +61,17 @@ public final class CartPricingUtils {
         }
 
         double total = Math.max(0.0, normalizedSubtotal + shipping + tax - discount);
-        return new Totals(normalizedSubtotal, shipping, tax, discount, total, coupon.valid ? coupon : null, surgeMultiplier, surgeFee);
+        return new Totals(normalizedSubtotal, shipping, tax, discount, total, coupon.valid ? coupon : null, effectiveSurge, surgeFee);
+    }
+
+    private static boolean isCouponEnabled(String code) {
+        String configured = AppConfig.get("ZINGBITE_COUPONS", "ZING50,FREEDEL,WELCOME20");
+        for (String token : configured.split(",")) {
+            if (code.equals(normalizeCode(token))) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private static String normalizeCode(String rawCode) {

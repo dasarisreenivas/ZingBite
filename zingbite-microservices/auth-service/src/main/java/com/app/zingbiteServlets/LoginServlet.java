@@ -14,9 +14,11 @@ import com.app.zingbiteutils.LoginAttemptManager;
 import com.app.zingbiteutils.ClientIpUtils;
 import com.app.zingbiteutils.UserResponseUtils;
 import com.app.zingbitemodels.User;
-import com.google.gson.Gson;
+import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
+import com.google.gson.JsonParseException;
 import com.google.gson.JsonParser;
+import java.time.Instant;
 
 import jakarta.servlet.ServletException;
 import jakarta.servlet.annotation.WebServlet;
@@ -50,8 +52,7 @@ public class LoginServlet extends HttpServlet {
 
         resp.setContentType("application/json");
         resp.setCharacterEncoding("UTF-8");
-        
-        Gson gson = new Gson();
+
         JsonObject jsonResponse = new JsonObject();
         
         String uri = req.getRequestURI();
@@ -59,7 +60,11 @@ public class LoginServlet extends HttpServlet {
             HttpSession session = req.getSession(false);
             if (session != null) {
                 CsrfUtils.clearToken(session);
-                session.invalidate();
+                try {
+                    session.invalidate();
+                } catch (IllegalStateException ignored) {
+                    // Session already invalidated.
+                }
             }
             jsonResponse.addProperty("success", true);
             resp.getWriter().write(jsonResponse.toString());
@@ -67,11 +72,17 @@ public class LoginServlet extends HttpServlet {
         }
         
         try {
-            BufferedReader reader = req.getReader();
-            JsonObject requestBody = JsonParser.parseReader(reader).getAsJsonObject();
-            
-            String email = requestBody.has("email") ? requestBody.get("email").getAsString().trim().toLowerCase() : null;
-            String password = requestBody.has("password") ? requestBody.get("password").getAsString() : null;
+            JsonObject requestBody = parseJsonObject(req.getReader());
+            if (requestBody == null) {
+                jsonResponse.addProperty("error", "Invalid request payload");
+                resp.setStatus(HttpServletResponse.SC_BAD_REQUEST);
+                resp.getWriter().write(jsonResponse.toString());
+                return;
+            }
+
+            String rawEmail = getOptionalString(requestBody, "email");
+            String email = rawEmail != null ? rawEmail.trim().toLowerCase() : null;
+            String password = getOptionalString(requestBody, "password");
 
             if (email == null || password == null || email.isEmpty() || password.isEmpty()) {
                 jsonResponse.addProperty("error", "Email and password are required");
@@ -106,6 +117,7 @@ public class LoginServlet extends HttpServlet {
                 user.setLastLogin(new java.util.Date());
                 userDao.updateUser(user);
                 HttpSession session = req.getSession();
+                req.changeSessionId();
                 session.setAttribute("loggedInUser", user);
 
                 String csrfToken = CsrfUtils.generateToken(session);
@@ -118,7 +130,11 @@ public class LoginServlet extends HttpServlet {
                 jsonResponse.addProperty("error", "Invalid email or password");
                 resp.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
             }
+        } catch (IllegalArgumentException e) {
+            jsonResponse.addProperty("error", e.getMessage());
+            resp.setStatus(HttpServletResponse.SC_BAD_REQUEST);
         } catch (Exception e) {
+            LOGGER.error("Unexpected login error", e);
             jsonResponse.addProperty("error", "An error occurred during login");
             resp.setStatus(HttpServletResponse.SC_INTERNAL_SERVER_ERROR);
         }
@@ -132,13 +148,11 @@ public class LoginServlet extends HttpServlet {
         // Endpoint to check if user is logged in
         resp.setContentType("application/json");
         resp.setCharacterEncoding("UTF-8");
-        
-        Gson gson = new Gson();
+
         JsonObject jsonResponse = new JsonObject();
         
         HttpSession session = req.getSession(false);
-        if (session != null && session.getAttribute("loggedInUser") != null) {
-            User sessionUser = (User) session.getAttribute("loggedInUser");
+        if (session != null && session.getAttribute("loggedInUser") instanceof User sessionUser) {
             UserDAO userDao = new UserDAOImplementation();
             User freshUser = userDao.getUserById(sessionUser.getEmail());
             if (freshUser != null) {
@@ -149,7 +163,8 @@ public class LoginServlet extends HttpServlet {
                 } else {
                     session.setAttribute("loggedInUser", freshUser);
                     String csrfToken = (String) session.getAttribute("csrfToken");
-                    if (csrfToken == null) {
+                    Long csrfExpiry = (Long) session.getAttribute("csrfTokenExpiry");
+                    if (csrfToken == null || csrfExpiry == null || Instant.now().toEpochMilli() > csrfExpiry) {
                         csrfToken = CsrfUtils.generateToken(session);
                     }
                     jsonResponse.addProperty("loggedIn", true);
@@ -165,5 +180,25 @@ public class LoginServlet extends HttpServlet {
         }
         
         resp.getWriter().write(jsonResponse.toString());
+    }
+
+    private static JsonObject parseJsonObject(BufferedReader reader) {
+        try {
+            JsonElement parsed = JsonParser.parseReader(reader);
+            return parsed != null && parsed.isJsonObject() ? parsed.getAsJsonObject() : null;
+        } catch (JsonParseException | IllegalStateException e) {
+            return null;
+        }
+    }
+
+    private static String getOptionalString(JsonObject body, String field) {
+        if (!body.has(field) || body.get(field).isJsonNull()) {
+            return null;
+        }
+        JsonElement value = body.get(field);
+        if (!value.isJsonPrimitive()) {
+            throw new IllegalArgumentException("Invalid field type: " + field);
+        }
+        return value.getAsString();
     }
 }

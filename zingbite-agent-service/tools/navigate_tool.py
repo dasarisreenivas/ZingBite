@@ -13,6 +13,10 @@ class NavigationTool(AgentTool):
         destination = destination.lower().strip()
 
         dest_map = {
+            "restaurant-admin": "/restaurant-admin",
+            "restaurant admin": "/restaurant-admin",
+            "super-admin": "/super-admin",
+            "super admin": "/super-admin",
             "cart": "/cart",
             "checkout": "/checkout",
             "profile": "/profile",
@@ -23,8 +27,6 @@ class NavigationTool(AgentTool):
             "home": "/home",
             "restaurants": "/home",
             "admin": "/restaurant-admin",
-            "restaurant-admin": "/restaurant-admin",
-            "super-admin": "/super-admin",
             "careers": "/careers",
             "apply": "/careers"
         }

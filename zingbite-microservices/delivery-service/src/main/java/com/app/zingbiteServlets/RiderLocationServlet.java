@@ -1,6 +1,5 @@
 package com.app.zingbiteServlets;
 
-
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import java.io.IOException;
@@ -22,7 +21,9 @@ import com.app.zingbiteutils.AuthorizationUtils;
 import com.app.zingbiteutils.DBUtils;
 import com.app.zingbiteutils.GeoUtils;
 import com.app.zingbiteutils.OrderEventBroker;
+import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
+import com.google.gson.JsonParseException;
 import com.google.gson.JsonParser;
 
 @WebServlet("/api/delivery/location")
@@ -53,10 +54,17 @@ public class RiderLocationServlet extends HttpServlet {
 
         try {
             BufferedReader reader = req.getReader();
-            JsonObject requestBody = JsonParser.parseReader(reader).getAsJsonObject();
+            JsonElement parsed = JsonParser.parseReader(reader);
+            if (parsed == null || !parsed.isJsonObject()) {
+                resp.setStatus(HttpServletResponse.SC_BAD_REQUEST);
+                resp.getWriter().write("{\"success\":false,\"error\":\"Invalid JSON payload\"}");
+                return;
+            }
+            JsonObject requestBody = parsed.getAsJsonObject();
 
-            if (requestBody == null || !requestBody.has("orderId")
-                    || !requestBody.has("latitude") || !requestBody.has("longitude")) {
+            if (!requestBody.has("orderId") || requestBody.get("orderId").isJsonNull()
+                    || !requestBody.has("latitude") || requestBody.get("latitude").isJsonNull()
+                    || !requestBody.has("longitude") || requestBody.get("longitude").isJsonNull()) {
                 resp.setStatus(HttpServletResponse.SC_BAD_REQUEST);
                 resp.getWriter().write("{\"success\":false,\"error\":\"orderId, latitude, and longitude are required\"}");
                 return;
@@ -68,9 +76,12 @@ public class RiderLocationServlet extends HttpServlet {
 
             double latitude = requestBody.get("latitude").getAsDouble();
             double longitude = requestBody.get("longitude").getAsDouble();
-            double bearing = requestBody.has("bearing") ? requestBody.get("bearing").getAsDouble() : 0.0;
-            double etaMinutes = requestBody.has("etaMinutes") ? requestBody.get("etaMinutes").getAsDouble() : 0.0;
-            double gpsProgress = requestBody.has("gpsProgress") ? requestBody.get("gpsProgress").getAsDouble() : 0.0;
+            double bearing = requestBody.has("bearing") && !requestBody.get("bearing").isJsonNull()
+                    ? requestBody.get("bearing").getAsDouble() : 0.0;
+            double etaMinutes = requestBody.has("etaMinutes") && !requestBody.get("etaMinutes").isJsonNull()
+                    ? requestBody.get("etaMinutes").getAsDouble() : 0.0;
+            double gpsProgress = requestBody.has("gpsProgress") && !requestBody.get("gpsProgress").isJsonNull()
+                    ? requestBody.get("gpsProgress").getAsDouble() : 0.0;
             if (!Double.isFinite(latitude) || latitude < -90.0 || latitude > 90.0
                     || !Double.isFinite(longitude) || longitude < -180.0 || longitude > 180.0
                     || !Double.isFinite(bearing)
@@ -109,15 +120,17 @@ public class RiderLocationServlet extends HttpServlet {
                 }
 
                 order.setGpsCoordinates(latitude + "," + longitude);
-                if (requestBody.has("gpsProgress")) {
+                if (requestBody.has("gpsProgress") && !requestBody.get("gpsProgress").isJsonNull()) {
                     order.setGpsProgress(gpsProgress);
                 }
                 hibernateSession.merge(order);
 
                 User rider = hibernateSession.get(User.class, user.getUserID());
-                rider.setLatitude(latitude);
-                rider.setLongitude(longitude);
-                hibernateSession.merge(rider);
+                if (rider != null) {
+                    rider.setLatitude(latitude);
+                    rider.setLongitude(longitude);
+                    hibernateSession.merge(rider);
+                }
                 status = order.getOrderStatus() != null ? order.getOrderStatus().name() : "PLACED";
                 tx.commit();
             } catch (Exception e) {
@@ -142,7 +155,7 @@ public class RiderLocationServlet extends HttpServlet {
 
             resp.getWriter().write("{\"success\":true}");
 
-        } catch (IllegalArgumentException e) {
+        } catch (JsonParseException | IllegalStateException | UnsupportedOperationException | IllegalArgumentException e) {
             resp.setStatus(HttpServletResponse.SC_BAD_REQUEST);
             resp.getWriter().write("{\"success\":false,\"error\":\"Invalid telemetry request\"}");
         } catch (Exception e) {

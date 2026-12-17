@@ -179,3 +179,18 @@ def test_default_values_used_when_fields_omitted(client):
     """Sending an empty JSON body should use defaults and return 200."""
     response = client.post("/api/predict-route", json={})
     assert response.status_code == 200
+
+
+def test_boolean_coordinate_and_non_object_json_return_400(client):
+    """Boolean coordinates and non-object JSON payloads must be rejected with 400."""
+    bool_resp = client.post("/api/predict-route", json={**BASE_PAYLOAD, "riderLat": True})
+    assert bool_resp.status_code == 400
+
+    list_resp = client.post("/api/predict-route", json=[1, 2, 3])
+    assert list_resp.status_code == 400
+
+    bad_traffic = client.post("/api/predict-route", json={**BASE_PAYLOAD, "roadTraffic": ["bad"]})
+    assert bad_traffic.status_code == 400
+
+    bad_prep = client.post("/api/predict-route", json={**BASE_PAYLOAD, "prepTimeA": -5})
+    assert bad_prep.status_code == 400

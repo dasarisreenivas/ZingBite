@@ -140,16 +140,10 @@ const getRiderCoords = (order) => getOrderLatLng(
 const getRoutePoints = (order) => {
   const firstMile = getRouteLatLngs(order?.pathFM);
   const lastMile = getRouteLatLngs(order?.pathLM1);
-  const firstMileEnd = firstMile.length ? firstMile[firstMile.length - 1] : null;
-  const lastMileStart = lastMile.length ? lastMile[0] : null;
-  const lastMileEnd = lastMile.length ? lastMile[lastMile.length - 1] : null;
-  const restaurant = getRestaurantCoords(order) || firstMileEnd || lastMileStart;
-  const customer = getCustomerCoords(order) || lastMileEnd;
-  const rider = getLatLngPair(order?.gpsCoordinates) || getRiderCoords(order) || firstMile[0] || restaurant;
   const isLastMile = ['PICKED_UP', 'OUT_FOR_DELIVERY', 'DELIVERED'].includes(normalizeDeliveryStatus(order?.status));
 
-  if (isLastMile) return lastMile.length > 1 ? lastMile : [restaurant, customer].filter(Boolean);
-  return firstMile.length > 1 ? firstMile : [rider, restaurant].filter(Boolean);
+  if (isLastMile) return lastMile.length > 1 ? lastMile : [];
+  return firstMile.length > 1 ? firstMile : [];
 };
 
 const getRouteDistance = (points) => points.reduce((sum, point, index) => {

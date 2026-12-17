@@ -39,6 +39,11 @@ public class RecommendationServlet extends HttpServlet {
 
         try {
             int restaurantId = Integer.parseInt(restaurantIdParam.trim());
+            if (restaurantId <= 0) {
+                resp.setStatus(HttpServletResponse.SC_BAD_REQUEST);
+                resp.getWriter().write("{\"error\":\"Invalid restaurantId\"}");
+                return;
+            }
             List<Integer> cartItemIds = new ArrayList<>();
             if (cartItemsParam != null && !cartItemsParam.trim().isEmpty()) {
                 String[] tokens = cartItemsParam.split(",");

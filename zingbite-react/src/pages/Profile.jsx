@@ -124,7 +124,13 @@ const Profile = () => {
 
   const [addresses, setAddresses] = useState(() => {
     const saved = user?.email ? localStorage.getItem(`addresses_${user.email}`) : null;
-    if (saved) return JSON.parse(saved);
+    if (saved) {
+      try {
+        return JSON.parse(saved);
+      } catch {
+        // Ignore malformed saved addresses and fall back to defaults
+      }
+    }
     if (user?.role === 'restaurant_admin') {
       return [
         { id: 1, type: 'Primary Kitchen', address: user?.address || 'Main Kitchen, Culinary Zone, Indiranagar, Bangalore', city: user?.city || 'Bangalore' },
@@ -307,9 +313,10 @@ const Profile = () => {
       updateLocation(event.latlng.lat, event.latlng.lng);
     });
 
-    setTimeout(() => map.invalidateSize(), 200);
+    const invalidateTimer = setTimeout(() => map.invalidateSize(), 200);
 
     return () => {
+      clearTimeout(invalidateTimer);
       map.remove();
       mapInstanceRef.current = null;
       markerRef.current = null;
@@ -359,8 +366,17 @@ const Profile = () => {
   const handleReorder = async (orderItems = []) => {
     setReordering(true);
     try {
+      let addedCount = 0;
       for (const item of orderItems) {
-        await addToCart(item.id, item.qty || item.quantity || 1);
+        const itemId = item?.id ?? item?.menuId ?? item?.itemId;
+        if (!itemId) continue;
+        const added = await addToCart(itemId, item.qty || item.quantity || 1);
+        if (!added) return;
+        addedCount += 1;
+      }
+      if (addedCount === 0) {
+        showAlert('No reorderable items were found in this order.', 'warning');
+        return;
       }
       navigate('/cart');
     } catch (err) {

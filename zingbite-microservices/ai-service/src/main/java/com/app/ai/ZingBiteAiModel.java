@@ -5,6 +5,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
+import java.util.regex.Pattern;
 
 import com.app.zingbitemodels.Menu;
 import com.app.zingbitemodels.Review;
@@ -237,7 +238,7 @@ public class ZingBiteAiModel {
     private static String stripCommandWords(String text, String... words) {
         String result = text;
         for (String word : words) {
-            result = result.replace(word, " ");
+            result = result.replaceAll("\\b" + Pattern.quote(word) + "\\b", " ");
         }
         return result.replaceAll("\\s+", " ").trim();
     }

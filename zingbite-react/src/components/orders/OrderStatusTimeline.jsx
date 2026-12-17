@@ -66,7 +66,7 @@ export default function OrderStatusTimeline({ stages = [], currentStatus = 'DELI
 
                     {/* Date & Time */}
                     <div className="zb-status-time-wrap">
-                      <span className="zb-status-date">{stage.date || 'Aug 23'}</span>
+                      <span className="zb-status-date">{stage.date || ''}</span>
                       <span className="zb-status-time">{stage.time || '—'}</span>
                     </div>
                   </div>

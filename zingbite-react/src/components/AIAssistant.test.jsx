@@ -92,7 +92,6 @@ describe('AIAssistant Component tests', () => {
     await waitFor(() => {
       expect(axios.post).toHaveBeenCalledWith('/api/ai/agent/chat', expect.objectContaining({
         message: 'search pizza',
-        sessionId: 'session_7',
         context: expect.objectContaining({
           userId: 7,
           role: 'customer',

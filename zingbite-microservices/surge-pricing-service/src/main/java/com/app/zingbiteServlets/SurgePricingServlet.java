@@ -35,23 +35,8 @@ public class SurgePricingServlet extends HttpServlet {
             return;
         }
 
-        double latitude = 0.0;
-        double longitude = 0.0;
-
-        if (latParam != null && !latParam.trim().isEmpty()) {
-            try {
-                latitude = Double.parseDouble(latParam);
-            } catch (NumberFormatException e) {
-                // Ignore and use default 0.0
-            }
-        }
-        if (lngParam != null && !lngParam.trim().isEmpty()) {
-            try {
-                longitude = Double.parseDouble(lngParam);
-            } catch (NumberFormatException e) {
-                // Ignore and use default 0.0
-            }
-        }
+        double latitude = parseBoundedCoordinate(latParam, -90.0, 90.0);
+        double longitude = parseBoundedCoordinate(lngParam, -180.0, 180.0);
 
         boolean isTesting = "true".equalsIgnoreCase(isTestingParam);
         SurgePricingService.SurgeDetails surgeDetails;
@@ -78,5 +63,17 @@ public class SurgePricingServlet extends HttpServlet {
         responseJson.addProperty("success", true);
 
         resp.getWriter().write(responseJson.toString());
+    }
+
+    private static double parseBoundedCoordinate(String raw, double min, double max) {
+        if (raw == null || raw.trim().isEmpty()) {
+            return 0.0;
+        }
+        try {
+            double parsed = Double.parseDouble(raw.trim());
+            return Double.isFinite(parsed) && parsed >= min && parsed <= max ? parsed : 0.0;
+        } catch (NumberFormatException e) {
+            return 0.0;
+        }
     }
 }

@@ -23,7 +23,9 @@ import com.app.zingbiteutils.RouteOptimizer;
 import com.app.zingbiteutils.AuthorizationUtils;
 import com.google.gson.Gson;
 import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
+import com.google.gson.JsonParseException;
 import com.google.gson.JsonParser;
 
 @WebServlet("/api/delivery/route")
@@ -52,8 +54,21 @@ public class RouteServlet extends HttpServlet {
             return;
         }
 
+        int orderId;
+        try {
+            orderId = Integer.parseInt(orderIdStr.replace("ZB-", "").trim());
+        } catch (NumberFormatException e) {
+            resp.setStatus(HttpServletResponse.SC_BAD_REQUEST);
+            resp.getWriter().write("{\"error\":\"Invalid orderId parameter\"}");
+            return;
+        }
+        if (orderId <= 0) {
+            resp.setStatus(HttpServletResponse.SC_BAD_REQUEST);
+            resp.getWriter().write("{\"error\":\"Invalid orderId parameter\"}");
+            return;
+        }
+
         try (Session dbSession = DBUtils.openSession()) {
-            int orderId = Integer.parseInt(orderIdStr.replace("ZB-", "").trim());
             Orders order = dbSession.get(Orders.class, orderId);
             if (order == null) {
                 resp.setStatus(HttpServletResponse.SC_NOT_FOUND);
@@ -97,18 +112,42 @@ public class RouteServlet extends HttpServlet {
 
         try {
             BufferedReader reader = req.getReader();
-            JsonObject requestBody = JsonParser.parseReader(reader).getAsJsonObject();
-            String action = requestBody.has("action") ? requestBody.get("action").getAsString() : "";
+            JsonElement parsed = JsonParser.parseReader(reader);
+            if (parsed == null || !parsed.isJsonObject()) {
+                resp.setStatus(HttpServletResponse.SC_BAD_REQUEST);
+                resp.getWriter().write("{\"error\":\"Invalid JSON request body\"}");
+                return;
+            }
+            JsonObject requestBody = parsed.getAsJsonObject();
+            String action = requestBody.has("action") && !requestBody.get("action").isJsonNull()
+                    ? requestBody.get("action").getAsString() : "";
 
             if ("updateRoad".equalsIgnoreCase(action)) {
-                String roadName = requestBody.get("roadName").getAsString();
-                
-                if (requestBody.has("trafficLevel")) {
-                    String trafficLevel = requestBody.get("trafficLevel").getAsString();
+                if (!requestBody.has("roadName") || requestBody.get("roadName").isJsonNull()) {
+                    resp.setStatus(HttpServletResponse.SC_BAD_REQUEST);
+                    resp.getWriter().write("{\"error\":\"Missing roadName\"}");
+                    return;
+                }
+                String roadName = requestBody.get("roadName").getAsString().trim();
+                if (roadName.isEmpty()) {
+                    resp.setStatus(HttpServletResponse.SC_BAD_REQUEST);
+                    resp.getWriter().write("{\"error\":\"roadName cannot be empty\"}");
+                    return;
+                }
+
+                if (requestBody.has("trafficLevel") && !requestBody.get("trafficLevel").isJsonNull()) {
+                    String trafficLevel = requestBody.get("trafficLevel").getAsString().trim();
+                    if (!"Light".equalsIgnoreCase(trafficLevel)
+                            && !"Moderate".equalsIgnoreCase(trafficLevel)
+                            && !"Heavy".equalsIgnoreCase(trafficLevel)) {
+                        resp.setStatus(HttpServletResponse.SC_BAD_REQUEST);
+                        resp.getWriter().write("{\"error\":\"Invalid trafficLevel\"}");
+                        return;
+                    }
                     RouteOptimizer.updateTraffic(roadName, trafficLevel);
                 }
 
-                if (requestBody.has("isBlocked")) {
+                if (requestBody.has("isBlocked") && !requestBody.get("isBlocked").isJsonNull()) {
                     boolean isBlocked = requestBody.get("isBlocked").getAsBoolean();
                     RouteOptimizer.updateConstruction(roadName, isBlocked);
                 }
@@ -128,6 +167,9 @@ public class RouteServlet extends HttpServlet {
                 resp.getWriter().write("{\"error\":\"Invalid action\"}");
             }
 
+        } catch (JsonParseException | IllegalStateException | UnsupportedOperationException e) {
+            resp.setStatus(HttpServletResponse.SC_BAD_REQUEST);
+            resp.getWriter().write("{\"error\":\"Invalid JSON request body\"}");
         } catch (Exception e) {
             LOGGER.error("Unexpected servlet error", e);
             resp.setStatus(HttpServletResponse.SC_INTERNAL_SERVER_ERROR);

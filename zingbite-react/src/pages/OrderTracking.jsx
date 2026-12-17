@@ -38,7 +38,7 @@ const isLastMileRouteVisible = (status) => (
   ['PICKED_UP', 'OUT_FOR_DELIVERY', 'DELIVERED'].includes(normalizeTrackingStatus(status))
 );
 
-const hasDrawableRoutePath = (points) => Array.isArray(points) && points.length > 2;
+const hasDrawableRoutePath = (points) => Array.isArray(points) && points.length > 1;
 
 const TRACKING_DETAIL_ACTIONS = [
   { id: 'journey', label: 'Delivery journey', helper: 'Live milestone progress', Icon: Clock },
@@ -606,7 +606,7 @@ const ActiveOrderMap = ({ orderDetail, routeTelemetry }) => {
       attribution: '&copy; OpenStreetMap contributors'
     }).addTo(map);
 
-    setTimeout(() => {
+    const invalidateTimer = setTimeout(() => {
       if (mapInstanceRef.current) {
         mapInstanceRef.current.invalidateSize();
       }
@@ -615,6 +615,7 @@ const ActiveOrderMap = ({ orderDetail, routeTelemetry }) => {
     // Reset centering ref when map is initialized/recreated
     hasCenteredRef.current = false;
 
+    return () => clearTimeout(invalidateTimer);
   }, [leafletLoaded, orderDetail?.id, L, hasMapData, mapPoints]);
 
   useEffect(() => {
@@ -866,6 +867,7 @@ const OrderTracking = () => {
 
   const [orderDetail, setOrderDetail] = useState(null);
   const [animationProgress, setAnimationProgress] = useState(0);
+  const animationProgressRef = React.useRef(0);
   const [showSimulator, setShowSimulator] = useState(false);
   const [simulatingStatus, setSimulatingStatus] = useState(null);
   const [isAutoSimulating, setIsAutoSimulating] = useState(false);
@@ -943,7 +945,7 @@ const OrderTracking = () => {
         try {
           const audio = new Audio('https://assets.mixkit.co/active_storage/sfx/2019/2019-84.wav');
           audio.volume = 0.4;
-          audio.play();
+          Promise.resolve(audio.play()).catch(() => {});
         } catch {
           // Browser autoplay policies can block this cue; tracking continues silently.
         }
@@ -1046,28 +1048,38 @@ const OrderTracking = () => {
   // Smoothly interpolate animationProgress towards orderDetail.gpsProgress from backend
   useEffect(() => {
     if (!orderDetail) return;
-    
+
     const normalized = getNormalizedStatus(orderDetail.status);
     if (normalized === 'OUT_FOR_DELIVERY') {
       const target = orderDetail.gpsProgress || 0;
-      
-      let animId;
+      let animId = null;
+      let cancelled = false;
+
       const step = () => {
-        setAnimationProgress(current => {
-          const diff = target - current;
-          if (Math.abs(diff) < 0.2) {
-            return target;
-          }
-          const next = current + diff * 0.08;
-          animId = requestAnimationFrame(step);
-          return next;
-        });
+        if (cancelled) return;
+        const current = animationProgressRef.current;
+        const diff = target - current;
+        if (Math.abs(diff) < 0.2) {
+          animationProgressRef.current = target;
+          setAnimationProgress(target);
+          return;
+        }
+        const next = current + diff * 0.08;
+        animationProgressRef.current = next;
+        setAnimationProgress(next);
+        animId = requestAnimationFrame(step);
       };
+
       animId = requestAnimationFrame(step);
-      return () => cancelAnimationFrame(animId);
+      return () => {
+        cancelled = true;
+        if (animId !== null) cancelAnimationFrame(animId);
+      };
     } else if (normalized === 'DELIVERED') {
+      animationProgressRef.current = 100;
       setAnimationProgress(100);
     } else {
+      animationProgressRef.current = 0;
       setAnimationProgress(0);
     }
   }, [orderDetail?.gpsProgress, orderDetail?.status]);

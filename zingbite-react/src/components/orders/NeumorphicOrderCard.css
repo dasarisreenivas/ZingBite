@@ -195,7 +195,7 @@
 }
 
 .zb-neumorphic-order-card.is-collapsed {
-  min-height: 72px;
+  min-height: 60px;
 }
 
 .zb-neumorphic-order-card.is-expanded {
@@ -207,8 +207,8 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 16px 26px;
-  min-height: 72px;
+  padding: 12px 22px;
+  min-height: 60px;
   background: transparent;
   cursor: pointer;
   user-select: none;
@@ -314,10 +314,10 @@
 
 /* ── 2. Expandable Card Body ── */
 .zb-order-card-body {
-  padding: 2px 28px 28px 28px;
+  padding: 2px 20px 20px 20px;
   display: flex;
   flex-direction: column;
-  gap: 22px;
+  gap: 16px;
   box-sizing: border-box;
   animation: zbBodyFadeIn 0.2s ease-out;
 }
@@ -468,6 +468,196 @@
   font-size: 12.5px;
   font-weight: 600;
   color: var(--zb-order-text-secondary);
+}
+
+/* ── 3.5. Ordered Items Section (Neumorphic) ── */
+.zb-order-items-section {
+  width: 100%;
+  background: var(--zb-box-bg);
+  border: 1px solid var(--zb-order-border);
+  border-radius: 20px;
+  padding: 16px 20px;
+  box-shadow: var(--zb-box-shadow);
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.zb-order-items-section.is-empty {
+  padding: 14px 18px;
+}
+
+.zb-items-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--zb-order-border);
+}
+
+.zb-items-title-wrap {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.zb-items-title-icon {
+  color: var(--zb-brand-red);
+}
+
+.zb-items-heading {
+  margin: 0;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.8px;
+  text-transform: uppercase;
+  color: var(--zb-order-text-muted);
+}
+
+.zb-items-count-pill {
+  display: inline-flex;
+  align-items: center;
+  background: var(--zb-order-recessed);
+  border: 1px solid var(--zb-order-border);
+  border-radius: 9999px;
+  padding: 2px 10px;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--zb-order-text-secondary);
+}
+
+.zb-items-subtotal-text {
+  font-size: 13px;
+  color: var(--zb-order-text-secondary);
+}
+
+.zb-items-subtotal-text strong {
+  color: var(--zb-order-text-primary);
+  font-weight: 800;
+}
+
+.zb-items-empty-text {
+  margin: 0;
+  font-size: 12.5px;
+  color: var(--zb-order-text-muted);
+}
+
+.zb-items-list-container {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.zb-item-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 14px;
+  background: var(--zb-order-recessed);
+  border: 1px solid var(--zb-order-border);
+  border-radius: 12px;
+  transition: border-color 0.15s ease;
+}
+
+.zb-item-row:hover {
+  border-color: rgba(216, 58, 53, 0.35);
+}
+
+.zb-item-type-badge-wrap {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+}
+
+/* Indian Veg / Non-Veg standard iconography */
+.zb-food-type-icon {
+  width: 16px;
+  height: 16px;
+  border-radius: 4px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: transparent;
+  box-sizing: border-box;
+}
+
+.zb-food-type-icon.is-veg {
+  border: 1.5px solid #22c55e;
+}
+
+.zb-food-type-icon.is-veg .zb-food-type-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #22c55e;
+}
+
+.zb-food-type-icon.is-non-veg {
+  border: 1.5px solid #ef4444;
+}
+
+.zb-food-type-icon.is-non-veg .zb-food-type-dot {
+  width: 0;
+  height: 0;
+  border-left: 4.5px solid transparent;
+  border-right: 4.5px solid transparent;
+  border-bottom: 8px solid #ef4444;
+  border-radius: 1px;
+}
+
+.zb-item-details {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  flex: 1;
+  min-width: 0;
+}
+
+.zb-item-name {
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--zb-order-text-primary);
+  line-height: 1.3;
+}
+
+.zb-item-meta-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.zb-item-qty-badge {
+  display: inline-flex;
+  align-items: center;
+  background: var(--zb-brand-red);
+  color: #FFFFFF;
+  border-radius: 6px;
+  padding: 1px 7px;
+  font-size: 11px;
+  font-weight: 800;
+}
+
+.zb-item-unit-price {
+  font-size: 12px;
+  color: var(--zb-order-text-muted);
+  font-weight: 500;
+}
+
+.zb-item-amount-wrap {
+  flex-shrink: 0;
+  text-align: right;
+}
+
+.zb-item-line-total {
+  font-family: 'Outfit', 'Inter', system-ui, sans-serif;
+  font-size: 14.5px;
+  font-weight: 800;
+  color: var(--zb-order-text-primary);
 }
 
 /* ── 4. 7-Stage Delivery Timeline (Compact, Reduced Width, Centered Icons) ── */
@@ -755,8 +945,337 @@
   font-size: 13px;
 }
 
+/* ── Split Layout: Left Items Card and Right Details Card have the SAME CARD SIZE Everywhere ── */
+.zb-order-split-layout {
+  display: grid;
+  grid-template-columns: 410px minmax(0, 1fr);
+  gap: 10px;
+  width: 100%;
+  align-items: stretch;
+  box-sizing: border-box;
+}
+
+.zb-order-split-left {
+  display: flex;
+  width: 100%;
+  height: 100%;
+}
+
+.zb-order-split-right {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  min-width: 0;
+  height: 100%;
+  min-height: 375px;
+  background: var(--zb-order-surface-inner, #18191C);
+  border: 1px solid var(--zb-order-border, #26272B);
+  border-radius: 18px;
+  padding: 16px 18px;
+  box-sizing: border-box;
+  box-shadow:
+    6px 6px 18px rgba(0, 0, 0, 0.6),
+    -3px -3px 10px rgba(255, 255, 255, 0.02),
+    inset 0 1px 1px rgba(255, 255, 255, 0.05);
+}
+
+.zb-order-split-right .zb-inner-order-id {
+  font-size: 24px;
+}
+
+.zb-order-split-right .zb-inner-amount {
+  font-size: 22px;
+}
+
+.zb-order-split-right .zb-inner-status-pill {
+  padding: 4px 12px;
+  font-size: 10px;
+}
+
+.zb-order-split-right .zb-order-customer-grid {
+  grid-template-columns: repeat(2, 1fr);
+  gap: 8px;
+}
+
+.zb-order-split-right .zb-customer-box {
+  min-height: 52px;
+  padding: 8px 12px;
+  gap: 10px;
+  border-radius: 12px;
+}
+
+.zb-order-split-right .zb-box-icon {
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+}
+
+.zb-order-split-right .zb-box-label {
+  font-size: 9px;
+}
+
+.zb-order-split-right .zb-box-value {
+  font-size: 12px;
+}
+
+.zb-order-split-right .zb-timeline-columns {
+  grid-template-columns: repeat(7, 1fr);
+  gap: 5px;
+}
+
+.zb-order-split-right .zb-stage-column {
+  gap: 6px;
+}
+
+.zb-order-split-right .zb-status-card {
+  min-height: 84px;
+  padding: 7px 3px;
+  border-radius: 12px;
+}
+
+.zb-order-split-right .zb-status-icon-wrap {
+  height: 20px;
+}
+
+.zb-order-split-right .zb-status-icon-wrap svg {
+  width: 18px;
+  height: 18px;
+}
+
+.zb-order-split-right .zb-status-label-wrap {
+  min-height: 22px;
+}
+
+.zb-order-split-right .zb-status-name {
+  font-size: 10px;
+}
+
+.zb-order-split-right .zb-status-time-wrap {
+  font-size: 9px;
+}
+
+.zb-order-split-right .zb-order-card-footer {
+  margin-top: auto;
+  padding-top: 10px;
+  border-top: 1px dashed rgba(220, 58, 61, 0.35);
+}
+
+.zb-order-split-right .zb-order-date-capsule {
+  padding: 6px 12px;
+  font-size: 11.5px;
+}
+
+.zb-order-split-right .zb-btn-chat {
+  padding: 6px 14px;
+  font-size: 11.5px;
+}
+
+@media (max-width: 1060px) {
+  .zb-order-split-layout {
+    grid-template-columns: 1fr;
+    gap: 20px;
+  }
+}
+
+/* ── Side-by-Side Receipt Scroll & Total Cost Layout (if used) ── */
+.zb-order-receipt-cost-layout {
+  display: grid;
+  grid-template-columns: minmax(360px, 480px) minmax(0, 1fr);
+  gap: 24px;
+  width: 100%;
+  align-items: stretch;
+  box-sizing: border-box;
+}
+
+.zb-order-receipt-col {
+  display: flex;
+  justify-content: center;
+  width: 100%;
+}
+
+.zb-order-cost-col {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+}
+
+/* ── Total Cost & Billing Summary Card ── */
+.zb-order-total-cost-card {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  padding: 28px 26px;
+  background: var(--zb-box-bg);
+  border: 1px solid var(--zb-order-border);
+  border-radius: 24px;
+  box-shadow: var(--zb-box-shadow);
+  box-sizing: border-box;
+  height: 100%;
+}
+
+.zb-cost-card-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.zb-cost-card-title-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.zb-cost-card-badge {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.8px;
+  text-transform: uppercase;
+  color: var(--zb-brand-red);
+}
+
+.zb-cost-card-heading {
+  margin: 0;
+  font-family: 'Outfit', 'Inter', system-ui, sans-serif;
+  font-size: 17px;
+  font-weight: 900;
+  letter-spacing: -0.2px;
+  color: var(--zb-order-text-primary);
+}
+
+.zb-cost-paid-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: rgba(34, 197, 94, 0.12);
+  border: 1px solid rgba(34, 197, 94, 0.35);
+  color: #22c55e;
+  font-size: 12px;
+  font-weight: 800;
+}
+
+/* Big Highlighted Amount Box */
+.zb-cost-highlight-box {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 20px 22px;
+  background: var(--zb-order-recessed);
+  border: 1px solid var(--zb-order-border);
+  border-radius: 18px;
+}
+
+.zb-cost-highlight-label {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--zb-order-text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.zb-cost-highlight-amount {
+  font-family: 'Outfit', 'Inter', system-ui, sans-serif;
+  font-size: 34px;
+  font-weight: 900;
+  letter-spacing: -0.5px;
+  color: var(--zb-brand-red);
+  line-height: 1.1;
+}
+
+.zb-cost-highlight-sub {
+  font-size: 12px;
+  color: var(--zb-order-text-secondary);
+}
+
+/* Itemized Cost Breakdown */
+.zb-cost-breakdown-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  flex: 1;
+}
+
+.zb-cost-breakdown-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 13.5px;
+}
+
+.zb-cost-row-label {
+  color: var(--zb-order-text-secondary);
+  font-weight: 500;
+}
+
+.zb-cost-row-value {
+  color: var(--zb-order-text-primary);
+  font-weight: 700;
+}
+
+.zb-cost-row-value.is-free {
+  color: #22c55e;
+  font-weight: 800;
+}
+
+.zb-cost-breakdown-divider {
+  width: 100%;
+  height: 1px;
+  background: var(--zb-order-border);
+  margin: 4px 0;
+}
+
+.zb-cost-breakdown-row.is-total .zb-cost-row-label {
+  font-size: 15px;
+  font-weight: 800;
+  color: var(--zb-order-text-primary);
+}
+
+.zb-cost-breakdown-row.is-total .zb-cost-row-value {
+  font-size: 18px;
+  font-weight: 900;
+  color: var(--zb-brand-red);
+}
+
+/* Payment Meta Footer */
+.zb-cost-payment-meta {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  padding-top: 14px;
+  border-top: 1px solid var(--zb-order-border);
+}
+
+.zb-cost-meta-item {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.zb-cost-meta-label {
+  font-size: 11px;
+  color: var(--zb-order-text-muted);
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+}
+
+.zb-cost-meta-value {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--zb-order-text-primary);
+}
+
 /* ── Responsive Rules ── */
 @media (max-width: 1024px) {
+  .zb-order-receipt-cost-layout {
+    grid-template-columns: 1fr;
+    gap: 20px;
+  }
+
   .zb-order-customer-grid {
     grid-template-columns: repeat(2, 1fr);
   }

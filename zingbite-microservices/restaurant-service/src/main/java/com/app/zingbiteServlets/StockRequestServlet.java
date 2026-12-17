@@ -17,7 +17,7 @@ import com.app.zingbiteutils.AuthorizationUtils;
 import com.app.zingbiteutils.DBUtils;
 import com.app.zingbiteutils.OrderEventBroker;
 import com.google.gson.Gson;
-import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 
@@ -97,14 +97,21 @@ public class StockRequestServlet extends HttpServlet {
 
         JsonObject requestBody;
         try {
-            requestBody = JsonParser.parseReader(req.getReader()).getAsJsonObject();
+            JsonElement parsed = JsonParser.parseReader(req.getReader());
+            if (parsed == null || !parsed.isJsonObject()) {
+                resp.setStatus(HttpServletResponse.SC_BAD_REQUEST);
+                resp.getWriter().write("{\"error\":\"Invalid JSON request.\"}");
+                return;
+            }
+            requestBody = parsed.getAsJsonObject();
         } catch (Exception e) {
             resp.setStatus(HttpServletResponse.SC_BAD_REQUEST);
             resp.getWriter().write("{\"error\":\"Invalid JSON request.\"}");
             return;
         }
 
-        String action = requestBody.has("action") ? requestBody.get("action").getAsString() : "create";
+        String action = requestBody.has("action") && !requestBody.get("action").isJsonNull()
+                ? requestBody.get("action").getAsString().trim() : "create";
 
         if ("create".equalsIgnoreCase(action)) {
             handleCreateRequest(user, requestBody, resp);
@@ -114,19 +121,36 @@ public class StockRequestServlet extends HttpServlet {
             handleRejectRequest(user, requestBody, resp);
         } else {
             resp.setStatus(HttpServletResponse.SC_BAD_REQUEST);
-            resp.getWriter().write("{\"error\":\"Unknown action: " + action + "\"}");
+            JsonObject err = new JsonObject();
+            err.addProperty("error", "Unknown action: " + action);
+            resp.getWriter().write(err.toString());
         }
     }
 
     private void handleCreateRequest(User user, JsonObject requestBody, HttpServletResponse resp) throws IOException {
-        if (!requestBody.has("menuItemId") || !requestBody.has("requestedQuantity")) {
+        if (!requestBody.has("menuItemId") || requestBody.get("menuItemId").isJsonNull()
+                || !requestBody.has("requestedQuantity") || requestBody.get("requestedQuantity").isJsonNull()) {
             resp.setStatus(HttpServletResponse.SC_BAD_REQUEST);
             resp.getWriter().write("{\"error\":\"Missing menuItemId or requestedQuantity.\"}");
             return;
         }
 
-        int menuItemId = requestBody.get("menuItemId").getAsInt();
-        int requestedQuantity = requestBody.get("requestedQuantity").getAsInt();
+        int menuItemId;
+        int requestedQuantity;
+        try {
+            menuItemId = requestBody.get("menuItemId").getAsInt();
+            requestedQuantity = requestBody.get("requestedQuantity").getAsInt();
+        } catch (RuntimeException e) {
+            resp.setStatus(HttpServletResponse.SC_BAD_REQUEST);
+            resp.getWriter().write("{\"error\":\"menuItemId and requestedQuantity must be integers.\"}");
+            return;
+        }
+
+        if (menuItemId <= 0) {
+            resp.setStatus(HttpServletResponse.SC_BAD_REQUEST);
+            resp.getWriter().write("{\"error\":\"Invalid menuItemId.\"}");
+            return;
+        }
 
         if (requestedQuantity <= 0 || requestedQuantity > 500) {
             resp.setStatus(HttpServletResponse.SC_BAD_REQUEST);
@@ -137,7 +161,7 @@ public class StockRequestServlet extends HttpServlet {
         Transaction tx = null;
         try (Session hibernateSession = DBUtils.openSession()) {
             Menu menu = hibernateSession.get(Menu.class, menuItemId);
-            if (menu == null) {
+            if (menu == null || menu.getRestaurant() == null) {
                 resp.setStatus(HttpServletResponse.SC_NOT_FOUND);
                 resp.getWriter().write("{\"error\":\"Menu item not found.\"}");
                 return;
@@ -216,7 +240,7 @@ public class StockRequestServlet extends HttpServlet {
             resp.getWriter().write(responseJson.toString());
 
         } catch (Exception e) {
-            if (tx != null) tx.rollback();
+            if (tx != null && tx.isActive()) tx.rollback();
             LOGGER.error("Failed to create quantity request", e);
             resp.setStatus(HttpServletResponse.SC_INTERNAL_SERVER_ERROR);
             resp.getWriter().write("{\"error\":\"Failed to create quantity request.\"}");
@@ -230,13 +254,25 @@ public class StockRequestServlet extends HttpServlet {
             return;
         }
 
-        if (!requestBody.has("requestId")) {
+        if (!requestBody.has("requestId") || requestBody.get("requestId").isJsonNull()) {
             resp.setStatus(HttpServletResponse.SC_BAD_REQUEST);
             resp.getWriter().write("{\"error\":\"Missing requestId.\"}");
             return;
         }
 
-        int requestId = requestBody.get("requestId").getAsInt();
+        int requestId;
+        try {
+            requestId = requestBody.get("requestId").getAsInt();
+        } catch (RuntimeException e) {
+            resp.setStatus(HttpServletResponse.SC_BAD_REQUEST);
+            resp.getWriter().write("{\"error\":\"requestId must be an integer.\"}");
+            return;
+        }
+        if (requestId <= 0) {
+            resp.setStatus(HttpServletResponse.SC_BAD_REQUEST);
+            resp.getWriter().write("{\"error\":\"Invalid requestId.\"}");
+            return;
+        }
 
         Transaction tx = null;
         try (Session hibernateSession = DBUtils.openSession()) {
@@ -258,6 +294,12 @@ public class StockRequestServlet extends HttpServlet {
                     resp.getWriter().write("{\"error\":\"Unauthorized to approve request for this restaurant.\"}");
                     return;
                 }
+            }
+
+            if (!"PENDING".equalsIgnoreCase(stockReq.getStatus())) {
+                resp.setStatus(HttpServletResponse.SC_CONFLICT);
+                resp.getWriter().write("{\"error\":\"Quantity request has already been processed.\"}");
+                return;
             }
 
             Menu menu = hibernateSession.get(Menu.class, stockReq.getMenuItemId());
@@ -298,7 +340,7 @@ public class StockRequestServlet extends HttpServlet {
             resp.getWriter().write(responseJson.toString());
 
         } catch (Exception e) {
-            if (tx != null) tx.rollback();
+            if (tx != null && tx.isActive()) tx.rollback();
             LOGGER.error("Failed to approve quantity request", e);
             resp.setStatus(HttpServletResponse.SC_INTERNAL_SERVER_ERROR);
             resp.getWriter().write("{\"error\":\"Failed to approve quantity request.\"}");
@@ -312,13 +354,25 @@ public class StockRequestServlet extends HttpServlet {
             return;
         }
 
-        if (!requestBody.has("requestId")) {
+        if (!requestBody.has("requestId") || requestBody.get("requestId").isJsonNull()) {
             resp.setStatus(HttpServletResponse.SC_BAD_REQUEST);
             resp.getWriter().write("{\"error\":\"Missing requestId.\"}");
             return;
         }
 
-        int requestId = requestBody.get("requestId").getAsInt();
+        int requestId;
+        try {
+            requestId = requestBody.get("requestId").getAsInt();
+        } catch (RuntimeException e) {
+            resp.setStatus(HttpServletResponse.SC_BAD_REQUEST);
+            resp.getWriter().write("{\"error\":\"requestId must be an integer.\"}");
+            return;
+        }
+        if (requestId <= 0) {
+            resp.setStatus(HttpServletResponse.SC_BAD_REQUEST);
+            resp.getWriter().write("{\"error\":\"Invalid requestId.\"}");
+            return;
+        }
 
         Transaction tx = null;
         try (Session hibernateSession = DBUtils.openSession()) {
@@ -340,6 +394,12 @@ public class StockRequestServlet extends HttpServlet {
                     resp.getWriter().write("{\"error\":\"Unauthorized to reject request for this restaurant.\"}");
                     return;
                 }
+            }
+
+            if (!"PENDING".equalsIgnoreCase(stockReq.getStatus())) {
+                resp.setStatus(HttpServletResponse.SC_CONFLICT);
+                resp.getWriter().write("{\"error\":\"Quantity request has already been processed.\"}");
+                return;
             }
 
             tx = hibernateSession.beginTransaction();
@@ -373,7 +433,7 @@ public class StockRequestServlet extends HttpServlet {
             resp.getWriter().write(responseJson.toString());
 
         } catch (Exception e) {
-            if (tx != null) tx.rollback();
+            if (tx != null && tx.isActive()) tx.rollback();
             LOGGER.error("Failed to reject quantity request", e);
             resp.setStatus(HttpServletResponse.SC_INTERNAL_SERVER_ERROR);
             resp.getWriter().write("{\"error\":\"Failed to reject quantity request.\"}");

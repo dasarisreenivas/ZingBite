@@ -15,16 +15,18 @@ import jakarta.servlet.annotation.WebServlet;
 import jakarta.servlet.http.HttpServlet;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
-import jakarta.servlet.http.HttpSession;
 
 import org.hibernate.Session;
 import com.app.zingbitedao.ReviewDAO;
 import com.app.zingbitedaoimpl.ReviewDAOImplementation;
 import com.app.zingbitemodels.Review;
 import com.app.zingbitemodels.User;
+import com.app.zingbiteutils.AuthorizationUtils;
 import com.app.zingbiteutils.DBUtils;
 import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
+import com.google.gson.JsonParseException;
 import com.google.gson.JsonParser;
 
 @WebServlet("/api/reviews")
@@ -49,8 +51,13 @@ public class ReviewServlet extends HttpServlet {
 
         int restaurantId;
         try {
-            restaurantId = Integer.parseInt(restIdStr);
+            restaurantId = Integer.parseInt(restIdStr.trim());
         } catch (NumberFormatException e) {
+            response.setStatus(HttpServletResponse.SC_BAD_REQUEST);
+            response.getWriter().write("{\"error\":\"Invalid restaurantId parameter\"}");
+            return;
+        }
+        if (restaurantId <= 0) {
             response.setStatus(HttpServletResponse.SC_BAD_REQUEST);
             response.getWriter().write("{\"error\":\"Invalid restaurantId parameter\"}");
             return;
@@ -96,22 +103,7 @@ public class ReviewServlet extends HttpServlet {
         response.setContentType("application/json");
         response.setCharacterEncoding("UTF-8");
 
-        HttpSession session = request.getSession(false);
-        if (session == null) {
-            response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
-            response.getWriter().write("{\"error\":\"Please log in to submit a review\"}");
-            return;
-        }
-
-        User user = null;
-        try {
-            user = (User) session.getAttribute("loggedInUser");
-        } catch (ClassCastException e) {
-            try {
-                session.invalidate();
-            } catch (Exception ignored) {}
-        }
-
+        User user = AuthorizationUtils.requireAuthenticated(request);
         if (user == null) {
             response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
             response.getWriter().write("{\"error\":\"Please log in to submit a review\"}");
@@ -121,9 +113,17 @@ public class ReviewServlet extends HttpServlet {
         JsonObject jsonResponse = new JsonObject();
         try {
             BufferedReader reader = request.getReader();
-            JsonObject requestBody = JsonParser.parseReader(reader).getAsJsonObject();
+            JsonElement parsed = JsonParser.parseReader(reader);
+            if (parsed == null || !parsed.isJsonObject()) {
+                response.setStatus(HttpServletResponse.SC_BAD_REQUEST);
+                response.getWriter().write("{\"error\":\"Invalid JSON request body\"}");
+                return;
+            }
+            JsonObject requestBody = parsed.getAsJsonObject();
 
-            if (!requestBody.has("restaurantId") || !requestBody.has("rating") || !requestBody.has("reviewText")) {
+            if (!requestBody.has("restaurantId") || requestBody.get("restaurantId").isJsonNull()
+                    || !requestBody.has("rating") || requestBody.get("rating").isJsonNull()
+                    || !requestBody.has("reviewText") || requestBody.get("reviewText").isJsonNull()) {
                 response.setStatus(HttpServletResponse.SC_BAD_REQUEST);
                 response.getWriter().write("{\"error\":\"Missing required fields: restaurantId, rating, or reviewText\"}");
                 return;
@@ -131,7 +131,13 @@ public class ReviewServlet extends HttpServlet {
 
             int restaurantId = requestBody.get("restaurantId").getAsInt();
             int rating = requestBody.get("rating").getAsInt();
-            String reviewText = requestBody.get("reviewText").getAsString();
+            String reviewText = requestBody.get("reviewText").getAsString().trim();
+
+            if (restaurantId <= 0) {
+                response.setStatus(HttpServletResponse.SC_BAD_REQUEST);
+                response.getWriter().write("{\"error\":\"Invalid restaurantId\"}");
+                return;
+            }
 
             if (rating < 1 || rating > 5) {
                 response.setStatus(HttpServletResponse.SC_BAD_REQUEST);
@@ -139,9 +145,9 @@ public class ReviewServlet extends HttpServlet {
                 return;
             }
 
-            if (reviewText.trim().isEmpty()) {
+            if (reviewText.isEmpty() || reviewText.length() > 1000) {
                 response.setStatus(HttpServletResponse.SC_BAD_REQUEST);
-                response.getWriter().write("{\"error\":\"Review text cannot be empty\"}");
+                response.getWriter().write("{\"error\":\"Review text must be between 1 and 1000 characters\"}");
                 return;
             }
 
@@ -166,10 +172,14 @@ public class ReviewServlet extends HttpServlet {
                 jsonResponse.addProperty("error", "Failed to save review");
             }
             response.getWriter().write(jsonResponse.toString());
+        } catch (JsonParseException | IllegalStateException | UnsupportedOperationException | NumberFormatException e) {
+            response.setStatus(HttpServletResponse.SC_BAD_REQUEST);
+            jsonResponse.addProperty("error", "Invalid review payload");
+            response.getWriter().write(jsonResponse.toString());
         } catch (Exception e) {
             LOGGER.error("Unexpected servlet error", e);
             response.setStatus(HttpServletResponse.SC_INTERNAL_SERVER_ERROR);
-            jsonResponse.addProperty("error", "An error occurred: " + e.getMessage());
+            jsonResponse.addProperty("error", "An error occurred while saving the review");
             response.getWriter().write(jsonResponse.toString());
         }
     }
@@ -180,7 +190,9 @@ public class ReviewServlet extends HttpServlet {
         obj.addProperty("userId", review.getUserId());
         obj.addProperty("rating", review.getRating());
         obj.addProperty("reviewText", review.getReviewText());
-        obj.addProperty("createdAt", review.getCreatedAt().toString());
+        if (review.getCreatedAt() != null) {
+            obj.addProperty("createdAt", review.getCreatedAt().toString());
+        }
         if (review.getRestaurantReply() != null) {
             obj.addProperty("restaurantReply", review.getRestaurantReply());
         }

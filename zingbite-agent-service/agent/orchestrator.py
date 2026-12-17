@@ -13,6 +13,10 @@ class AgentOrchestrator:
         self.tools = {tool.name(): tool for tool in tools}
 
     def process_message(self, session_id: str, message: str, context: AgentContext) -> dict:
+        with self.memory.conversation(session_id):
+            return self._process_message(session_id, message, context)
+
+    def _process_message(self, session_id: str, message: str, context: AgentContext) -> dict:
         # Get memory and Dialogue state tracker
         history = self.memory.get_history(session_id)
         dst = self.memory.get_dst(session_id)
@@ -36,6 +40,14 @@ class AgentOrchestrator:
                 tool_result = tool.execute(tool_params, context)
             except Exception as e:
                 print(f"Error executing tool {tool_name}:", e)
+                error_text = "I ran into an unexpected error while processing that request. Please try again."
+                self.memory.add_message(session_id, "bot", error_text)
+                return ResponseBuilder.build_response(
+                    text=error_text,
+                    action="NONE",
+                    payload={"status": "error", "reason": "tool_execution_error"},
+                    quick_actions=["Try again", "Open homepage"]
+                )
                 
         # 4. Generate response message (NLG)
         if self._is_tool_error(tool_result):
@@ -80,13 +92,14 @@ class AgentOrchestrator:
         )
 
     def _is_tool_error(self, tool_result) -> bool:
-        return bool(tool_result and (tool_result.payload or {}).get("status") == "error")
+        return bool(tool_result and isinstance(tool_result.payload, dict) and tool_result.payload.get("status") == "error")
 
     def _map_intent_to_tool(self, intent: str) -> str:
         intent_tool_map = {
             "SEARCH_FOOD": "MenuSearch",
             "ORDER_FOOD": "Cart",
             "CHECK_CART": "Cart",
+            "CHECKOUT": "Navigation",
             "TRACK_ORDER": "OrderTracker",
             "GET_RECOMMENDATION": "Recommend",
             "ASK_ETA": "ETA",
@@ -103,6 +116,8 @@ class AgentOrchestrator:
             params["action_type"] = "view"
         elif intent == "ORDER_FOOD":
             params["action_type"] = "add"
+        elif intent == "CHECKOUT":
+            params["destination"] = "checkout"
         return params
 
     def _map_intent_to_nlg_category(self, intent: str, tool_result) -> str:

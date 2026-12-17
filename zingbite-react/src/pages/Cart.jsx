@@ -1000,15 +1000,15 @@ const Cart = () => {
 
   const items = useMemo(() => getCartItems(cart), [cart]);
 
+  const firstRestId = items?.[0]?.restaurantId || items?.[0]?.restaurant_id || cart?.restaurantId;
+
   useEffect(() => {
-    if (!items || items.length === 0) return;
-    const restId = items[0]?.restaurantId || items[0]?.restaurant_id || cart?.restaurantId;
-    if (!restId) return;
+    if (!items || items.length === 0 || !firstRestId) return;
 
     const fetchMenuStock = async () => {
       try {
-        const res = await axios.get(`/api/menu?restaurantId=${restId}`);
-        const menuItems = res.data?.menu || res.data || [];
+        const res = await axios.get(`/api/menu?restaurantId=${firstRestId}`);
+        const menuItems = res.data?.menuList || res.data?.menu || (Array.isArray(res.data) ? res.data : []);
         if (Array.isArray(menuItems)) {
           const map = {};
           for (const m of menuItems) {
@@ -1019,12 +1019,12 @@ const Cart = () => {
           }
           setLiveStockMap(prev => ({ ...prev, ...map }));
         }
-      } catch (err) {
+      } catch {
         // silent fallback
       }
     };
     fetchMenuStock();
-  }, [items, cart?.restaurantId]);
+  }, [firstRestId, items?.length]);
 
   const getAvailableStockForItem = useCallback((item) => {
     const itemId = getItemId(item);

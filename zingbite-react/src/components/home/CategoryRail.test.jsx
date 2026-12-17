@@ -3,16 +3,7 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, test, vi } from 'vitest';
 import { CategoryRail } from './CategoryRail';
 
-const categories = [
-  {
-    name: 'Biryani',
-    image: '/biryani.jpg',
-    ingredients: [
-      { image: '/ingredients/herb.webp', left: '10%', top: '30%', size: 50, rotate: -13, hoverX: -6, hoverY: -4, hoverRotate: -5, layer: 'back' }
-    ]
-  },
-  { name: 'Burger', image: '/burger.jpg' }
-];
+import { FOOD_CATEGORIES as categories } from '../../constants/foodCategories';
 
 describe('CategoryRail', () => {
   test('renders category buttons and marks the active category', () => {
@@ -30,8 +21,41 @@ describe('CategoryRail', () => {
     expect(screen.getByRole('heading', { name: 'Browse by craving' })).toBeInTheDocument();
     expect(screen.getByText('Biryani')).toBeInTheDocument();
     expect(screen.getByText('Burger').closest('button')).toHaveClass('active');
-    expect(container.querySelector('.category-ingredient')).toHaveAttribute('src', '/ingredients/herb.webp');
-    expect(container.querySelector('.category-ingredient-layer')).toHaveAttribute('aria-hidden', 'true');
+    expect(container.querySelectorAll('.category-dish')).toHaveLength(categories.length);
+    expect(container.querySelector('.category-ingredient')).toBeNull();
+  });
+
+  test('pins on an upward swipe at the top and restores navigation on the first reverse pixel', () => {
+    vi.stubGlobal('matchMedia', () => ({ matches: true }));
+    vi.stubGlobal('scrollY', 300);
+    const root = document.documentElement;
+    Object.defineProperty(root, 'scrollHeight', { configurable: true, value: window.innerHeight + 1000 });
+    try {
+      const { container } = render(<CategoryRail categories={categories} railRef={createRef()} />);
+      const rail = container.querySelector('.category-rail');
+      const scroll = (y) => {
+        vi.stubGlobal('scrollY', y);
+        fireEvent.scroll(window);
+      };
+      rail.style.top = '-46px';
+      vi.spyOn(rail, 'getBoundingClientRect').mockReturnValue({ top: 120 });
+      scroll(350);
+      expect(rail).not.toHaveClass('is-pinned');
+      rail.getBoundingClientRect.mockReturnValue({ top: -46 });
+      scroll(500);
+      expect(rail).toHaveClass('is-pinned');
+      scroll(499);
+      expect(rail).not.toHaveClass('is-pinned');
+      expect(rail).toHaveClass('is-covered');
+      scroll(500);
+      expect(rail).toHaveClass('is-pinned');
+      rail.getBoundingClientRect.mockReturnValue({ top: 80 });
+      scroll(300);
+      expect(rail).not.toHaveClass('is-covered');
+    } finally {
+      delete root.scrollHeight;
+      vi.unstubAllGlobals();
+    }
   });
 
   test('calls rail and category handlers', () => {

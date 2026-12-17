@@ -40,7 +40,10 @@ public class SpaFallbackHandler implements WebExceptionHandler {
 
     @Override
     public Mono<Void> handle(ServerWebExchange exchange, Throwable error) {
-        if (!isNotFound(error) || !isBrowserNavigation(exchange)) {
+        if (exchange.getResponse().isCommitted()
+                || !isNotFound(error)
+                || !isBrowserNavigation(exchange)
+                || !index.exists()) {
             return Mono.error(error);
         }
 

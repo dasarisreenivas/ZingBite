@@ -203,7 +203,7 @@ const Register = () => {
           max-height: calc(100vh - 72px);
           font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, 'Outfit', sans-serif;
           overflow: hidden;
-          background: #f4f5f8;
+          background: var(--bg-main);
           color: #111827;
           transition: background-color 0.25s ease, color 0.25s ease;
         }
@@ -293,9 +293,7 @@ const Register = () => {
           justify-content: center;
           padding: 16px 20px;
           overflow: hidden;
-          background:
-            radial-gradient(circle at 80% 12%, rgba(247, 55, 79, 0.08), transparent 280px),
-            linear-gradient(180deg, rgba(247, 55, 79, 0.035) 0%, #f4f5f8 42%);
+          background: var(--bg-main);
           position: relative;
           transition: background 0.25s ease;
         }
@@ -321,7 +319,7 @@ const Register = () => {
           transform-style: preserve-3d;
           border: none !important;
           outline: none !important;
-          background: linear-gradient(145deg, #ffffff 0%, #f0f2f6 100%);
+          background: var(--bg-card);
           box-shadow:
             0 24px 55px rgba(28, 28, 28, 0.08),
             0 8px 20px rgba(28, 28, 28, 0.04),
@@ -704,7 +702,7 @@ const Register = () => {
           gap: 8px;
           height: 42px;
           border-radius: 21px;
-          background: linear-gradient(145deg, #ffffff, #f0f2f6);
+          background: var(--bg-card);
           box-shadow:
             0 6px 14px rgba(0, 0, 0, 0.07),
             inset 0 1px 2px rgba(255, 255, 255, 0.95);
@@ -846,7 +844,7 @@ const Register = () => {
         /* ========================================================= */
         [data-theme='dark'] .register-page,
         .dark .register-page {
-          background: #0d0f13 !important;
+          background: var(--bg-main) !important;
           color: #ffffff !important;
         }
 
@@ -868,12 +866,12 @@ const Register = () => {
 
         [data-theme='dark'] .register-form-section,
         .dark .register-form-section {
-          background: #0d0f13 !important;
+          background: var(--bg-main) !important;
         }
 
         [data-theme='dark'] .register-form-container,
         .dark .register-form-container {
-          background: radial-gradient(ellipse at 50% 16%, #1f232b 0%, #171a20 48%, #13151a 80%, #0f1115 100%) !important;
+          background: var(--bg-card) !important;
           box-shadow:
             0 28px 65px rgba(0, 0, 0, 0.7),
             0 10px 25px rgba(0, 0, 0, 0.45),

@@ -13,14 +13,12 @@ import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 
 public class VRPRouteOptimizer {
-    private static final String DEFAULT_ML_SERVICE_URL = "http://localhost:5010";
-    private static final Duration ML_ROUTE_CONNECT_TIMEOUT = Duration.ofMillis(300);
-    private static final Duration ML_ROUTE_REQUEST_TIMEOUT = Duration.ofMillis(500);
-    private static final long ML_ROUTE_CACHE_TTL_MS = 60_000;
+    private static final Duration ROAD_ROUTE_CONNECT_TIMEOUT = Duration.ofSeconds(2);
+    private static final long ROAD_ROUTE_CACHE_TTL_MS = 60_000;
     private static final HttpClient ROUTE_HTTP_CLIENT = HttpClient.newBuilder()
-            .connectTimeout(ML_ROUTE_CONNECT_TIMEOUT)
+            .connectTimeout(ROAD_ROUTE_CONNECT_TIMEOUT)
             .build();
-    private static final Map<String, CachedRoutePaths> mlRouteCache = new ConcurrentHashMap<>();
+    private static final Map<String, CachedRoutePaths> roadRouteCache = new ConcurrentHashMap<>();
 
     private static class CachedRoutePaths {
         final Map<String, List<Node>> paths;
@@ -32,7 +30,7 @@ public class VRPRouteOptimizer {
         }
 
         boolean isExpired() {
-            return System.currentTimeMillis() - timestamp > ML_ROUTE_CACHE_TTL_MS;
+            return System.currentTimeMillis() - timestamp > ROAD_ROUTE_CACHE_TTL_MS;
         }
     }
 
@@ -572,64 +570,6 @@ public class VRPRouteOptimizer {
         return Math.max(2.0, predictedETA);
     }
 
-    private static Map<String, List<Node>> fetchMlRoutePaths(double riderLat, double riderLon,
-                                                             double restLat, double restLon,
-                                                             double custLat, double custLon) {
-        if (!isValidRouteCoordinate(riderLat, riderLon)
-                || !isValidRouteCoordinate(restLat, restLon)
-                || !isValidRouteCoordinate(custLat, custLon)) {
-            return new HashMap<>();
-        }
-
-        String cacheKey = buildRouteCacheKey(riderLat, riderLon, restLat, restLon, custLat, custLon);
-        CachedRoutePaths cached = mlRouteCache.get(cacheKey);
-        if (cached != null && !cached.isExpired()) {
-            return copyRoutePaths(cached.paths);
-        }
-
-        JsonObject payload = new JsonObject();
-        payload.addProperty("riderLat", riderLat);
-        payload.addProperty("riderLon", riderLon);
-        payload.addProperty("restLat", restLat);
-        payload.addProperty("restLon", restLon);
-        payload.addProperty("custLat", custLat);
-        payload.addProperty("custLon", custLon);
-        payload.addProperty("custALat", custLat);
-        payload.addProperty("custALon", custLon);
-        payload.addProperty("custBLat", custLat);
-        payload.addProperty("custBLon", custLon);
-        payload.addProperty("weather", weather);
-        payload.addProperty("perishableLifo", perishableLifo);
-        payload.addProperty("useAStar", useAStar);
-
-        try {
-            HttpRequest request = HttpRequest.newBuilder()
-                    .uri(getMlRouteUri())
-                    .timeout(ML_ROUTE_REQUEST_TIMEOUT)
-                    .header("Accept", "application/json")
-                    .header("Content-Type", "application/json")
-                    .header("User-Agent", "ZingBite/1.0")
-                    .POST(HttpRequest.BodyPublishers.ofString(payload.toString()))
-                    .build();
-
-            HttpResponse<String> response = ROUTE_HTTP_CLIENT.send(request, HttpResponse.BodyHandlers.ofString());
-            if (response.statusCode() < 200 || response.statusCode() >= 300) {
-                return new HashMap<>();
-            }
-
-            Map<String, List<Node>> paths = parseMlRouteResponse(response.body());
-            if (hasUsableRoute(paths.get("pathFM")) || hasUsableRoute(paths.get("pathLM1"))) {
-                mlRouteCache.put(cacheKey, new CachedRoutePaths(paths));
-            }
-            return paths;
-        } catch (InterruptedException ex) {
-            Thread.currentThread().interrupt();
-            return new HashMap<>();
-        } catch (Exception ex) {
-            return new HashMap<>();
-        }
-    }
-
     static Map<String, List<Node>> parseMlRouteResponse(String responseBody) {
         Map<String, List<Node>> paths = new HashMap<>();
         try {
@@ -710,43 +650,6 @@ public class VRPRouteOptimizer {
                 && Double.isFinite(longitude) && longitude >= -180.0 && longitude <= 180.0;
     }
 
-    private static String buildRouteCacheKey(double riderLat, double riderLon, double restLat, double restLon, double custLat, double custLon) {
-        return String.format(
-                Locale.US,
-                "%s|%.4f,%.4f|%.4f,%.4f|%.4f,%.4f",
-                getMlRouteUrl(),
-                riderLat,
-                riderLon,
-                restLat,
-                restLon,
-                custLat,
-                custLon
-        );
-    }
-
-    private static URI getMlRouteUri() {
-        return URI.create(getMlRouteUrl());
-    }
-
-    private static String getMlRouteUrl() {
-        String explicitRouteUrl = System.getProperty("zingbite.ml.routeUrl");
-        if (explicitRouteUrl == null || explicitRouteUrl.isBlank()) {
-            explicitRouteUrl = System.getenv("ZINGBITE_ML_ROUTE_URL");
-        }
-        if (explicitRouteUrl != null && !explicitRouteUrl.isBlank()) {
-            return explicitRouteUrl.trim();
-        }
-
-        String baseUrl = System.getProperty("zingbite.ml.serviceUrl");
-        if (baseUrl == null || baseUrl.isBlank()) {
-            baseUrl = System.getenv("ZINGBITE_ML_SERVICE_URL");
-        }
-        if (baseUrl == null || baseUrl.isBlank()) {
-            baseUrl = DEFAULT_ML_SERVICE_URL;
-        }
-        return baseUrl.replaceAll("/+$", "") + "/predict/route";
-    }
-
     private static boolean hasUsableRoute(List<Node> route) {
         return route != null && route.size() > 1;
     }
@@ -771,40 +674,67 @@ public class VRPRouteOptimizer {
         return copy;
     }
 
-    /**
-     * Dynamically calculates first-mile and last-mile routing path coordinate nodes.
-     * It asks the ML routing service first and falls back to the built-in VRP graph
-     * only for route legs that the ML service cannot provide.
-     */
-    public static Map<String, List<Node>> getVRPPathsForOrder(double riderLat, double riderLon, 
-                                                              double restLat, double restLon, 
+    /** Live tracking must use road geometry, never the synthetic simulation graph. */
+    public static Map<String, List<Node>> getVRPPathsForOrder(double riderLat, double riderLon,
+                                                              double restLat, double restLon,
                                                               double custLat, double custLon) {
-        Map<String, List<Node>> mlPaths = fetchMlRoutePaths(
-            riderLat, riderLon,
-            restLat, restLon,
-            custLat, custLon
-        );
-        List<Node> pathFM = copyRoute(mlPaths.get("pathFM"));
-        List<Node> pathLM = copyRoute(mlPaths.get("pathLM1"));
+        Map<String, List<Node>> paths = new HashMap<>();
+        paths.put("pathFM", fetchRoadRoute(riderLat, riderLon, restLat, restLon));
+        paths.put("pathLM1", fetchRoadRoute(restLat, restLon, custLat, custLon));
+        return paths;
+    }
 
-        if (!hasUsableRoute(pathFM) || !hasUsableRoute(pathLM)) {
-            VRPRouteOptimizer optimizer = new VRPRouteOptimizer(
-                riderLat, riderLon,
-                restLat, restLon,
-                custLat, custLon,
-                custLat, custLon // Single customer order tracking
-            );
-            if (!hasUsableRoute(pathFM)) {
-                pathFM = optimizer.findRoute(0, 1, useAStar); // Rider -> Restaurant
-            }
-            if (!hasUsableRoute(pathLM)) {
-                pathLM = optimizer.findRoute(1, 2, useAStar); // Restaurant -> Customer
-            }
+    private static List<Node> fetchRoadRoute(double fromLat, double fromLon, double toLat, double toLon) {
+        if (!isValidRouteCoordinate(fromLat, fromLon) || !isValidRouteCoordinate(toLat, toLon)) {
+            return new ArrayList<>();
         }
+        String baseUrl = System.getProperty("zingbite.osrm.url");
+        if (baseUrl == null || baseUrl.isBlank()) baseUrl = System.getenv("ZINGBITE_OSRM_BASE_URL");
+        // shortcut: public demo service has no availability guarantee; configure a dedicated OSRM server for production.
+        if (baseUrl == null || baseUrl.isBlank()) baseUrl = "https://router.project-osrm.org";
+        String url = String.format(Locale.US,
+                "%s/route/v1/driving/%.6f,%.6f;%.6f,%.6f?overview=full&geometries=geojson&steps=false",
+                baseUrl.replaceAll("/+$", ""), fromLon, fromLat, toLon, toLat);
+        CachedRoutePaths cached = roadRouteCache.get(url);
+        if (cached != null && !cached.isExpired()) return copyRoute(cached.paths.get("route"));
+        List<Node> route = new ArrayList<>();
+        try {
+            HttpRequest request = HttpRequest.newBuilder(URI.create(url))
+                    .timeout(Duration.ofSeconds(4))
+                    .header("Accept", "application/json")
+                    .header("User-Agent", "ZingBite/1.0").GET().build();
+            HttpResponse<String> response = ROUTE_HTTP_CLIENT.send(request, HttpResponse.BodyHandlers.ofString());
+            if (response.statusCode() == 200) route = parseRoadRouteResponse(response.body());
+        } catch (InterruptedException ex) {
+            Thread.currentThread().interrupt();
+            return route;
+        } catch (Exception ex) {
+            // Leave markers visible without inventing a route when the provider is unavailable.
+        }
+        roadRouteCache.entrySet().removeIf(entry -> entry.getValue().isExpired());
+        if (roadRouteCache.size() >= 1000) roadRouteCache.clear();
+        roadRouteCache.put(url, new CachedRoutePaths(Map.of("route", route)));
+        return route;
+    }
 
-        Map<String, List<Node>> pathMap = new HashMap<>();
-        pathMap.put("pathFM", pathFM);
-        pathMap.put("pathLM1", pathLM);
-        return pathMap;
+    static List<Node> parseRoadRouteResponse(String body) {
+        List<Node> route = new ArrayList<>();
+        try {
+            JsonObject root = JsonParser.parseString(body).getAsJsonObject();
+            if (!"Ok".equals(root.get("code").getAsString())) return route;
+            JsonObject geometry = root.getAsJsonArray("routes").get(0).getAsJsonObject()
+                    .getAsJsonObject("geometry");
+            if (!"LineString".equals(geometry.get("type").getAsString())) return route;
+            for (JsonElement element : geometry.getAsJsonArray("coordinates")) {
+                JsonArray point = element.getAsJsonArray();
+                double lon = point.get(0).getAsDouble();
+                double lat = point.get(1).getAsDouble();
+                if (!isValidRouteCoordinate(lat, lon)) return new ArrayList<>();
+                route.add(new Node(route.size(), "Road route", lat, lon));
+            }
+            return hasUsableRoute(route) ? route : new ArrayList<>();
+        } catch (Exception ex) {
+            return new ArrayList<>();
+        }
     }
 }

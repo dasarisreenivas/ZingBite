@@ -70,6 +70,7 @@ public class NotificationDAOImplementation implements NotificationDAO {
                 tx.commit();
                 return true;
             }
+            tx.commit();
         } catch (Exception e) {
             if (tx != null && tx.isActive()) {
                 try {
@@ -81,6 +82,29 @@ public class NotificationDAOImplementation implements NotificationDAO {
             if (session != null && session.isOpen()) {
                 session.close();
             }
+        }
+        return false;
+    }
+
+    @Override
+    public boolean markAsRead(int notificationId, int userId) {
+        Transaction tx = null;
+        try (Session session = DBUtils.openSession()) {
+            tx = session.beginTransaction();
+            int updated = session.createMutationQuery(
+                    "UPDATE Notification SET status = 'READ' WHERE id = :id AND userId = :userId")
+                    .setParameter("id", notificationId)
+                    .setParameter("userId", userId)
+                    .executeUpdate();
+            tx.commit();
+            return updated > 0;
+        } catch (Exception e) {
+            if (tx != null && tx.isActive()) {
+                try {
+                    tx.rollback();
+                } catch (Exception ignored) {}
+            }
+            LOGGER.error("Unexpected error", e);
         }
         return false;
     }

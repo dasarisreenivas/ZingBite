@@ -33,12 +33,15 @@ import com.app.zingbitemodels.User;
 import com.app.zingbitemodels.Job;
 import com.app.zingbitemodels.Application;
 import com.app.zingbitemodels.EmailNotification;
+import com.app.zingbiteutils.AuthorizationUtils;
 import com.app.zingbiteutils.DBUtils;
 import com.app.zingbiteutils.LRUCache;
 import com.app.zingbiteutils.SanitizationUtils;
 import com.google.gson.Gson;
 import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
+import com.google.gson.JsonParseException;
 import com.google.gson.JsonParser;
 
 @WebServlet("/api/careers")
@@ -110,14 +113,12 @@ public class CareersServlet extends HttpServlet {
             }
 
         } else if ("applications".equals(action)) {
-            HttpSession session = req.getSession(false);
-            if (session == null || session.getAttribute("loggedInUser") == null) {
+            User user = AuthorizationUtils.requireAuthenticated(req);
+            if (user == null) {
                 resp.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
                 resp.getWriter().write("{\"error\":\"Please log in to view applications\"}");
                 return;
             }
-
-            User user = (User) session.getAttribute("loggedInUser");
             JsonArray responseArray = new JsonArray();
 
             try (Session hibernateSession = DBUtils.openSession()) {
@@ -150,14 +151,12 @@ public class CareersServlet extends HttpServlet {
                 resp.getWriter().write("{\"error\":\"Failed to load applications\"}");
             }
         } else if ("notifications".equals(action)) {
-            HttpSession session = req.getSession(false);
-            if (session == null || session.getAttribute("loggedInUser") == null) {
+            User user = AuthorizationUtils.requireAuthenticated(req);
+            if (user == null) {
                 resp.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
                 resp.getWriter().write("{\"error\":\"Please log in to view notifications\"}");
                 return;
             }
-
-            User user = (User) session.getAttribute("loggedInUser");
             try (Session hibernateSession = DBUtils.openSession()) {
                 String hql = "from EmailNotification where userId = :userId order by id desc";
                 Query<EmailNotification> query = hibernateSession.createQuery(hql, EmailNotification.class);
@@ -169,6 +168,9 @@ public class CareersServlet extends HttpServlet {
                 resp.setStatus(HttpServletResponse.SC_INTERNAL_SERVER_ERROR);
                 resp.getWriter().write("{\"error\":\"Failed to load notifications\"}");
             }
+        } else {
+            resp.setStatus(HttpServletResponse.SC_BAD_REQUEST);
+            resp.getWriter().write("{\"error\":\"Invalid action\"}");
         }
     }
 
@@ -179,24 +181,31 @@ public class CareersServlet extends HttpServlet {
         resp.setContentType("application/json");
         resp.setCharacterEncoding("UTF-8");
 
-        HttpSession session = req.getSession(false);
-        if (session == null || session.getAttribute("loggedInUser") == null) {
+        User user = AuthorizationUtils.requireAuthenticated(req);
+        if (user == null) {
             resp.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
             resp.getWriter().write("{\"error\":\"Please log in to apply\"}");
             return;
         }
-
-        User user = (User) session.getAttribute("loggedInUser");
+        HttpSession session = req.getSession(false);
 
         try {
             boolean multipart = isMultipart(req);
             JsonObject requestBody = null;
             if (!multipart) {
                 BufferedReader reader = req.getReader();
-                requestBody = JsonParser.parseReader(reader).getAsJsonObject();
+                JsonElement parsed = JsonParser.parseReader(reader);
+                if (parsed == null || !parsed.isJsonObject()) {
+                    resp.setStatus(HttpServletResponse.SC_BAD_REQUEST);
+                    resp.getWriter().write("{\"error\":\"Invalid JSON request body\"}");
+                    return;
+                }
+                requestBody = parsed.getAsJsonObject();
             }
 
-            String action = multipart ? getFormValue(req, "action") : (requestBody.has("action") ? requestBody.get("action").getAsString() : "");
+            String action = multipart
+                    ? getFormValue(req, "action")
+                    : getJsonString(requestBody, "action");
             if ("clearCache".equals(action)) {
                 if (!"super_admin".equals(user.getRole())) {
                     resp.setStatus(HttpServletResponse.SC_FORBIDDEN);
@@ -208,10 +217,32 @@ public class CareersServlet extends HttpServlet {
                 return;
             }
 
-            int jobId = Integer.parseInt(multipart ? getFormValue(req, "jobId") : requestBody.get("jobId").getAsString());
-            String name = SanitizationUtils.escapeHtml(multipart ? getFormValue(req, "name") : requestBody.get("name").getAsString());
-            String email = (multipart ? getFormValue(req, "email") : requestBody.get("email").getAsString()).trim().toLowerCase(Locale.ROOT);
-            String phone = (multipart ? getFormValue(req, "phone") : requestBody.get("phone").getAsString()).trim();
+            String rawJobId = multipart ? getFormValue(req, "jobId") : getJsonString(requestBody, "jobId");
+            if (rawJobId.isEmpty()) {
+                resp.setStatus(HttpServletResponse.SC_BAD_REQUEST);
+                resp.getWriter().write("{\"error\":\"Missing jobId\"}");
+                return;
+            }
+            int jobId = Integer.parseInt(rawJobId);
+            if (jobId <= 0) {
+                resp.setStatus(HttpServletResponse.SC_BAD_REQUEST);
+                resp.getWriter().write("{\"error\":\"Invalid jobId\"}");
+                return;
+            }
+            String rawName = multipart ? getFormValue(req, "name") : getJsonString(requestBody, "name");
+            if (rawName.isEmpty()) {
+                resp.setStatus(HttpServletResponse.SC_BAD_REQUEST);
+                resp.getWriter().write("{\"error\":\"Candidate name is required\"}");
+                return;
+            }
+            String name = SanitizationUtils.escapeHtml(rawName);
+            String email = (multipart ? getFormValue(req, "email") : getJsonString(requestBody, "email")).toLowerCase(Locale.ROOT);
+            if (!SanitizationUtils.isEmail(email)) {
+                resp.setStatus(HttpServletResponse.SC_BAD_REQUEST);
+                resp.getWriter().write("{\"error\":\"Please provide a valid email address\"}");
+                return;
+            }
+            String phone = multipart ? getFormValue(req, "phone") : getJsonString(requestBody, "phone");
             if (!SanitizationUtils.isTenDigitMobile(phone)) {
                 resp.setStatus(HttpServletResponse.SC_BAD_REQUEST);
                 resp.getWriter().write("{\"error\":\"Mobile number must be exactly 10 digits\"}");
@@ -307,15 +338,25 @@ public class CareersServlet extends HttpServlet {
                 
                 resp.getWriter().write("{\"success\":true}");
             } catch (Exception e) {
-                if (tx != null) tx.rollback();
+                if (tx != null && tx.isActive()) tx.rollback();
                 throw e;
             }
 
+        } catch (JsonParseException | IllegalStateException | UnsupportedOperationException | IllegalArgumentException e) {
+            resp.setStatus(HttpServletResponse.SC_BAD_REQUEST);
+            resp.getWriter().write("{\"error\":\"Invalid application request\"}");
         } catch (Exception e) {
             LOGGER.error("Unexpected servlet error", e);
             resp.setStatus(HttpServletResponse.SC_INTERNAL_SERVER_ERROR);
             resp.getWriter().write("{\"error\":\"Failed to submit application\"}");
         }
+    }
+
+    private static String getJsonString(JsonObject obj, String key) {
+        if (obj == null || !obj.has(key) || obj.get(key).isJsonNull()) {
+            return "";
+        }
+        return obj.get(key).getAsString().trim();
     }
 
     private static boolean isMultipart(HttpServletRequest req) {
@@ -365,13 +406,11 @@ public class CareersServlet extends HttpServlet {
     }
 
     private void serveResume(HttpServletRequest req, HttpServletResponse resp) throws IOException {
-        HttpSession session = req.getSession(false);
-        if (session == null || session.getAttribute("loggedInUser") == null) {
+        User user = AuthorizationUtils.requireAuthenticated(req);
+        if (user == null) {
             resp.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
             return;
         }
-
-        User user = (User) session.getAttribute("loggedInUser");
         int appId;
         try {
             appId = Integer.parseInt(req.getParameter("id"));
@@ -404,10 +443,17 @@ public class CareersServlet extends HttpServlet {
         }
 
         resp.setContentType(contentType);
-        resp.setHeader("Content-Disposition", "inline; filename=\"" + fileName + "\"");
+        resp.setHeader("X-Content-Type-Options", "nosniff");
+        resp.setHeader("Content-Disposition", "inline; filename=\"" + fileName.replace("\"", "") + "\"");
         resp.setContentLengthLong(resumeData.length);
         try (OutputStream output = resp.getOutputStream()) {
             output.write(resumeData);
         }
+    }
+
+    @Override
+    public void destroy() {
+        jobsCache.shutdown();
+        super.destroy();
     }
 }

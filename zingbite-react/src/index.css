@@ -1,5 +1,6 @@
 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Outfit:wght@500;700;800&display=swap');
 @import "tailwindcss";
+@import "./styles/chevrons.css";
 
 @theme {
   --color-brand-red: #F7374F;
@@ -14,10 +15,10 @@
   --brand-tint: rgba(247, 55, 79, 0.045);
   --brand-tint-soft: rgba(247, 55, 79, 0.025);
   --brand-tint-medium: rgba(247, 55, 79, 0.09);
-  --bg-main: #ffffff;
-  --bg-surface: #f8f9fa;
-  --bg-surface-hover: #f1f3f5;
-  --bg-card: #ffffff;
+  --bg-main: #FFF8EF;
+  --bg-surface: #f8efe4;
+  --bg-surface-hover: #f3e6d8;
+  --bg-card: var(--bg-main);
   --text-primary: #1c1c1c;
   --text-secondary: #696969;
   --text-muted: #9e9e9e;
@@ -26,11 +27,11 @@
   --success: #60b246;
   --danger: #e23744;
   
-  --surface-card: rgba(255, 255, 255, 0.94);
-  --surface-overlay: rgba(255, 255, 255, 0.96);
+  --surface-card: rgba(255, 248, 239, 0.94);
+  --surface-overlay: rgba(255, 248, 239, 0.96);
   --card-border: rgba(247, 55, 79, 0.1);
   --card-shadow: 0 14px 40px rgba(28, 28, 28, 0.07);
-  --surface-tab-bar: rgba(255, 255, 255, 0.9);
+  --surface-tab-bar: rgba(255, 248, 239, 0.9);
   
   --shadow-sm: 0 2px 8px rgba(28, 28, 28, 0.08);
   --shadow-md: 0 4px 16px rgba(28, 28, 28, 0.08);
@@ -57,10 +58,10 @@
   --brand-tint: rgba(255, 77, 106, 0.08);
   --brand-tint-soft: rgba(255, 77, 106, 0.04);
   --brand-tint-medium: rgba(255, 77, 106, 0.12);
-  --bg-main: #111111;
+  --bg-main: #0E0E0E;
   --bg-surface: #0c0c0c;
   --bg-surface-hover: #181818;
-  --bg-card: #111111;
+  --bg-card: var(--bg-main);
   --text-primary: #f3f4f6;
   --text-secondary: #9ca3af;
   --text-muted: #6b7280;
@@ -69,11 +70,11 @@
   --success: #4ade80;
   --danger: #ff4757;
   
-  --surface-card: rgba(17, 17, 17, 0.96);
-  --surface-overlay: rgba(17, 17, 17, 0.98);
+  --surface-card: rgba(14, 14, 14, 0.96);
+  --surface-overlay: rgba(14, 14, 14, 0.98);
   --card-border: rgba(255, 77, 106, 0.15);
   --card-shadow: 0 14px 40px rgba(0, 0, 0, 0.45);
-  --surface-tab-bar: rgba(17, 17, 17, 0.94);
+  --surface-tab-bar: rgba(14, 14, 14, 0.94);
   
   --shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.35);
   --shadow-md: 0 4px 16px rgba(0, 0, 0, 0.45);
@@ -93,9 +94,7 @@ html {
 
 body {
   font-family: 'Inter', sans-serif;
-  background:
-    linear-gradient(180deg, var(--brand-tint-soft) 0%, var(--bg-main) 340px),
-    var(--bg-main);
+  background: var(--bg-main);
   color: var(--text-primary);
   transition: background-color 0.3s ease, color 0.3s ease;
   line-height: 1.5;
@@ -104,29 +103,13 @@ body {
   overflow-x: hidden;
 }
 
-[data-theme="dark"] body,
-.dark body {
-  background:
-    linear-gradient(180deg, rgba(255, 77, 106, 0.035) 0%, var(--bg-main) 340px),
-    var(--bg-main);
-}
-
 main {
-  background:
-    radial-gradient(circle at top left, rgba(247, 55, 79, 0.05), transparent 320px),
-    linear-gradient(180deg, rgba(247, 55, 79, 0.025) 0%, var(--bg-main) 360px);
+  background: var(--bg-main);
   transition: background-color 0.3s ease;
 }
 
-[data-theme="dark"] main,
-.dark main {
-  background:
-    radial-gradient(circle at top left, rgba(255, 77, 106, 0.06), transparent 320px),
-    linear-gradient(180deg, rgba(255, 77, 106, 0.03) 0%, var(--bg-main) 360px);
-}
-
 .theme-surface {
-  background: rgba(255, 255, 255, 0.96);
+  background: var(--surface-overlay);
   border: 1px solid rgba(247, 55, 79, 0.1);
   box-shadow: 0 10px 30px rgba(28, 28, 28, 0.06);
 }
@@ -167,7 +150,7 @@ main {
 
 [data-theme="dark"] .theme-surface,
 .dark .theme-surface {
-  background: #111111;
+  background: var(--bg-card);
   border-color: rgba(255, 255, 255, 0.08);
   box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
 }
@@ -204,7 +187,7 @@ a {
   transition: color var(--transition-fast);
 }
 
-a:hover {
+a:hover:not(:where(.zb-header *, .zb-dock *)) {
   color: var(--brand-red-hover);
 }
 
@@ -741,9 +724,7 @@ body textarea:focus {
   min-height: 100vh;
   flex-direction: column;
   overflow-x: clip;
-  background:
-    linear-gradient(180deg, rgba(247, 55, 79, 0.035) 0%, transparent 260px),
-    var(--bg-main);
+  background: var(--bg-main);
 }
 
 .app-main {
@@ -795,16 +776,11 @@ body summary {
   transform-style: preserve-3d;
 }
 
-body button:not(:disabled):hover,
-body a[href]:hover,
-body [role="button"]:hover,
-body summary:hover {
+body :is(button:not(:disabled), a[href], [role="button"], summary):hover:not(:where(.zb-header *, .zb-dock *)) {
   filter: saturate(1.04);
 }
 
-body button:not(:disabled):hover svg:not(.spin),
-body a[href]:hover svg:not(.spin),
-body [role="button"]:hover svg:not(.spin) {
+body :is(button:not(:disabled), a[href], [role="button"]):hover:not(:where(.zb-header *, .zb-dock *)) svg:not(.spin) {
   transform: translate3d(1px, -1px, 12px) rotate(-2deg);
 }
 
@@ -1412,13 +1388,11 @@ body .checkout-payment-card:hover::before {
 
 /* ── Login & Register Dark Theme Global Rules ── */
 [data-theme="light"] .login-form-section {
-  background:
-    radial-gradient(circle at 80% 12%, rgba(247, 55, 79, 0.08), transparent 280px),
-    linear-gradient(180deg, rgba(247, 55, 79, 0.035) 0%, #f4f5f8 42%) !important;
+  background: var(--bg-main) !important;
 }
 
 [data-theme="light"] .login-form-container {
-  background: linear-gradient(145deg, #ffffff 0%, #f0f2f6 100%) !important;
+  background: var(--bg-card) !important;
   border: none !important;
   border-radius: 38px !important;
   box-shadow:
@@ -1455,12 +1429,12 @@ body .checkout-payment-card:hover::before {
 
 [data-theme="dark"] .login-form-section,
 .dark .login-form-section {
-  background: #0d0f13 !important;
+  background: var(--bg-main) !important;
 }
 
 [data-theme="dark"] .login-form-container,
 .dark .login-form-container {
-  background: radial-gradient(ellipse at 50% 16%, #1f232b 0%, #171a20 48%, #13151a 80%, #0f1115 100%) !important;
+  background: var(--bg-card) !important;
   border: none !important;
   border-radius: 38px !important;
   box-shadow:
@@ -1505,13 +1479,11 @@ body .checkout-payment-card:hover::before {
 
 
 [data-theme="light"] .register-form-section {
-  background:
-    radial-gradient(circle at 80% 12%, rgba(247, 55, 79, 0.08), transparent 280px),
-    linear-gradient(180deg, rgba(247, 55, 79, 0.035) 0%, #f4f5f8 42%) !important;
+  background: var(--bg-main) !important;
 }
 
 [data-theme="light"] .register-form-container {
-  background: linear-gradient(145deg, #ffffff 0%, #f0f2f6 100%) !important;
+  background: var(--bg-card) !important;
   border: none !important;
   border-radius: 36px !important;
   max-height: calc(100vh - 100px) !important;
@@ -1553,12 +1525,12 @@ body .checkout-payment-card:hover::before {
 
 [data-theme="dark"] .register-form-section,
 .dark .register-form-section {
-  background: #0d0f13 !important;
+  background: var(--bg-main) !important;
 }
 
 [data-theme="dark"] .register-form-container,
 .dark .register-form-container {
-  background: radial-gradient(ellipse at 50% 16%, #1f232b 0%, #171a20 48%, #13151a 80%, #0f1115 100%) !important;
+  background: var(--bg-card) !important;
   border: none !important;
   border-radius: 36px !important;
   max-height: calc(100vh - 100px) !important;

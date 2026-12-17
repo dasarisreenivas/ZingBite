@@ -62,12 +62,13 @@ class RecommendTool(AgentTool):
         for item in menu_items:
             raw_name = item.get("menuName") or item.get("menu_name") or item.get("menuname") or item.get("name") or ""
             raw_description = item.get("description") or item.get("itemdescription") or ""
+            raw_available = item["isAvailable"] if "isAvailable" in item else item.get("isavailable", True)
             normalized_item = {
                 "menuId": item.get("menuId") or item.get("menu_id") or item.get("menuid") or item.get("id"),
                 "menuName": display_menu_name(raw_name, raw_description),
                 "price": float(item.get("price") or 0.0),
                 "description": display_menu_description(raw_name, raw_description),
-                "isAvailable": item.get("isAvailable") or item.get("isavailable") or True,
+                "isAvailable": bool(raw_available),
                 "imagePath": item.get("imagePath") or item.get("imagepath") or "",
                 "restaurantName": item.get("restaurantName") or item.get("restaurant_name") or item.get("restaurantname") or "",
                 "restaurantId": item.get("restaurantId") or item.get("restaurant_id") or item.get("restaurantid"),

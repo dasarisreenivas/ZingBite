@@ -18,7 +18,7 @@ public class RecommendationEngine {
     private static final Map<Integer, Map<Integer, Double>> similarityMatrix = new ConcurrentHashMap<>();
     private static final Map<Integer, Integer> itemPopularity = new ConcurrentHashMap<>();
     private static final Object lock = new Object();
-    private static boolean initialized = false;
+    private static volatile boolean initialized = false;
 
     public static void initialize() {
         synchronized (lock) {

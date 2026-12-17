@@ -3,6 +3,8 @@ package com.app.zingbiteServlets;
 import java.io.IOException;
 import java.io.BufferedReader;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import com.app.zingbitedao.UserDAO;
 import com.app.zingbitedaoimpl.UserDAOImplementation;
 import com.app.zingbiteutils.PasswordUtils;
@@ -10,7 +12,9 @@ import com.app.zingbiteutils.SanitizationUtils;
 import com.app.zingbiteutils.CsrfUtils;
 import com.app.zingbiteutils.UserResponseUtils;
 import com.app.zingbitemodels.User;
+import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
+import com.google.gson.JsonParseException;
 import com.google.gson.JsonParser;
 
 import jakarta.servlet.ServletException;
@@ -22,6 +26,7 @@ import jakarta.servlet.http.HttpSession;
 
 @WebServlet("/api/register")
 public class RegisterServlet extends HttpServlet {
+    private static final Logger LOGGER = LoggerFactory.getLogger(RegisterServlet.class);
 
     @Override
     protected void doPost(HttpServletRequest req, HttpServletResponse resp) throws ServletException, IOException {
@@ -32,29 +37,65 @@ public class RegisterServlet extends HttpServlet {
         JsonObject jsonResponse = new JsonObject();
         
         try {
-            BufferedReader reader = req.getReader();
-            JsonObject requestBody = JsonParser.parseReader(reader).getAsJsonObject();
-            
-            String userName = requestBody.has("username") ? SanitizationUtils.escapeHtml(requestBody.get("username").getAsString()) : null;
-            String email = requestBody.has("email") ? requestBody.get("email").getAsString().trim().toLowerCase() : null;
-            String mobile = requestBody.has("mobile") ? requestBody.get("mobile").getAsString().trim() : null;
-            String password = requestBody.has("password") ? requestBody.get("password").getAsString() : null;
-            String confirmPassword = requestBody.has("confirmPassword") ? requestBody.get("confirmPassword").getAsString() : null;
-            String address = requestBody.has("address") ? SanitizationUtils.escapeHtml(requestBody.get("address").getAsString()) : null;
-            Double latitude = requestBody.has("latitude") && !requestBody.get("latitude").isJsonNull() ? requestBody.get("latitude").getAsDouble() : null;
-            Double longitude = requestBody.has("longitude") && !requestBody.get("longitude").isJsonNull() ? requestBody.get("longitude").getAsDouble() : null;
-            String city = requestBody.has("city") && !requestBody.get("city").isJsonNull() ? SanitizationUtils.escapeHtml(requestBody.get("city").getAsString()) : null;
+            JsonObject requestBody = parseJsonObject(req.getReader());
+            if (requestBody == null) {
+                jsonResponse.addProperty("error", "Invalid request payload");
+                resp.setStatus(HttpServletResponse.SC_BAD_REQUEST);
+                resp.getWriter().write(jsonResponse.toString());
+                return;
+            }
 
-            if (email == null || password == null || userName == null || mobile == null || address == null) {
+            String rawUserName = getOptionalString(requestBody, "username");
+            String rawEmail = getOptionalString(requestBody, "email");
+            String rawMobile = getOptionalString(requestBody, "mobile");
+            String password = getOptionalString(requestBody, "password");
+            String confirmPassword = getOptionalString(requestBody, "confirmPassword");
+            String rawAddress = getOptionalString(requestBody, "address");
+            Double latitude = getOptionalDouble(requestBody, "latitude");
+            Double longitude = getOptionalDouble(requestBody, "longitude");
+            String rawCity = getOptionalString(requestBody, "city");
+
+            String userName = rawUserName != null && !rawUserName.trim().isEmpty()
+                    ? SanitizationUtils.escapeHtml(rawUserName.trim()) : null;
+            String email = rawEmail != null ? rawEmail.trim().toLowerCase() : null;
+            String mobile = rawMobile != null ? rawMobile.trim() : null;
+            String address = rawAddress != null && !rawAddress.trim().isEmpty()
+                    ? SanitizationUtils.escapeHtml(rawAddress.trim()) : null;
+            String city = rawCity != null && !rawCity.trim().isEmpty()
+                    ? SanitizationUtils.escapeHtml(rawCity.trim()) : null;
+
+            if (email == null || email.isEmpty() || password == null || userName == null || mobile == null || address == null) {
                 jsonResponse.addProperty("error", "All fields are required");
                 resp.setStatus(HttpServletResponse.SC_BAD_REQUEST);
                 resp.getWriter().write(jsonResponse.toString());
                 return;
             }
 
+            if (!SanitizationUtils.isEmail(email)) {
+                jsonResponse.addProperty("error", "Invalid email format");
+                resp.setStatus(HttpServletResponse.SC_BAD_REQUEST);
+                resp.getWriter().write(jsonResponse.toString());
+                return;
+            }
+
+            if ((latitude == null) != (longitude == null)
+                    || (latitude != null && (!Double.isFinite(latitude)
+                            || latitude < -90.0 || latitude > 90.0
+                            || !Double.isFinite(longitude)
+                            || longitude < -180.0 || longitude > 180.0))) {
+                jsonResponse.addProperty("error", "Invalid location coordinates");
+                resp.setStatus(HttpServletResponse.SC_BAD_REQUEST);
+                resp.getWriter().write(jsonResponse.toString());
+                return;
+            }
+
+            String mobileDigits = mobile.replaceAll("\\D", "");
             long mobileNumber = 0;
             try {
-                mobileNumber = Long.parseLong(mobile);
+                if (mobileDigits.length() < 10 || mobileDigits.length() > 15) {
+                    throw new NumberFormatException("Invalid mobile length");
+                }
+                mobileNumber = Long.parseLong(mobileDigits);
             } catch (NumberFormatException e) {
                 jsonResponse.addProperty("error", "Invalid mobile number");
                 resp.setStatus(HttpServletResponse.SC_BAD_REQUEST);
@@ -122,6 +163,7 @@ public class RegisterServlet extends HttpServlet {
                         com.app.zingbiteutils.EmailTemplates.welcome(registeredUser.getUserName())
                     );
                     HttpSession session = req.getSession();
+                    req.changeSessionId();
                     session.setAttribute("loggedInUser", registeredUser);
                     String csrfToken = CsrfUtils.generateToken(session);
                     jsonResponse.addProperty("csrfToken", csrfToken);
@@ -132,11 +174,50 @@ public class RegisterServlet extends HttpServlet {
                 jsonResponse.addProperty("error", "Registration failed");
                 resp.setStatus(HttpServletResponse.SC_INTERNAL_SERVER_ERROR);
             }
+        } catch (IllegalArgumentException e) {
+            jsonResponse.addProperty("error", e.getMessage());
+            resp.setStatus(HttpServletResponse.SC_BAD_REQUEST);
         } catch (Exception e) {
+            LOGGER.error("Unexpected registration error", e);
             jsonResponse.addProperty("error", "An error occurred during registration");
             resp.setStatus(HttpServletResponse.SC_INTERNAL_SERVER_ERROR);
         }
 
         resp.getWriter().write(jsonResponse.toString());
+    }
+
+    private static JsonObject parseJsonObject(BufferedReader reader) {
+        try {
+            JsonElement parsed = JsonParser.parseReader(reader);
+            return parsed != null && parsed.isJsonObject() ? parsed.getAsJsonObject() : null;
+        } catch (JsonParseException | IllegalStateException e) {
+            return null;
+        }
+    }
+
+    private static String getOptionalString(JsonObject body, String field) {
+        if (!body.has(field) || body.get(field).isJsonNull()) {
+            return null;
+        }
+        JsonElement value = body.get(field);
+        if (!value.isJsonPrimitive()) {
+            throw new IllegalArgumentException("Invalid field type: " + field);
+        }
+        return value.getAsString();
+    }
+
+    private static Double getOptionalDouble(JsonObject body, String field) {
+        if (!body.has(field) || body.get(field).isJsonNull()) {
+            return null;
+        }
+        JsonElement value = body.get(field);
+        if (!value.isJsonPrimitive()) {
+            throw new IllegalArgumentException("Invalid field type: " + field);
+        }
+        try {
+            return value.getAsDouble();
+        } catch (NumberFormatException e) {
+            throw new IllegalArgumentException("Invalid numeric field: " + field);
+        }
     }
 }

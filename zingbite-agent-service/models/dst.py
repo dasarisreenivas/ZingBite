@@ -8,6 +8,7 @@ class ZingDST:
             "food_item": None,
             "quantity": 1,
             "restaurant_id": None,
+            "order_id": None,
             "cuisine_filter": None,
             "price_max": None,
             "dietary": None,
@@ -18,13 +19,19 @@ class ZingDST:
         self.state["intent"] = intent
         
         if entities.get("FOOD_ITEM"):
-            self.state["food_item"] = entities["FOOD_ITEM"][0]
+            new_food = entities["FOOD_ITEM"][0]
+            if new_food != self.state.get("food_item") and not entities.get("QUANTITY"):
+                self.state["quantity"] = 1
+            self.state["food_item"] = new_food
             
         if entities.get("QUANTITY"):
-            self.state["quantity"] = int(entities["QUANTITY"][0])
+            self.state["quantity"] = max(1, int(entities["QUANTITY"][0]))
             
         if entities.get("PRICE"):
             self.state["price_max"] = int(entities["PRICE"][0])
+
+        if entities.get("ORDER_ID"):
+            self.state["order_id"] = int(entities["ORDER_ID"][0])
             
         if entities.get("CUISINE"):
             self.state["cuisine_filter"] = entities["CUISINE"][0]

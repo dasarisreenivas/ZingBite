@@ -82,6 +82,7 @@ public class MenuServlet extends HttpServlet {
                 }
                 
             } catch (NumberFormatException e) {
+                response.setStatus(HttpServletResponse.SC_BAD_REQUEST);
                 JsonObject jsonResponse = new JsonObject();
                 jsonResponse.addProperty("error", "Invalid restaurant ID");
                 response.getWriter().write(jsonResponse.toString());
@@ -99,6 +100,7 @@ public class MenuServlet extends HttpServlet {
             jsonResponse.add("menuList", filteredList);
             response.getWriter().write(jsonResponse.toString());
         } else {
+            response.setStatus(HttpServletResponse.SC_BAD_REQUEST);
             JsonObject jsonResponse = new JsonObject();
             jsonResponse.addProperty("error", "Missing restaurant ID");
             response.getWriter().write(jsonResponse.toString());
@@ -298,7 +300,10 @@ public class MenuServlet extends HttpServlet {
     }
 
     static double calculateComboDiscount(Menu item, Map<Integer, Double> prices) {
-        if (!"COMBO".equals(item.getItemType()) || item.getConstituentItems().isEmpty()) return 0;
+        if (item == null || !"COMBO".equals(item.getItemType())
+                || item.getConstituentItems() == null || item.getConstituentItems().isEmpty()) {
+            return 0;
+        }
         double regularPrice = item.getConstituentItems().stream()
             .mapToDouble(menuId -> prices.getOrDefault(menuId, 0.0))
             .sum();

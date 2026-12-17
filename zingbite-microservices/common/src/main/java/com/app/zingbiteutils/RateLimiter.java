@@ -42,20 +42,24 @@ public class RateLimiter {
     }
 
     public static int getRemainingRequests(String clientIp) {
+        if (clientIp == null) return MAX_REQUESTS;
         RateLimitEntry entry = requestCounts.get(clientIp);
         if (entry == null) return MAX_REQUESTS;
         return Math.max(0, MAX_REQUESTS - entry.count.get());
     }
 
     public static long getResetTime(String clientIp) {
-        RateLimitEntry entry = requestCounts.get(clientIp);
         long now = System.currentTimeMillis();
+        if (clientIp == null) return (now + WINDOW_MS) / 1000;
+        RateLimitEntry entry = requestCounts.get(clientIp);
         if (entry == null) return (now + WINDOW_MS) / 1000;
         return (entry.windowStart + WINDOW_MS) / 1000;
     }
 
     public static void reset(String clientIp) {
-        requestCounts.remove(clientIp);
+        if (clientIp != null) {
+            requestCounts.remove(clientIp);
+        }
     }
 
     public static void cleanup() {

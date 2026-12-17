@@ -90,6 +90,9 @@ public class CartServlet extends HttpServlet {
                 case "removeCoupon":
                     session.removeAttribute("couponCode");
                     break;
+                default:
+                    sendError(resp, "Invalid action");
+                    return;
             }
 
             clearRestaurantContextIfCartEmpty(session, cart);
@@ -148,6 +151,10 @@ public class CartServlet extends HttpServlet {
             sendError(resp, "Menu item not found");
             return;
         }
+        if (menuItem.getRestaurant() == null) {
+            sendError(resp, "Menu item is not linked to a restaurant");
+            return;
+        }
 
         int newRestaurantId = menuItem.getRestaurant().getRestaurantId();
 
@@ -169,6 +176,12 @@ public class CartServlet extends HttpServlet {
             return;
         }
 
+        CartItem existingCartItem = cart.getItems().get(menuItem.getMenuId());
+        if (existingCartItem != null && existingCartItem.getQuantity() + quantity > 500) {
+            sendError(resp, "Quantity must be between 1 and 500");
+            return;
+        }
+
         CartItem item = new CartItem(
                 menuItem.getMenuId(),
                 newRestaurantId,
@@ -182,8 +195,7 @@ public class CartServlet extends HttpServlet {
 
         session.setAttribute("cart", cart);
         session.setAttribute("restaurantId", newRestaurantId);
-        session.setAttribute("restaurantName",
-                new RestaurantDAOImplementation().getRestaurantById(newRestaurantId).getRestaurantName());
+        session.setAttribute("restaurantName", restaurant.getRestaurantName());
 
         sendCartTotals(req, resp, cart);
     }
@@ -250,7 +262,10 @@ public class CartServlet extends HttpServlet {
                 : null;
         if (surgeParam != null && !surgeParam.trim().isEmpty()) {
             try {
-                surgeMultiplier = Double.parseDouble(surgeParam);
+                double parsedSurge = Double.parseDouble(surgeParam);
+                if (Double.isFinite(parsedSurge) && parsedSurge >= 1.0) {
+                    surgeMultiplier = parsedSurge;
+                }
             } catch (NumberFormatException e) {}
         } else {
             Object sessionSurge = session.getAttribute("surgeMultiplier");

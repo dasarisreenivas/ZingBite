@@ -26,7 +26,25 @@ class DemandForecastTool(AgentTool):
                 quick_actions=["Search food", "Open homepage"]
             )
 
-        restaurant_id = params.get("restaurant_id") or 1
+        raw_restaurant_id = params.get("restaurant_id") or 1
+        restaurant_id = 1
+        if isinstance(raw_restaurant_id, int) and not isinstance(raw_restaurant_id, bool):
+            restaurant_id = raw_restaurant_id
+        elif isinstance(raw_restaurant_id, str):
+            stripped = raw_restaurant_id.strip()
+            if stripped.isdigit():
+                restaurant_id = int(stripped)
+            elif self.engine and stripped:
+                try:
+                    with self.engine.connect() as conn:
+                        row = conn.execute(
+                            text("select RESTAURANTID from restaurant where lower(RESTAURANTNAME) like :name limit 1"),
+                            {"name": f"%{stripped.lower()}%"}
+                        ).fetchone()
+                        if row:
+                            restaurant_id = int(row[0])
+                except Exception as e:
+                    print("DB Error resolving restaurant in DemandForecastTool:", e)
         
         # Load menu items for this restaurant
         menu_items = []

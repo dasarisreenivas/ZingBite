@@ -1,4 +1,4 @@
-import { createContext, useState, useEffect, useContext, useMemo, useCallback } from 'react';
+import { createContext, useState, useEffect, useContext, useMemo, useCallback, useRef } from 'react';
 import axios from 'axios';
 import { trackEvent } from '../utils/analytics';
 import { AuthContext } from './AuthContext';
@@ -58,6 +58,29 @@ export const CartProvider = ({ children }) => {
   const [cartError, setCartError] = useState(null);
 
   const [coupon, setCoupon] = useState(() => readStoredCoupon());
+  const cartRef = useRef(cart);
+  const cartErrorTimerRef = useRef(null);
+
+  useEffect(() => {
+    cartRef.current = cart;
+  }, [cart]);
+
+  useEffect(() => () => {
+    if (cartErrorTimerRef.current) {
+      clearTimeout(cartErrorTimerRef.current);
+    }
+  }, []);
+
+  const showTransientCartError = useCallback((msg) => {
+    setCartError(msg);
+    if (cartErrorTimerRef.current) {
+      clearTimeout(cartErrorTimerRef.current);
+    }
+    cartErrorTimerRef.current = setTimeout(() => {
+      setCartError(null);
+      cartErrorTimerRef.current = null;
+    }, 4000);
+  }, []);
 
   const fetchCart = useCallback(async () => {
     try {
@@ -126,16 +149,9 @@ export const CartProvider = ({ children }) => {
         }
       }
     } catch (err) {
-      // Ignore backend call failures in mock/test
+      return { success: false, message: err.response?.data?.error || 'Coupon could not be validated. Please try again.' };
     }
-
-    const uppercaseCode = String(code || '').toUpperCase().trim();
-    const storedCoupon = getStoredCouponForCode(uppercaseCode);
-    if (storedCoupon) {
-      setCoupon(storedCoupon);
-      return { success: true, message: `Coupon ${storedCoupon.code} applied!` };
-    }
-    return { success: false, message: 'Invalid Coupon Code' };
+    return { success: false, message: 'Coupon was not applied' };
   }, []);
 
   const removeCoupon = useCallback(async () => {
@@ -209,45 +225,44 @@ export const CartProvider = ({ children }) => {
       return true;
     } catch (err) {
       const msg = err.response?.data?.error || 'Failed to add item to cart';
-      setCartError(msg);
+      showTransientCartError(msg);
       console.error(err);
-      setTimeout(() => setCartError(null), 4000);
       return false;
     }
-  }, []);
+  }, [showTransientCartError]);
 
   const removeFromCart = useCallback(async (itemId) => {
-    const snapshot = cart;
+    const snapshot = cartRef.current;
     // Optimistic: remove the item locally
-    const items = Array.isArray(cart.items) ? cart.items : Object.values(cart.items || {});
+    const items = Array.isArray(snapshot.items) ? snapshot.items : Object.values(snapshot.items || {});
     const removedItem = items.find(i => (i.menuId || i.itemId || i.id) === itemId);
     const optimisticItems = items.filter(i => (i.menuId || i.itemId || i.id) !== itemId);
     const removedAmount = removedItem ? (removedItem.price || 0) * (removedItem.quantity || 1) : 0;
-    setCart(prev => ({
-      ...prev,
+    const optimisticCart = {
+      ...snapshot,
       items: optimisticItems,
-      itemCount: Math.max(0, (prev.itemCount || 0) - (removedItem?.quantity || 1)),
-      subtotal: Math.max(0, (prev.subtotal || 0) - removedAmount),
-      total: Math.max(0, (prev.total || 0) - removedAmount),
-    }));
+      itemCount: Math.max(0, (snapshot.itemCount || 0) - (removedItem?.quantity || 1)),
+      subtotal: Math.max(0, (snapshot.subtotal || 0) - removedAmount),
+      total: Math.max(0, (snapshot.total || 0) - removedAmount),
+    };
+    setCart(optimisticCart);
     try {
       const res = await axios.post('/api/cart', { action: 'remove', itemId });
       setCart(res.data);
     } catch (err) {
-      setCart(snapshot);
+      setCart(prev => (prev === optimisticCart ? snapshot : prev));
       const msg = err.response?.data?.error || 'Failed to remove item';
-      setCartError(msg);
+      showTransientCartError(msg);
       console.error(err);
-      setTimeout(() => setCartError(null), 4000);
     }
-  }, [cart]);
+  }, [showTransientCartError]);
 
   const updateQuantity = useCallback(async (itemId, quantity) => {
     if (quantity <= 0) return removeFromCart(itemId);
 
-    const snapshot = cart;
+    const snapshot = cartRef.current;
     // Optimistic: update the quantity locally
-    const items = Array.isArray(cart.items) ? cart.items : Object.values(cart.items || {});
+    const items = Array.isArray(snapshot.items) ? snapshot.items : Object.values(snapshot.items || {});
     const optimisticItems = items.map(i => {
       if ((i.menuId || i.itemId || i.id) === itemId) {
         return { ...i, quantity, subtotal: (i.price || 0) * quantity };
@@ -258,26 +273,26 @@ export const CartProvider = ({ children }) => {
     const oldQty = targetItem?.quantity || 1;
     const diff = quantity - oldQty;
     const priceDiff = (targetItem?.price || 0) * diff;
-    setCart(prev => ({
-      ...prev,
+    const optimisticCart = {
+      ...snapshot,
       items: optimisticItems,
-      itemCount: Math.max(0, (prev.itemCount || 0) + diff),
-      subtotal: Math.max(0, (prev.subtotal || 0) + priceDiff),
-      total: Math.max(0, (prev.total || 0) + priceDiff),
-    }));
+      itemCount: Math.max(0, (snapshot.itemCount || 0) + diff),
+      subtotal: Math.max(0, (snapshot.subtotal || 0) + priceDiff),
+      total: Math.max(0, (snapshot.total || 0) + priceDiff),
+    };
+    setCart(optimisticCart);
     try {
       const res = await axios.post('/api/cart', { action: 'updateQuantity', itemId, quantity });
       setCart(res.data);
       setCartError(null);
       trackEvent('ADD_TO_CART', { itemId, quantity });
     } catch (err) {
-      setCart(snapshot);
+      setCart(prev => (prev === optimisticCart ? snapshot : prev));
       const msg = err.response?.data?.error || 'Failed to update cart';
-      setCartError(msg);
+      showTransientCartError(msg);
       console.error(err);
-      setTimeout(() => setCartError(null), 4000);
     }
-  }, [cart, removeFromCart]);
+  }, [removeFromCart, showTransientCartError]);
 
   const clearAndAdd = useCallback(async (itemId, quantity) => {
     try {

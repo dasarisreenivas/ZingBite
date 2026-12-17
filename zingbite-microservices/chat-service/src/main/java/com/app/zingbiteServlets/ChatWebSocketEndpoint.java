@@ -5,6 +5,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import java.io.IOException;
 import java.util.Date;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
@@ -48,6 +49,13 @@ public class ChatWebSocketEndpoint {
         @PathParam("userId") int userId
     ) throws IOException {
 
+        String normalizedType = type == null ? "" : type.trim().toLowerCase(Locale.ROOT);
+        if (!"order".equals(normalizedType) && !"application".equals(normalizedType)) {
+            session.close(new CloseReason(CloseCodes.VIOLATED_POLICY, "Invalid chat room type."));
+            return;
+        }
+        type = normalizedType;
+
         LOGGER.info("[WebSocket] Connection attempt: type=" + type + ", targetId=" + targetId + ", userId=" + userId);
 
         // 1. HTTP Session and Authorization Validation
@@ -60,7 +68,8 @@ public class ChatWebSocketEndpoint {
             return;
         }
 
-        User loggedInUser = (User) httpSession.getAttribute("loggedInUser");
+        Object attr = httpSession.getAttribute("loggedInUser");
+        User loggedInUser = attr instanceof User ? (User) attr : null;
         if (loggedInUser == null || loggedInUser.getUserID() != userId) {
             LOGGER.info("[WebSocket] Connection rejected: Session user does not match path userId=" + userId);
             session.close(new CloseReason(CloseCodes.VIOLATED_POLICY, "Unauthorized: Session user mismatch."));
@@ -104,13 +113,23 @@ public class ChatWebSocketEndpoint {
     @OnMessage
     public void onMessage(String message, jakarta.websocket.Session session) {
         try {
-            int userId = (int) session.getUserProperties().get("userId");
+            Object rawUserId = session.getUserProperties().get("userId");
             String type = (String) session.getUserProperties().get("type");
-            int targetId = (int) session.getUserProperties().get("targetId");
+            Object rawTargetId = session.getUserProperties().get("targetId");
+            if (!(rawUserId instanceof Integer userId) || type == null || !(rawTargetId instanceof Integer targetId)) {
+                session.close(new CloseReason(CloseCodes.VIOLATED_POLICY, "Session not initialized."));
+                return;
+            }
 
             // Parse the incoming JSON message
-            JsonObject jsonMsg = JsonParser.parseString(message).getAsJsonObject();
-            String rawText = jsonMsg.has("messageText") ? jsonMsg.get("messageText").getAsString() : "";
+            var parsed = JsonParser.parseString(message);
+            if (parsed == null || !parsed.isJsonObject()) {
+                session.getAsyncRemote().sendText("{\"error\":\"Invalid JSON message.\"}");
+                return;
+            }
+            JsonObject jsonMsg = parsed.getAsJsonObject();
+            String rawText = jsonMsg.has("messageText") && !jsonMsg.get("messageText").isJsonNull()
+                    ? jsonMsg.get("messageText").getAsString() : "";
             if (rawText.trim().isEmpty()) {
                 session.getAsyncRemote().sendText("{\"error\":\"Message text cannot be empty.\"}");
                 return;
@@ -204,7 +223,7 @@ public class ChatWebSocketEndpoint {
                     roomSessions.remove(roomKey);
                 }
             }
-            LOGGER.info("[WebSocket] User ID " + userId + " left room: " + roomKey + " (" + reason.getReasonPhrase() + ")");
+            LOGGER.info("[WebSocket] User ID " + userId + " left room: " + roomKey + " (" + (reason != null ? reason.getReasonPhrase() : "closed") + ")");
         }
     }
 

@@ -39,7 +39,7 @@ def _haversine(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
         math.sin(d_lat / 2) ** 2
         + math.sin(d_lon / 2) ** 2 * math.cos(r_lat1) * math.cos(r_lat2)
     )
-    return earth_radius_km * 2 * math.asin(math.sqrt(a))
+    return earth_radius_km * 2 * math.asin(math.sqrt(min(1.0, max(0.0, a))))
 
 
 def _path_distance_km(nodes: list[dict[str, object]]) -> float:
@@ -202,7 +202,11 @@ def create_app(config: MlConfig | None = None) -> Flask:
             return predict_route()
         if model_name not in MODEL_NAMES:
             return jsonify({'error': f'Unknown model: {model_name}'}), 404
-        payload = request.get_json(silent=True) or {}
+        payload = request.get_json(silent=True)
+        if payload is None:
+            payload = {}
+        elif not isinstance(payload, dict):
+            return jsonify({'error': 'Request body must be a JSON object'}), 400
         try:
             return jsonify(predictor.predict(model_name, payload))
         except FileNotFoundError as exc:
@@ -213,7 +217,11 @@ def create_app(config: MlConfig | None = None) -> Flask:
     @app.post('/predict/route')
     @app.post('/predict-route')
     def predict_route():
-        payload = request.get_json(silent=True) or {}
+        payload = request.get_json(silent=True)
+        if payload is None:
+            payload = {}
+        elif not isinstance(payload, dict):
+            return jsonify({'error': 'Request body must be a JSON object'}), 400
 
         rider_lat = _finite_float(payload.get('riderLat'), 12.9580)
         rider_lon = _finite_float(payload.get('riderLon'), 77.5890)
@@ -221,7 +229,7 @@ def create_app(config: MlConfig | None = None) -> Flask:
         rest_lon = _finite_float(payload.get('restLon', payload.get('restaurantLon')), 77.5946)
         cust_lat = _finite_float(payload.get('custLat', payload.get('custALat', payload.get('customerLat'))), 12.9821)
         cust_lon = _finite_float(payload.get('custLon', payload.get('custALon', payload.get('customerLon'))), 77.6085)
-        weather = str(payload.get('weather', 'Sunny'))
+        weather = str(payload.get('weather') or 'Sunny')
         prep_time = _finite_float(payload.get('prepTimeA', payload.get('prepTime')), 10.0)
         is_high_rise = bool(payload.get('isHighRise', payload.get('is_high_rise', False)))
 

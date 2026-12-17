@@ -32,14 +32,19 @@ const RiderApplicationRow = React.memo(({ app, actionLoading, onChat, onUpdateSt
       </td>
       <td>{app.appliedDate || 'N/A'}</td>
       <td>
-        {app.resumeUrl ? (
-          <a className="admin-link-action" href={app.resumeUrl} target="_blank" rel="noreferrer">
-            <FileText size={14} aria-hidden="true" />
-            Resume
-          </a>
-        ) : (
-          <span className="admin-muted">No file</span>
-        )}
+        {(() => {
+          const url = typeof app.resumeUrl === 'string' ? app.resumeUrl.trim() : '';
+          const isSafeUrl = url.startsWith('/') || /^https?:\/\//i.test(url);
+          if (isSafeUrl) {
+            return (
+              <a className="admin-link-action" href={url} target="_blank" rel="noopener noreferrer">
+                <FileText size={14} aria-hidden="true" />
+                Resume
+              </a>
+            );
+          }
+          return <span className="admin-muted">{url ? 'Invalid link' : 'No file'}</span>;
+        })()}
       </td>
       <td>
         <button type="button" className="admin-inline-action neutral" onClick={() => onChat(app.id)}>

@@ -19,7 +19,9 @@ import com.app.zingbiteutils.AuthorizationUtils;
 import com.app.zingbiteutils.EmailService;
 import com.app.zingbiteutils.EmailTemplates;
 import com.google.gson.Gson;
+import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
+import com.google.gson.JsonParseException;
 import com.google.gson.JsonParser;
 
 @WebServlet("/api/emails")
@@ -99,8 +101,13 @@ public class EmailServlet extends HttpServlet {
         }
 
         try {
-            JsonObject requestBody = JsonParser.parseReader(req.getReader()).getAsJsonObject();
-            String action = requestBody.has("action") ? requestBody.get("action").getAsString() : "";
+            JsonElement parsed = JsonParser.parseReader(req.getReader());
+            if (parsed == null || !parsed.isJsonObject()) {
+                writeError(resp, HttpServletResponse.SC_BAD_REQUEST, "Invalid JSON request body.");
+                return;
+            }
+            JsonObject requestBody = parsed.getAsJsonObject();
+            String action = getJsonString(requestBody, "action");
             boolean sendToAdmin = "sendToAdmin".equals(action);
             boolean sendToUser = "sendToUser".equals(action);
             if (!sendToAdmin && !sendToUser) {
@@ -108,8 +115,8 @@ public class EmailServlet extends HttpServlet {
                 return;
             }
 
-            String subject = requestBody.has("subject") ? requestBody.get("subject").getAsString().trim() : "";
-            String message = requestBody.has("message") ? requestBody.get("message").getAsString().trim() : "";
+            String subject = getJsonString(requestBody, "subject");
+            String message = getJsonString(requestBody, "message");
             if (subject.isEmpty() || message.isEmpty()) {
                 writeError(resp, HttpServletResponse.SC_BAD_REQUEST, "Subject and message are required.");
                 return;
@@ -145,7 +152,7 @@ public class EmailServlet extends HttpServlet {
                 writeError(resp, HttpServletResponse.SC_FORBIDDEN, "Only super admins can send mailbox replies.");
                 return;
             }
-            String recipient = requestBody.has("recipient") ? requestBody.get("recipient").getAsString().trim() : "";
+            String recipient = getJsonString(requestBody, "recipient");
             User recipientUser = findUserByRecipient(recipient);
             if (recipientUser == null || recipientUser.getEmail() == null || recipientUser.getEmail().trim().isEmpty()) {
                 writeError(resp, HttpServletResponse.SC_BAD_REQUEST, "Recipient user was not found or has no email.");
@@ -163,10 +170,19 @@ public class EmailServlet extends HttpServlet {
             response.addProperty("message", "Sent to user.");
             resp.setStatus(HttpServletResponse.SC_ACCEPTED);
             resp.getWriter().write(response.toString());
+        } catch (JsonParseException | IllegalStateException | UnsupportedOperationException e) {
+            writeError(resp, HttpServletResponse.SC_BAD_REQUEST, "Invalid mailbox request payload.");
         } catch (Exception e) {
-            LOGGER.error("Failed to send mailbox message to admin", e);
-            writeError(resp, HttpServletResponse.SC_BAD_REQUEST, "Could not send this message.");
+            LOGGER.error("Failed to send mailbox message", e);
+            writeError(resp, HttpServletResponse.SC_INTERNAL_SERVER_ERROR, "Could not send this message.");
         }
+    }
+
+    private static String getJsonString(JsonObject obj, String key) {
+        if (obj == null || !obj.has(key) || obj.get(key).isJsonNull()) {
+            return "";
+        }
+        return obj.get(key).getAsString().trim();
     }
 
     private User findZingBiteAdmin() {

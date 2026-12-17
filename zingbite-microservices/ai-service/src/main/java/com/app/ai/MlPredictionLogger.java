@@ -12,8 +12,9 @@ public class MlPredictionLogger {
     private final Gson gson = new Gson();
 
     public Long log(String endpoint, String modelName, String modelVersion, Integer userId, JsonObject requestJson, JsonObject responseJson) {
+        Transaction tx = null;
         try (Session session = DBUtils.openSession()) {
-            Transaction tx = session.beginTransaction();
+            tx = session.beginTransaction();
             MlPredictionLog log = new MlPredictionLog(
                 modelName,
                 modelVersion,
@@ -26,23 +27,42 @@ public class MlPredictionLogger {
             tx.commit();
             return log.getId();
         } catch (Throwable ignored) {
+            if (tx != null && tx.isActive()) {
+                try { tx.rollback(); } catch (Throwable ignored2) {}
+            }
             return null;
         }
     }
 
-    public boolean recordOutcome(long predictionId, JsonObject outcomeJson) {
+    public enum OutcomeStatus {
+        UPDATED, NOT_FOUND, FORBIDDEN
+    }
+
+    public OutcomeStatus recordOutcomeAuthorized(long predictionId, Integer callerUserId, boolean isSuperAdmin, JsonObject outcomeJson) {
+        Transaction tx = null;
         try (Session session = DBUtils.openSession()) {
             MlPredictionLog log = session.get(MlPredictionLog.class, predictionId);
             if (log == null) {
-                return false;
+                return OutcomeStatus.NOT_FOUND;
             }
-            Transaction tx = session.beginTransaction();
+            if (log.getUserId() != null && !isSuperAdmin
+                    && (callerUserId == null || !log.getUserId().equals(callerUserId))) {
+                return OutcomeStatus.FORBIDDEN;
+            }
+            tx = session.beginTransaction();
             log.setOutcomeJson(gson.toJson(outcomeJson));
             session.merge(log);
             tx.commit();
-            return true;
+            return OutcomeStatus.UPDATED;
         } catch (Throwable ignored) {
-            return false;
+            if (tx != null && tx.isActive()) {
+                try { tx.rollback(); } catch (Throwable ignored2) {}
+            }
+            return OutcomeStatus.NOT_FOUND;
         }
+    }
+
+    public boolean recordOutcome(long predictionId, JsonObject outcomeJson) {
+        return recordOutcomeAuthorized(predictionId, null, true, outcomeJson) == OutcomeStatus.UPDATED;
     }
 }

@@ -26,7 +26,6 @@ public class RedisCacheService {
 
     private RedisClient redisClient;
     private StatefulRedisConnection<String, String> connection;
-    private final Map<String, String> localFallbackCache = new ConcurrentHashMap<>();
 
     private RedisCacheService() {
         initializeRedis();
@@ -51,7 +50,7 @@ public class RedisCacheService {
                 } catch (Exception ignored) {}
                 redisClient = null;
             }
-            LOGGER.warn("[RedisCacheService] Redis unavailable; falling back to local memory cache: {}", ex.getMessage());
+            LOGGER.warn("[RedisCacheService] Redis unavailable; bypassing cache: {}", ex.getMessage());
         }
     }
 
@@ -73,7 +72,7 @@ public class RedisCacheService {
                 LOGGER.warn("[RedisCacheService] Error reading key {}: {}", key, e.getMessage());
             }
         }
-        return localFallbackCache.get(key);
+        return null;
     }
 
     /**
@@ -94,7 +93,7 @@ public class RedisCacheService {
                 LOGGER.warn("[RedisCacheService] Error writing key {}: {}", key, e.getMessage());
             }
         }
-        localFallbackCache.put(key, value);
+        // A cache outage must not serve stale data from an isolated process.
     }
 
     /**
@@ -102,7 +101,6 @@ public class RedisCacheService {
      */
     public void del(String key) {
         if (key == null) return;
-        localFallbackCache.remove(key);
         if (connection != null && connection.isOpen()) {
             try {
                 connection.sync().del(key);
@@ -117,7 +115,6 @@ public class RedisCacheService {
      */
     public void delPattern(String pattern) {
         if (pattern == null) return;
-        localFallbackCache.keySet().removeIf(k -> k.startsWith(pattern.replace("*", "")));
         if (connection != null && connection.isOpen()) {
             try {
                 RedisCommands<String, String> sync = connection.sync();

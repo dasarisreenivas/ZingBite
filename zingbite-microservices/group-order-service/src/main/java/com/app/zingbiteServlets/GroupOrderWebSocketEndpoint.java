@@ -5,8 +5,6 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import java.io.IOException;
 import java.util.*;
-import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.CopyOnWriteArraySet;
 import jakarta.websocket.*;
 import jakarta.websocket.CloseReason.CloseCodes;
 import jakarta.websocket.server.PathParam;
@@ -26,9 +24,6 @@ import com.google.gson.*;
 public class GroupOrderWebSocketEndpoint {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(GroupOrderWebSocketEndpoint.class);
-
-    private static final Map<String, Set<jakarta.websocket.Session>> roomSessions = new ConcurrentHashMap<>();
-    private static final Gson gson = new Gson();
 
     @OnOpen
     public void onOpen(
@@ -50,14 +45,27 @@ public class GroupOrderWebSocketEndpoint {
             return;
         }
 
+        try (Session dbSession = DBUtils.openSession()) {
+            User dbUser = dbSession.get(User.class, userId);
+            if (dbUser == null || Boolean.TRUE.equals(dbUser.getBlocked())) {
+                session.close(new CloseReason(CloseCodes.VIOLATED_POLICY, "Unauthorized: User account unavailable."));
+                return;
+            }
+        }
+
         GroupRoom room = GroupOrderManager.getRoomById(roomId);
         if (room == null || !room.isActive || !room.participants.contains(userId)) {
             session.close(new CloseReason(CloseCodes.VIOLATED_POLICY, "Unauthorized: Not a participant in this room."));
             return;
         }
 
-        String roomKey = String.valueOf(roomId);
-        roomSessions.computeIfAbsent(roomKey, k -> new CopyOnWriteArraySet<>()).add(session);
+        com.app.zingbiteutils.OrderEventBroker.SSEListener listener = data -> {
+            if (!sendTextSafely(session, data)) {
+                throw new IllegalStateException("WebSocket send failed");
+            }
+        };
+        session.getUserProperties().put("groupListener", listener);
+        com.app.zingbiteutils.OrderEventBroker.getInstance().addTopicListener("group:" + roomId, listener);
         LOGGER.info("[GroupWS] Client connected successfully: userId=" + userId + ", room=" + roomId);
     }
 
@@ -67,13 +75,9 @@ public class GroupOrderWebSocketEndpoint {
         @PathParam("roomId") int roomId,
         @PathParam("userId") int userId
     ) {
-        String roomKey = String.valueOf(roomId);
-        Set<jakarta.websocket.Session> sessions = roomSessions.get(roomKey);
-        if (sessions != null) {
-            sessions.remove(session);
-            if (sessions.isEmpty()) {
-                roomSessions.remove(roomKey);
-            }
+        Object listener = session.getUserProperties().remove("groupListener");
+        if (listener instanceof com.app.zingbiteutils.OrderEventBroker.SSEListener handler) {
+            com.app.zingbiteutils.OrderEventBroker.getInstance().removeTopicListener("group:" + roomId, handler);
         }
         LOGGER.info("[GroupWS] Client disconnected: userId=" + userId + ", room=" + roomId);
     }
@@ -107,40 +111,28 @@ public class GroupOrderWebSocketEndpoint {
 
         String action = msgJson.has("action") ? msgJson.get("action").getAsString() : "";
 
-        if ("addItem".equals(action)) {
-            int menuId = msgJson.get("menuId").getAsInt();
-            int quantity = msgJson.get("quantity").getAsInt();
-            if (!isValidQuantity(quantity) || !isValidMenuForRoom(room, menuId)) {
-                sendError(session, "Invalid group cart item");
-                return;
-            }
-            Map<Integer, Integer> userCart = room.userCarts.computeIfAbsent(userId, k -> new ConcurrentHashMap<>());
-            int nextQuantity = userCart.getOrDefault(menuId, 0) + quantity;
-            if (!isValidQuantity(nextQuantity)) {
-                sendError(session, "Quantity must be between 1 and 50");
-                return;
-            }
-            userCart.put(menuId, nextQuantity);
-        } else if ("updateQuantity".equals(action)) {
-            int menuId = msgJson.get("menuId").getAsInt();
-            int quantity = msgJson.get("quantity").getAsInt();
-            Map<Integer, Integer> userCart = room.userCarts.computeIfAbsent(userId, k -> new ConcurrentHashMap<>());
-            if (quantity <= 0) {
-                userCart.remove(menuId);
-            } else {
-                if (!isValidQuantity(quantity) || !isValidMenuForRoom(room, menuId)) {
-                    sendError(session, "Invalid group cart item");
-                    return;
+        try {
+            GroupOrderManager.update(roomId, current -> {
+                if (!current.isActive || !current.participants.contains(userId)) throw new IllegalArgumentException("Room is closed");
+                int menuId = msgJson.get("menuId").getAsInt();
+                Map<Integer, Integer> cart = current.userCarts.computeIfAbsent(userId, ignored -> new HashMap<>());
+                int quantity = "removeItem".equals(action) ? 0 : msgJson.get("quantity").getAsInt();
+                if ("addItem".equals(action)) {
+                    if (!isValidQuantity(quantity)) {
+                        throw new IllegalArgumentException("Quantity to add must be between 1 and 50");
+                    }
+                    quantity = Math.addExact(cart.getOrDefault(menuId, 0), quantity);
+                } else if (!"updateQuantity".equals(action) && !"removeItem".equals(action)) {
+                    throw new IllegalArgumentException("Invalid action");
                 }
-                userCart.put(menuId, quantity);
-            }
-        } else if ("removeItem".equals(action)) {
-            int menuId = msgJson.get("menuId").getAsInt();
-            Map<Integer, Integer> userCart = room.userCarts.computeIfAbsent(userId, k -> new ConcurrentHashMap<>());
-            userCart.remove(menuId);
-        } else {
-            return;
-        }
+                if (quantity == 0) {
+                    cart.remove(menuId);
+                } else {
+                    if (!isValidQuantity(quantity) || !isValidMenuForRoom(current, menuId)) throw new IllegalArgumentException("Invalid item or quantity");
+                    cart.put(menuId, quantity);
+                }
+            });
+        } catch (Exception e) { sendError(session, "Group cart could not be updated"); return; }
 
         // Broadcast updated cart to all sessions in the room
         broadcastCartUpdate(roomId);
@@ -163,7 +155,22 @@ public class GroupOrderWebSocketEndpoint {
     private void sendError(jakarta.websocket.Session session, String message) {
         JsonObject error = new JsonObject();
         error.addProperty("error", message);
-        session.getAsyncRemote().sendText(error.toString());
+        sendTextSafely(session, error.toString());
+    }
+
+    private boolean sendTextSafely(jakarta.websocket.Session session, String payload) {
+        synchronized (session) {
+            if (!session.isOpen()) {
+                return true;
+            }
+            try {
+                session.getBasicRemote().sendText(payload);
+                return true;
+            } catch (IOException ioEx) {
+                LOGGER.warn("[GroupWS] Failed to send WebSocket message: {}", ioEx.getMessage());
+                return false;
+            }
+        }
     }
 
     private void broadcastCartUpdate(int roomId) {
@@ -203,20 +210,6 @@ public class GroupOrderWebSocketEndpoint {
         updateJson.addProperty("type", "cart_update");
         updateJson.add("items", itemsArray);
 
-        String messageText = updateJson.toString();
-        String roomKey = String.valueOf(roomId);
-        Set<jakarta.websocket.Session> sessions = roomSessions.get(roomKey);
-
-        if (sessions != null) {
-            for (jakarta.websocket.Session s : sessions) {
-                if (s.isOpen()) {
-                    try {
-                        s.getBasicRemote().sendText(messageText);
-                    } catch (IOException e) {
-                        LOGGER.warn("[GroupWS] Failed to broadcast to session: " + e.getMessage());
-                    }
-                }
-            }
-        }
+        com.app.zingbiteutils.OrderEventBroker.getInstance().broadcastTopicUpdate("group:" + roomId, updateJson.toString());
     }
 }

@@ -1,0 +1,162 @@
+.zb-deals {
+  --ink: #574964;
+  --paper: #fff;
+  container-type: inline-size;
+  width: 92%;
+  max-width: 1400px;
+  margin: 38px auto 0;
+  color: var(--ink);
+  font-family: Kanit, sans-serif;
+}
+[data-theme="dark"] .zb-deals {
+  --ink: #fff5ef;
+  --paper: #302636;
+}
+.zb-deals :is(h2,h3,p,button) { font-family: inherit; margin: 0; line-height: 1.15; }
+.zb-deals :is(h2,h3) { font-weight: 600; color: inherit; }
+.zb-deals h2 { font-size: clamp(18px,3cqw,36px); }
+.zb-deals button {
+  background: transparent;
+  border: 0;
+  color: inherit;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  padding: 0;
+}
+.zb-deals button:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
+.zb-deals dialog > button { width: clamp(36px,4cqw,46px); height: 44px; }
+.zb-strip { margin-top: 16px; touch-action: pan-y pinch-zoom; perspective: 1200px; }
+.zb-strip article {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 104%;
+  padding: 3cqw 4cqw;
+  color: white;
+  position: relative;
+  isolation: isolate;
+  --surface: #d00054;
+  clip-path: var(--wave);
+  background-color: #740531;
+  overflow-wrap: anywhere;
+  transition: transform .35s ease, background-color .75s ease;
+}
+.zb-strip article::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 3px;
+  clip-path: var(--wave);
+  z-index: -1;
+  background-color: var(--surface);
+  background-image:
+    linear-gradient(175deg, #fff6 0%, #fff1 12%, transparent 33%, #22001c38 67%, #ffbacc26 92%, #fff5),
+    linear-gradient(115deg, #38001e33, transparent 27%, #37002835 47%, #fff2 65%, #fff4 70%, transparent 81%, #27002644);
+  transition: background-color .65s, inset .35s;
+}
+.zb-strip article::after {
+  content: '';
+  position: absolute;
+  inset: 0 0 4px;
+  z-index: -1;
+  pointer-events: none;
+  background: linear-gradient(112deg, transparent 32%, #fff1 42%, #fff6 49%, #fff3 52%, transparent 65%);
+  opacity: 0;
+  transform: translateX(-55%);
+  transition: transform .55s cubic-bezier(.2,.7,.25,1), opacity .28s;
+}
+.zb-strip article + article, .zb-strip[data-phase="1"] article:only-child {
+  justify-self: end;
+  --surface: #8115be;
+  background-color: #460969;
+}
+.zb-strip[data-phase="1"] article:first-child:not(:only-child) { --surface: #bf3200; }
+.zb-strip[data-phase="1"] article + article { --surface: #ac1754; }
+.zb-strip[data-phase="2"] article:first-child { --surface: #bb114d; }
+.zb-strip[data-phase="2"] article + article { --surface: #86149c; }
+@container (min-width: 851px) {
+  .zb-strip article:first-child { padding-right: 6cqw; }
+  .zb-strip article:last-child { padding-left: 6cqw; }
+}
+.zb-copy { width: 59%; }
+.zb-deals h3 { font-size: clamp(22px,3.65cqw,54px); letter-spacing: -.035em; }
+.zb-deals p { font-size: clamp(15px,1.5cqw,21px); margin: .5em 0 1.1em; line-height: 1.35; color: inherit; }
+.zb-art { width: 41%; filter: drop-shadow(0 7px 5px #36052e4d); transition: transform .3s ease-out; }
+.zb-art > * { width: 100%; aspect-ratio: 1; object-fit: contain; display: block; }
+.zb-actions { display: flex; align-items: center; gap: 1.2cqw; flex-wrap: wrap; }
+.zb-actions > button { text-decoration: underline; text-underline-offset: 4px; min-height: 40px; font-size: 15px; }
+.zb-coupon { position: relative; max-width: 100%; width: fit-content; }
+.zb-coupon button {
+  max-width: 100%;
+  background: #fff5df;
+  color: #681432;
+  font-size: clamp(14px,1.35cqw,19px);
+  font-weight: 600;
+  padding: .6em .9em;
+  min-height: 42px;
+  gap: .5em;
+  border-radius: 10px;
+  user-select: text;
+}
+.zb-coupon svg { width: 1em; height: 1em; flex: none; }
+.zb-coupon [role=status] { position: absolute; inset: 100% 0 auto; text-align: center; font-size: 13px; }
+.zb-deals dialog {
+  margin: auto;
+  width: min(90vw,440px);
+  border: none;
+  padding: 28px 28px 44px;
+  border-radius: 20px;
+  color: var(--ink);
+  background: var(--paper);
+  overflow-wrap: anywhere;
+}
+.zb-deals dialog h3 { font-size: 28px; }
+.zb-deals dialog::backdrop { background: rgb(32 12 29 / .62); }
+@container (max-width: 850px) {
+  .zb-strip article { flex-direction: column-reverse; justify-content: flex-end; padding: 6cqw 5cqw 4cqw; text-align: center; }
+  .zb-copy { width: 100%; flex: 1; display: flex; flex-direction: column; }
+  .zb-art { width: min(32cqw,160px); margin-bottom: 2cqw; }
+  .zb-strip h3 { font-size: clamp(18px,6.25cqw,36px); }
+  .zb-strip p { font-size: clamp(13px,3.6cqw,17px); }
+  .zb-actions { flex-direction: column; margin-top: auto; gap: 14px; }
+  .zb-coupon button { padding: .5em .65em; font-size: clamp(12px,3.8cqw,16px); }
+}
+@media (max-width:640px) {
+  .zb-deals { width: 100%; margin-top: 18px; }
+  .zb-deals h2 { padding-inline: 4%; }
+  .zb-strip { grid-template-columns: 1fr; margin-top: 12px; }
+  .zb-strip article:only-child { width: 100%; flex-direction: row; align-items: center; text-align: left; padding: 19px 5cqw 22px; }
+  .zb-strip .zb-copy { width: 61%; flex: none; }
+  .zb-strip .zb-art { width: 39%; max-width: 138px; margin: 0; }
+  .zb-strip h3 { font-size: clamp(23px,7cqw,34px); }
+  .zb-strip p { margin: 4px 0 9px; font-size: clamp(13px,4cqw,16px); }
+  .zb-actions { flex-direction: row; gap: 3cqw; }
+  .zb-actions > button { font-size: 13px; }
+  .zb-coupon button { min-height: 38px; font-size: clamp(12px,3.6cqw,15px); }
+}
+@media (min-width:641px) and (hover:hover) and (prefers-reduced-motion:no-preference) {
+  .zb-strip article { --shift: 1.1cqw; }
+  .zb-strip article + article { --shift: -1.1cqw; }
+  .zb-strip article:only-child { --shift: 0px; }
+  .zb-strip article:hover {
+    transform: translate3d(var(--shift),-8px,32px) rotateX(var(--pitch,5deg)) rotateY(var(--turn,0deg));
+    z-index: 1;
+  }
+  .zb-strip article:hover::before {
+    bottom: 10px;
+    background-color: color-mix(in srgb, var(--surface), #ff418d 12%);
+  }
+  .zb-strip article:hover::after {
+    transform: translateX(var(--reflection, 0%));
+    opacity: .78;
+  }
+  .zb-strip article:hover .zb-art {
+    transform: perspective(500px) translateZ(46px) translateY(-3px) rotateY(var(--turn,0deg)) rotateX(var(--pitch,0deg));
+    filter: drop-shadow(0 14px 7px #36052e66);
+  }
+}
+@media (prefers-reduced-motion:reduce) {
+  .zb-strip article, .zb-strip article::before, .zb-art { transition: none; }
+}

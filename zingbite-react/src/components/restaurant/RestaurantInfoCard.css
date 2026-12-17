@@ -1,0 +1,464 @@
+/* ── RestaurantInfoCard Neumorphic Styling ──
+ * Dual Light/Dark theme support.
+ * In Dark Theme, implements authentic soft dark neumorphism matching the reference:
+ * - Subtle dual-direction extrusion (deep soft shadow + very gentle diffuse top-left highlight)
+ * - Zero blinding white halos
+ * - Preserves exact button colors: Open (#135E4B), Retry/Refresh (#015A84), Logout (#F61C24)
+ */
+
+/* ── 1. Light Mode Tokens ── */
+:root,
+[data-theme='light'] {
+  --ric-page-bg: #F5EDE3;
+  --ric-card-bg: #F3E8DC;
+  --ric-primary-text: #454545;
+  --ric-secondary-text: #666666;
+  --ric-info-red: #C83B32;
+  --ric-open-green: #135E4B;
+  --ric-open-green-shadow: rgba(19, 94, 75, 0.35);
+  --ric-refresh-blue: #015A84;
+  --ric-refresh-blue-shadow: rgba(1, 90, 132, 0.35);
+  --ric-exit-red: #F61C24;
+  --ric-exit-red-shadow: rgba(246, 28, 36, 0.35);
+
+  --ric-card-border: 1px solid rgba(255, 255, 255, 0.6);
+  --ric-card-shadow: 9px 12px 24px rgba(120, 95, 70, 0.18), -7px -7px 18px rgba(255, 255, 255, 0.92);
+  --ric-image-blend-start: rgba(243, 232, 220, 0);
+  --ric-image-blend-mid: rgba(243, 232, 220, 0.65);
+  --ric-image-blend-end: #F3E8DC;
+  --ric-image-pane-bg: #E2D3C4;
+
+  --ric-pill-bg: #F3E8DC;
+  --ric-pill-border: 1px solid rgba(255, 255, 255, 0.5);
+  --ric-pill-shadow: 4px 5px 12px rgba(120, 95, 70, 0.14), -3px -3px 8px rgba(255, 255, 255, 0.90);
+
+  --ric-btn-open-shadow: 4px 5px 12px var(--ric-open-green-shadow), -3px -3px 8px rgba(255, 255, 255, 0.5);
+  --ric-btn-refresh-shadow: 4px 5px 12px var(--ric-refresh-blue-shadow), -3px -3px 8px rgba(255, 255, 255, 0.5);
+  --ric-btn-exit-shadow: 4px 5px 12px var(--ric-exit-red-shadow), -3px -3px 8px rgba(255, 255, 255, 0.5);
+  --ric-pin-color: #6B6864;
+}
+
+/* ── 2. Dark Mode Tokens (Soft Dark Neumorphism, Preserving Exact Colors) ── */
+:root[data-theme='dark'],
+[data-theme='dark'],
+.dark,
+.ric-main-card.is-dark,
+[data-theme='dark'] .ric-main-card,
+.dark .ric-main-card {
+  --ric-page-bg: #0E1013;
+  --ric-card-bg: #181A1E;
+  --ric-primary-text: #F3F4F6;
+  --ric-secondary-text: #9CA3AF;
+  --ric-info-red: #E0534C;
+  --ric-open-green: #135E4B;
+  --ric-open-green-shadow: rgba(19, 94, 75, 0.4);
+  --ric-refresh-blue: #015A84;
+  --ric-refresh-blue-shadow: rgba(1, 90, 132, 0.4);
+  --ric-exit-red: #F61C24;
+  --ric-exit-red-shadow: rgba(246, 28, 36, 0.4);
+
+  /* Card in Dark Mode: Soft dual-shadow neumorphic extrusion without white glare */
+  --ric-card-border: 1px solid rgba(255, 255, 255, 0.05);
+  --ric-card-shadow: 
+    10px 14px 28px rgba(0, 0, 0, 0.75),
+    -4px -4px 12px rgba(255, 255, 255, 0.025);
+  
+  --ric-image-blend-start: rgba(24, 26, 30, 0);
+  --ric-image-blend-mid: rgba(24, 26, 30, 0.65);
+  --ric-image-blend-end: #181A1E;
+  --ric-image-pane-bg: #121316;
+
+  /* Neumorphic Pills in Dark Mode (Soft raised tactile surface matching reference) */
+  --ric-pill-bg: #1A1C20;
+  --ric-pill-border: 1px solid rgba(255, 255, 255, 0.04);
+  --ric-pill-shadow: 
+    4px 5px 12px rgba(0, 0, 0, 0.65),
+    -3px -3px 8px rgba(255, 255, 255, 0.035),
+    inset 1px 1px 1px rgba(255, 255, 255, 0.03);
+
+  /* Tactile Action Buttons with user's exact colors */
+  --ric-btn-open-shadow: 
+    4px 6px 14px rgba(0, 0, 0, 0.55),
+    2px 3px 8px rgba(19, 94, 75, 0.35),
+    -2px -2px 6px rgba(255, 255, 255, 0.04),
+    inset 1px 1px 1px rgba(255, 255, 255, 0.18);
+
+  --ric-btn-refresh-shadow: 
+    4px 6px 14px rgba(0, 0, 0, 0.55),
+    2px 3px 8px rgba(1, 90, 132, 0.35),
+    -2px -2px 6px rgba(255, 255, 255, 0.04),
+    inset 1px 1px 1px rgba(255, 255, 255, 0.18);
+
+  --ric-btn-exit-shadow: 
+    4px 6px 14px rgba(0, 0, 0, 0.55),
+    2px 3px 8px rgba(246, 28, 36, 0.35),
+    -2px -2px 6px rgba(255, 255, 255, 0.04),
+    inset 1px 1px 1px rgba(255, 255, 255, 0.18);
+
+  --ric-pin-color: #9CA3AF;
+}
+
+.ric-card-wrapper {
+  width: 100%;
+  display: flex;
+  justify-content: center;
+  padding: 6px 0;
+  box-sizing: border-box;
+}
+
+/* ── Main Landscape Neumorphic Card (~145px) ── */
+.ric-main-card {
+  width: 94%;
+  max-width: 1670px;
+  min-height: 145px;
+  background-color: var(--ric-card-bg);
+  border-radius: 24px;
+  position: relative;
+  overflow: hidden;
+  box-shadow: var(--ric-card-shadow);
+  border: var(--ric-card-border);
+  display: grid;
+  grid-template-columns: 170px minmax(0, 1fr);
+  align-items: stretch;
+  box-sizing: border-box;
+  font-family: 'Poppins', 'Inter', 'Noto Sans Telugu', system-ui, -apple-system, sans-serif;
+  color: var(--ric-primary-text);
+  user-select: none;
+  transition: background-color 0.25s ease, color 0.25s ease, box-shadow 0.25s ease, border-color 0.25s ease;
+}
+
+/* ── Left Dynamic Image Section ── */
+.ric-image-pane {
+  position: relative;
+  height: 100%;
+  min-height: 145px;
+  overflow: hidden;
+  border-top-left-radius: 24px;
+  border-bottom-left-radius: 24px;
+  background-color: var(--ric-image-pane-bg);
+  transition: background-color 0.25s ease;
+}
+
+.ric-image-pane img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center;
+  display: block;
+  filter: saturate(0.9) contrast(1.02);
+  transition: opacity 0.3s ease;
+}
+
+/* Seamless blend into card surface (Theme Adaptive) */
+.ric-image-blend-overlay {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  background: linear-gradient(
+    to right,
+    var(--ric-image-blend-start) 0%,
+    var(--ric-image-blend-start) 42%,
+    var(--ric-image-blend-mid) 70%,
+    var(--ric-image-blend-end) 92%,
+    var(--ric-image-blend-end) 100%
+  );
+  pointer-events: none;
+  transition: background 0.25s ease;
+}
+
+/* ── Right Content Section (Vertically Centered Action Buttons) ── */
+.ric-content-pane {
+  padding: 12px 22px 12px 18px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 16px;
+  align-items: center; /* Vertically center buttons */
+  position: relative;
+  min-width: 0;
+  box-sizing: border-box;
+  height: 100%;
+}
+
+/* Left Details Column: Details on top, Pills on bottom */
+.ric-details-block {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  height: 100%;
+  min-width: 0;
+  gap: 8px;
+}
+
+.ric-details-col {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+/* Restaurant Title: Little weight (sleek, light-normal) */
+.ric-restaurant-title {
+  font-size: 22px;
+  font-weight: 400; /* Little weight */
+  color: var(--ric-primary-text);
+  letter-spacing: -0.2px;
+  line-height: 1.15;
+  margin: 0;
+  font-family: 'Poppins', 'Inter', sans-serif;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  transition: color 0.25s ease;
+}
+
+/* Address */
+.ric-address-wrap {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  color: var(--ric-secondary-text);
+  line-height: 1.35;
+}
+
+.ric-pin-icon {
+  color: var(--ric-pin-color);
+  flex-shrink: 0;
+  margin-top: 2px;
+  transition: color 0.25s ease;
+}
+
+.ric-address-text {
+  font-size: 13px;
+  font-weight: 350;
+  color: var(--ric-secondary-text);
+  letter-spacing: 0.1px;
+  font-style: normal;
+  line-height: 1.35;
+  transition: color 0.25s ease;
+}
+
+.ric-address-sep {
+  display: inline;
+}
+
+.ric-telugu-span {
+  font-family: 'Noto Sans Telugu', 'Poppins', sans-serif;
+}
+
+/* ── 3 Neumorphic Action Buttons Cluster (Vertically Centered) ── */
+.ric-actions-cluster {
+  display: flex;
+  align-items: center;
+  align-self: center; /* Vertically centered */
+  gap: 10px;
+  flex-shrink: 0;
+}
+
+.ric-action-btn {
+  border: none;
+  outline: none;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-family: 'Poppins', 'Inter', sans-serif;
+  font-size: 13.5px;
+  font-weight: 500;
+  color: #FFFFFF;
+  transition: all 0.15s cubic-bezier(0.4, 0, 0.2, 1);
+  user-select: none;
+  position: relative;
+  box-sizing: border-box;
+}
+
+/* Green Open Button */
+.ric-btn-open {
+  width: 88px;
+  height: 44px;
+  background-color: var(--ric-open-green); /* #135E4B */
+  border-radius: 11px;
+  gap: 6px;
+  box-shadow: var(--ric-btn-open-shadow);
+  border: 1px solid rgba(255, 255, 255, 0.15);
+}
+
+.ric-btn-open:hover {
+  background-color: #0E4E3E;
+  transform: translateY(-1px);
+}
+
+.ric-btn-open:active {
+  box-shadow: inset 2px 2px 5px rgba(0, 0, 0, 0.5), inset -1px -1px 3px rgba(255, 255, 255, 0.1);
+  transform: translateY(1px);
+}
+
+.ric-btn-open.is-closed {
+  background-color: #555555;
+  box-shadow: 2px 4px 10px rgba(0, 0, 0, 0.4);
+}
+
+/* Blue Refresh Button */
+.ric-btn-refresh {
+  width: 44px;
+  height: 44px;
+  background-color: var(--ric-refresh-blue); /* #015A84 */
+  border-radius: 11px;
+  box-shadow: var(--ric-btn-refresh-shadow);
+  border: 1px solid rgba(255, 255, 255, 0.15);
+}
+
+.ric-btn-refresh:hover {
+  background-color: #014768;
+  transform: translateY(-1px);
+}
+
+.ric-btn-refresh:active {
+  box-shadow: inset 2px 2px 5px rgba(0, 0, 0, 0.5), inset -1px -1px 3px rgba(255, 255, 255, 0.1);
+  transform: translateY(1px);
+}
+
+.ric-btn-refresh.is-spinning svg {
+  animation: ricSpin 0.8s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+@keyframes ricSpin {
+  100% { transform: rotate(360deg); }
+}
+
+/* Red Exit Button */
+.ric-btn-exit {
+  width: 44px;
+  height: 44px;
+  background-color: var(--ric-exit-red); /* #F61C24 */
+  border-radius: 11px;
+  box-shadow: var(--ric-btn-exit-shadow);
+  border: 1px solid rgba(255, 255, 255, 0.15);
+}
+
+.ric-btn-exit:hover {
+  background-color: #D91018;
+  transform: translateY(-1px);
+}
+
+.ric-btn-exit:active {
+  box-shadow: inset 2px 2px 5px rgba(0, 0, 0, 0.5), inset -1px -1px 3px rgba(255, 255, 255, 0.1);
+  transform: translateY(1px);
+}
+
+/* ── Bottom Information Pills (Adaptive Neumorphic Raised) ── */
+.ric-pills-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 4px;
+  flex-wrap: nowrap;
+}
+
+.ric-pill {
+  min-width: 105px;
+  height: 35px;
+  padding: 0 12px;
+  background-color: var(--ric-pill-bg);
+  border-radius: 10px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  box-shadow: var(--ric-pill-shadow);
+  border: var(--ric-pill-border);
+  user-select: none;
+  transition: transform 0.2s ease, box-shadow 0.2s ease, background-color 0.25s ease, border-color 0.25s ease;
+  box-sizing: border-box;
+}
+
+.ric-pill:hover {
+  transform: translateY(-1px);
+}
+
+.ric-pill-icon {
+  color: var(--ric-info-red);
+  flex-shrink: 0;
+  transition: color 0.25s ease;
+}
+
+.ric-pill-text {
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--ric-info-red);
+  letter-spacing: 0.1px;
+  white-space: nowrap;
+  transition: color 0.25s ease;
+}
+
+/* ── Responsive Behavior ── */
+@media (max-width: 960px) {
+  .ric-main-card {
+    grid-template-columns: 130px minmax(0, 1fr);
+    min-height: 135px;
+  }
+  .ric-restaurant-title {
+    font-size: 19px;
+  }
+  .ric-address-text {
+    font-size: 12px;
+  }
+  .ric-btn-open {
+    width: 78px;
+    height: 38px;
+    font-size: 12px;
+  }
+  .ric-btn-refresh, .ric-btn-exit {
+    width: 38px;
+    height: 38px;
+  }
+  .ric-pill {
+    min-width: 95px;
+    height: 30px;
+    padding: 0 10px;
+  }
+  .ric-pill-text {
+    font-size: 11.5px;
+  }
+}
+
+@media (max-width: 680px) {
+  .ric-main-card {
+    width: 100%;
+    grid-template-columns: 1fr;
+    height: auto;
+    min-height: unset;
+    border-radius: 18px;
+  }
+  .ric-image-pane {
+    height: 120px;
+    min-height: 120px;
+    border-radius: 18px 18px 0 0;
+  }
+  .ric-image-blend-overlay {
+    background: linear-gradient(
+      to bottom,
+      var(--ric-image-blend-start) 0%,
+      var(--ric-image-blend-mid) 60%,
+      var(--ric-image-blend-end) 100%
+    );
+  }
+  .ric-content-pane {
+    grid-template-columns: 1fr;
+    padding: 12px 14px;
+    gap: 12px;
+    height: auto;
+  }
+  .ric-details-block {
+    height: auto;
+    gap: 10px;
+  }
+  .ric-actions-cluster {
+    align-self: flex-start;
+  }
+  .ric-pills-row {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+}

@@ -1,6 +1,5 @@
 package com.app.zingbiteServlets;
 
-
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import jakarta.servlet.AsyncContext;
@@ -20,6 +19,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 import org.hibernate.Session;
 import org.hibernate.query.Query;
 
@@ -35,23 +35,61 @@ public class GlobalSSEServlet extends HttpServlet {
 
     private static final long serialVersionUID = 1L;
 
-    private static final Set<PrintWriter> activeWriters = ConcurrentHashMap.newKeySet();
+    private static final Set<SseClient> activeClients = ConcurrentHashMap.newKeySet();
     private static final ScheduledExecutorService heartbeatScheduler = Executors.newSingleThreadScheduledExecutor(runnable -> {
         Thread thread = new Thread(runnable, "SSE-Heartbeat");
         thread.setDaemon(true);
         return thread;
     });
 
+    private static final class SseClient {
+        final AsyncContext asyncContext;
+        final PrintWriter writer;
+        final List<String> topics;
+        final int userId;
+        final AtomicBoolean closed = new AtomicBoolean(false);
+        OrderEventBroker.SSEListener listener;
+
+        SseClient(AsyncContext asyncContext, PrintWriter writer, List<String> topics, int userId) {
+            this.asyncContext = asyncContext;
+            this.writer = writer;
+            this.topics = topics;
+            this.userId = userId;
+        }
+
+        void close(boolean completeAsync) {
+            if (!closed.compareAndSet(false, true)) {
+                return;
+            }
+            activeClients.remove(this);
+            LOGGER.info("[GlobalSSEServlet] Client disconnected from topics " + topics + " (User ID: " + userId + ")");
+            if (listener != null) {
+                for (String topic : topics) {
+                    OrderEventBroker.getInstance().removeTopicListener(topic, listener);
+                }
+            }
+            if (completeAsync) {
+                try {
+                    asyncContext.complete();
+                } catch (IllegalStateException ignored) {}
+            }
+        }
+    }
+
     static {
         heartbeatScheduler.scheduleAtFixedRate(() -> {
-            for (PrintWriter writer : activeWriters) {
+            for (SseClient client : activeClients) {
                 try {
-                    synchronized (writer) {
-                        writer.write(":\n\n");
-                        writer.flush();
+                    boolean broken;
+                    synchronized (client.writer) {
+                        client.writer.write(":\n\n");
+                        broken = client.writer.checkError();
+                    }
+                    if (broken) {
+                        client.close(true);
                     }
                 } catch (Exception e) {
-                    activeWriters.remove(writer);
+                    client.close(true);
                 }
             }
         }, 15, 15, TimeUnit.SECONDS);
@@ -67,7 +105,6 @@ public class GlobalSSEServlet extends HttpServlet {
         response.setHeader("Connection", "keep-alive");
 
         User user = AuthorizationUtils.requireAuthenticated(request);
-        final User finalUser = user;
 
         String topicParam = request.getParameter("topic");
         if (topicParam == null || topicParam.trim().isEmpty()) {
@@ -146,65 +183,65 @@ public class GlobalSSEServlet extends HttpServlet {
         asyncContext.setTimeout(0); // Infinite timeout
 
         final PrintWriter writer = response.getWriter();
-        activeWriters.add(writer);
-
-        // Log connection
         String userRole = user != null ? user.getRole() : "anonymous";
         int userId = user != null ? user.getUserID() : 0;
-        LOGGER.info("[GlobalSSEServlet] Client connected to topic '" + topicParam + "' (User ID: " + userId + ", Role: " + userRole + ")");
-
-        // Send initial connection packet
-        synchronized (writer) {
-            writer.write("event: connected\ndata: {}\n\n");
-            writer.flush();
-        }
+        final SseClient client = new SseClient(asyncContext, writer, topicsToSubscribe, userId);
 
         final OrderEventBroker.SSEListener listener = new OrderEventBroker.SSEListener() {
             @Override
             public void onUpdate(String data) {
+                boolean broken;
                 synchronized (writer) {
                     writer.write("data: " + data + "\n\n");
-                    writer.flush();
+                    broken = writer.checkError();
+                }
+                if (broken) {
+                    client.close(true);
+                    throw new IllegalStateException("SSE client disconnected");
                 }
             }
         };
-
-        // Register to all resolved topics
-        for (String topic : topicsToSubscribe) {
-            OrderEventBroker.getInstance().addTopicListener(topic, listener);
-        }
+        client.listener = listener;
 
         asyncContext.addListener(new AsyncListener() {
-            private void cleanUp() {
-                activeWriters.remove(writer);
-                int uId = finalUser != null ? finalUser.getUserID() : 0;
-                LOGGER.info("[GlobalSSEServlet] Client disconnected from topics " + topicsToSubscribe + " (User ID: " + uId + ")");
-                for (String topic : topicsToSubscribe) {
-                    OrderEventBroker.getInstance().removeTopicListener(topic, listener);
-                }
-            }
-
             @Override
             public void onComplete(AsyncEvent event) throws IOException {
-                cleanUp();
+                client.close(false);
             }
 
             @Override
             public void onTimeout(AsyncEvent event) throws IOException {
-                cleanUp();
-                asyncContext.complete();
+                client.close(true);
             }
 
             @Override
             public void onError(AsyncEvent event) throws IOException {
-                cleanUp();
-                asyncContext.complete();
+                client.close(true);
             }
 
             @Override
             public void onStartAsync(AsyncEvent event) throws IOException {
             }
         });
+
+        activeClients.add(client);
+        LOGGER.info("[GlobalSSEServlet] Client connected to topic '" + topicParam + "' (User ID: " + userId + ", Role: " + userRole + ")");
+
+        // Send initial connection packet
+        boolean initialBroken;
+        synchronized (writer) {
+            writer.write("event: connected\ndata: {}\n\n");
+            initialBroken = writer.checkError();
+        }
+        if (initialBroken) {
+            client.close(true);
+            return;
+        }
+
+        // Register to all resolved topics
+        for (String topic : topicsToSubscribe) {
+            OrderEventBroker.getInstance().addTopicListener(topic, listener);
+        }
     }
 
     private boolean addAuthenticatedTopic(String topicPrefix, User user, HttpServletResponse response, List<String> topicsToSubscribe)

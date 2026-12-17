@@ -58,6 +58,31 @@ public class Orders implements Serializable{
 	@Column(name = "surgeReason")
 	private String surgeReason;
 	
+    @Column(name = "checkoutKey", unique = true, length = 100)
+    private String checkoutKey;
+    @Column(name = "checkoutFingerprint", length = 64)
+    private String checkoutFingerprint;
+    @Column(name = "deliveryAddress", length = 1000)
+    private String deliveryAddress;
+    @Column(name = "deliveryPhone", length = 32)
+    private String deliveryPhone;
+    @Column(name = "deliveryLatitude")
+    private Double deliveryLatitude;
+    @Column(name = "deliveryLongitude")
+    private Double deliveryLongitude;
+    public String getCheckoutKey() { return checkoutKey; }
+    public void setCheckoutKey(String value) { checkoutKey = value; }
+    public String getCheckoutFingerprint() { return checkoutFingerprint; }
+    public void setCheckoutFingerprint(String value) { checkoutFingerprint = value; }
+    public String getDeliveryAddress() { return deliveryAddress; }
+    public void setDeliveryAddress(String value) { deliveryAddress = value; }
+    public String getDeliveryPhone() { return deliveryPhone; }
+    public void setDeliveryPhone(String value) { deliveryPhone = value; }
+    public Double getDeliveryLatitude() { return deliveryLatitude; }
+    public void setDeliveryLatitude(Double value) { deliveryLatitude = value; }
+    public Double getDeliveryLongitude() { return deliveryLongitude; }
+    public void setDeliveryLongitude(Double value) { deliveryLongitude = value; }
+
 	public Orders() {
 		super();
 	}

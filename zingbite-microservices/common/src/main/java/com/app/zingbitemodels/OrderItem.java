@@ -27,6 +27,15 @@ public class OrderItem implements Serializable{
 	@Column(name = "subTotal")
 	private double subTotal;
 	
+    @Column(name = "reservedQuantity")
+    private Integer reservedQuantity;
+    @Column(name = "stockRequestId")
+    private Integer stockRequestId;
+    public int getReservedQuantity() { return reservedQuantity == null ? 0 : reservedQuantity; }
+    public void setReservedQuantity(int value) { reservedQuantity = value; }
+    public Integer getStockRequestId() { return stockRequestId; }
+    public void setStockRequestId(Integer value) { stockRequestId = value; }
+
 	public OrderItem() {
 		super();
 	}

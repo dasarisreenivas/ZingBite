@@ -2,7 +2,7 @@ package com.app.zingbiteutils;
 
 public class EmailTemplates {
 
-    private static String baseUrl = System.getenv().getOrDefault("APP_BASE_URL", "http://localhost:5173/zingbite");
+    private static String baseUrl = AppConfig.get("APP_BASE_URL", "http://localhost:8090/zingbite");
 
     public static void setBaseUrl(String url) {
         baseUrl = url;
@@ -12,13 +12,17 @@ public class EmailTemplates {
         return baseUrl;
     }
 
+    private static String escape(String value) {
+        return value == null ? "" : SanitizationUtils.escapeHtml(value);
+    }
+
     private static String getBaseTemplate(String title, String bodyContent) {
         return "<!DOCTYPE html>"
              + "<html>"
              + "<head>"
              + "  <meta charset='utf-8'>"
              + "  <meta name='viewport' content='width=device-width, initial-scale=1.0'>"
-             + "  <title>" + title + "</title>"
+             + "  <title>" + escape(title) + "</title>"
              + "  <style>"
              + "    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; background-color: #f8f9fa; color: #1a1625; margin: 0; padding: 20px; }"
              + "    .container { max-width: 600px; margin: 0 auto; background: #ffffff; border-radius: 12px; overflow: hidden; box-shadow: 0 4px 15px rgba(0,0,0,0.05); border: 1px solid #e5e7eb; }"
@@ -76,12 +80,12 @@ public class EmailTemplates {
 
     public static String orderPlaced(String userName, int orderId, float amount, String date) {
         String content = "<h2>Order Placed Successfully! 🎉</h2>"
-                       + "<p>Dear " + SanitizationUtils.escapeHtml(userName) + ", your transaction has been processed, and your order has been received by the kitchen.</p>"
+                       + "<p>Dear " + escape(userName) + ", your transaction has been processed, and your order has been received by the kitchen.</p>"
                        + "<div class='highlight-box'>"
                        + "  <b>Order Details:</b><br/>"
                        + "  • Order ID: <b>ZB-" + orderId + "</b><br/>"
                        + "  • Amount Paid: <b>&#8377;" + String.format("%.2f", amount) + "</b><br/>"
-                       + "  • Order Time: <b>" + date + "</b>"
+                       + "  • Order Time: <b>" + escape(date) + "</b>"
                        + "</div>"
                        + "<p>The restaurant is currently reviewing your order details. We will alert you the moment they accept it and begin preparing the food.</p>"
                        + "<a href='" + baseUrl + "/track-order?orderId=ZB-" + orderId + "' class='btn'>Track Your Order</a>";
@@ -89,12 +93,13 @@ public class EmailTemplates {
     }
 
     public static String orderStatusUpdate(String userName, int orderId, String status) {
+        String safeStatus = escape(status);
         String icon = "Preparing".equalsIgnoreCase(status) ? "🍳" : "🍱";
-        String content = "<h2>Order Status Update: " + status + " " + icon + "</h2>"
-                       + "<p>Dear " + SanitizationUtils.escapeHtml(userName) + ", the status of your order <b>ZB-" + orderId + "</b> has been updated.</p>"
+        String content = "<h2>Order Status Update: " + safeStatus + " " + icon + "</h2>"
+                       + "<p>Dear " + escape(userName) + ", the status of your order <b>ZB-" + orderId + "</b> has been updated.</p>"
                        + "<div class='highlight-box' style='text-align: center; padding: 24px;'>"
                        + "  Current Stage:<br/>"
-                       + "  <span style='font-size: 24px; font-weight: 800; color: #F7374F;'>" + status.toUpperCase() + "</span>"
+                       + "  <span style='font-size: 24px; font-weight: 800; color: #F7374F;'>" + safeStatus.toUpperCase() + "</span>"
                        + "</div>"
                        + "<p>We will continue to notify you of major updates. You can track live telemetry changes and converse with the delivery rider directly from the dashboard.</p>"
                        + "<a href='" + baseUrl + "/track-order?orderId=ZB-" + orderId + "' class='btn'>Open Live Tracking</a>";
@@ -130,15 +135,17 @@ public class EmailTemplates {
     }
 
     public static String applicationStatusUpdate(String candidateName, String jobTitle, String status) {
+        String safeJobTitle = escape(jobTitle);
+        String safeStatus = escape(status);
         String content = "<h2>Job Application Status Update</h2>"
-                       + "<p>Dear " + SanitizationUtils.escapeHtml(candidateName) + ",</p>"
-                       + "<p>Thank you for your interest in joining the ZingBite team. We wanted to inform you that we have reviewed and updated your application for the <b>" + SanitizationUtils.escapeHtml(jobTitle) + "</b> position.</p>"
+                       + "<p>Dear " + escape(candidateName) + ",</p>"
+                       + "<p>Thank you for your interest in joining the ZingBite team. We wanted to inform you that we have reviewed and updated your application for the <b>" + safeJobTitle + "</b> position.</p>"
                        + "<div class='highlight-box' style='text-align: center; padding: 20px;'>"
                        + "  Application Status:<br/>"
-                       + "  <span style='font-size: 20px; font-weight: 800; color: #F7374F;'>" + status.toUpperCase() + "</span>"
+                       + "  <span style='font-size: 20px; font-weight: 800; color: #F7374F;'>" + safeStatus.toUpperCase() + "</span>"
                        + "</div>"
                        + "<p>You can check active messages or chat with our recruitment team directly inside the ZingBite Career Portal.</p>"
                        + "<a href='" + baseUrl + "/careers' class='btn'>Visit Career Portal</a>";
-        return getBaseTemplate("Job Application Update: " + jobTitle, content);
+        return getBaseTemplate("Job Application Update: " + safeJobTitle, content);
     }
 }

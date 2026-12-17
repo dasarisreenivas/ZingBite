@@ -23,12 +23,72 @@ import com.app.zingbitemodels.Orders;
 import com.google.gson.JsonObject;
 import com.google.gson.Gson;
 import java.util.List;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.Executors;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 @WebServlet(urlPatterns = "/api/order/stream", asyncSupported = true)
 public class OrderTrackingSSEServlet extends HttpServlet {
     private static final Logger LOGGER = LoggerFactory.getLogger(OrderTrackingSSEServlet.class);
 
     private static final long serialVersionUID = 1L;
+    private static final Set<OrderSseClient> activeClients = ConcurrentHashMap.newKeySet();
+    private static final ScheduledExecutorService heartbeatScheduler = Executors.newSingleThreadScheduledExecutor(runnable -> {
+        Thread thread = new Thread(runnable, "Order-SSE-Heartbeat");
+        thread.setDaemon(true);
+        return thread;
+    });
+
+    private static final class OrderSseClient {
+        final AsyncContext asyncContext;
+        final PrintWriter writer;
+        final int orderId;
+        final AtomicBoolean closed = new AtomicBoolean(false);
+        OrderEventBroker.SSEListener listener;
+
+        OrderSseClient(AsyncContext asyncContext, PrintWriter writer, int orderId) {
+            this.asyncContext = asyncContext;
+            this.writer = writer;
+            this.orderId = orderId;
+        }
+
+        void close(boolean completeAsync) {
+            if (!closed.compareAndSet(false, true)) {
+                return;
+            }
+            activeClients.remove(this);
+            if (listener != null) {
+                OrderEventBroker.getInstance().removeListener(orderId, listener);
+            }
+            if (completeAsync) {
+                try {
+                    asyncContext.complete();
+                } catch (IllegalStateException ignored) {}
+            }
+        }
+    }
+
+    static {
+        heartbeatScheduler.scheduleAtFixedRate(() -> {
+            for (OrderSseClient client : activeClients) {
+                try {
+                    boolean broken;
+                    synchronized (client.writer) {
+                        client.writer.write(":\n\n");
+                        broken = client.writer.checkError();
+                    }
+                    if (broken) {
+                        client.close(true);
+                    }
+                } catch (Exception e) {
+                    client.close(true);
+                }
+            }
+        }, 15, 15, TimeUnit.SECONDS);
+    }
 
     @Override
     protected void doGet(HttpServletRequest request, HttpServletResponse response)
@@ -94,20 +154,57 @@ public class OrderTrackingSSEServlet extends HttpServlet {
         asyncContext.setTimeout(0); // Infinite timeout for long-lived SSE connections
 
         final PrintWriter writer = response.getWriter();
-
-        // Send initial connection establishment packet
-        writer.write("event: connected\ndata: {}\n\n");
-        writer.flush();
+        final OrderSseClient client = new OrderSseClient(asyncContext, writer, orderId);
 
         final OrderEventBroker.SSEListener listener = new OrderEventBroker.SSEListener() {
             @Override
             public void onUpdate(String data) {
+                boolean broken;
                 synchronized (writer) {
                     writer.write("data: " + data + "\n\n");
-                    writer.flush();
+                    broken = writer.checkError();
+                }
+                if (broken) {
+                    client.close(true);
+                    throw new IllegalStateException("Order SSE client disconnected");
                 }
             }
         };
+        client.listener = listener;
+
+        asyncContext.addListener(new AsyncListener() {
+            @Override
+            public void onComplete(AsyncEvent event) throws IOException {
+                client.close(false);
+            }
+
+            @Override
+            public void onTimeout(AsyncEvent event) throws IOException {
+                client.close(true);
+            }
+
+            @Override
+            public void onError(AsyncEvent event) throws IOException {
+                client.close(true);
+            }
+
+            @Override
+            public void onStartAsync(AsyncEvent event) throws IOException {
+            }
+        });
+
+        activeClients.add(client);
+
+        // Send initial connection establishment packet
+        boolean initialBroken;
+        synchronized (writer) {
+            writer.write("event: connected\ndata: {}\n\n");
+            initialBroken = writer.checkError();
+        }
+        if (initialBroken) {
+            client.close(true);
+            return;
+        }
 
         // Add listener to the event broker
         OrderEventBroker.getInstance().addListener(orderId, listener);
@@ -129,8 +226,8 @@ public class OrderTrackingSSEServlet extends HttpServlet {
                 int restId = order.getRestaurantId() != null ? order.getRestaurantId().getRestaurantId() : 0;
                 double restLat = GeoUtils.getRestaurantLatitude(restId);
                 double restLon = GeoUtils.getRestaurantLongitude(restId);
-                double custLat = GeoUtils.getUserLatitude(order.getUserId());
-                double custLon = GeoUtils.getUserLongitude(order.getUserId());
+                double custLat = order.getDeliveryLatitude() != null ? order.getDeliveryLatitude() : GeoUtils.getUserLatitude(order.getUserId());
+                double custLon = order.getDeliveryLongitude() != null ? order.getDeliveryLongitude() : GeoUtils.getUserLongitude(order.getUserId());
 
                 int riderId = order.getRiderId() != null ? order.getRiderId() : 0;
                 double rLat = GeoUtils.getRiderLatitude(riderId);
@@ -171,29 +268,13 @@ public class OrderTrackingSSEServlet extends HttpServlet {
         } catch (Exception ex) {
             LOGGER.error("Unexpected servlet error", ex);
         }
+    }
 
-        // Remove listener when connection ends
-        asyncContext.addListener(new AsyncListener() {
-            @Override
-            public void onComplete(AsyncEvent event) throws IOException {
-                OrderEventBroker.getInstance().removeListener(orderId, listener);
-            }
-
-            @Override
-            public void onTimeout(AsyncEvent event) throws IOException {
-                OrderEventBroker.getInstance().removeListener(orderId, listener);
-                asyncContext.complete();
-            }
-
-            @Override
-            public void onError(AsyncEvent event) throws IOException {
-                OrderEventBroker.getInstance().removeListener(orderId, listener);
-                asyncContext.complete();
-            }
-
-            @Override
-            public void onStartAsync(AsyncEvent event) throws IOException {
-            }
-        });
+    @Override
+    public void destroy() {
+        try {
+            heartbeatScheduler.shutdown();
+        } catch (Exception ignored) {}
+        super.destroy();
     }
 }

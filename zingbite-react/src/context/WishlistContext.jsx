@@ -1,4 +1,4 @@
-import React, { createContext, useState, useEffect, useContext, useMemo, useCallback } from 'react';
+import React, { createContext, useState, useEffect, useContext, useMemo, useCallback, useRef } from 'react';
 import axios from 'axios';
 import { AuthContext } from './AuthContext';
 
@@ -23,6 +23,13 @@ export const WishlistProvider = ({ children }) => {
   const [favoriteRestaurants, setFavoriteRestaurants] = useState(getInitialFavoriteRestaurants);
   const [loading, setLoading] = useState(false);
   const [wishlistError, setWishlistError] = useState(null);
+  const wishlistErrorTimerRef = useRef(null);
+
+  useEffect(() => () => {
+    if (wishlistErrorTimerRef.current) {
+      clearTimeout(wishlistErrorTimerRef.current);
+    }
+  }, []);
 
   // Fetch wishlist dish items from backend API
   const fetchWishlist = useCallback(async (showLoading = true) => {
@@ -76,7 +83,6 @@ export const WishlistProvider = ({ children }) => {
 
     const itemId = menuItem.menuId ?? menuItem.itemId ?? menuItem.id;
     const isCurrentlyFavorited = wishlistIds.has(itemId);
-    const previousWishlist = [...wishlist];
 
     // --- Optimistic UI Update ---
     if (isCurrentlyFavorited) {
@@ -90,12 +96,26 @@ export const WishlistProvider = ({ children }) => {
       return true;
     } catch (err) {
       console.error('[ZingBite] Wishlist toggle failed, rolling back:', err);
-      setWishlistError('Failed to update wishlist. Retrying...');
-      setWishlist(previousWishlist);
-      setTimeout(() => setWishlistError(null), 4000);
+      setWishlistError('Failed to update wishlist. Please try again.');
+      if (isCurrentlyFavorited) {
+        setWishlist(prev => (
+          prev.some(item => (item.menuId ?? item.itemId ?? item.id) === itemId)
+            ? prev
+            : [...prev, menuItem]
+        ));
+      } else {
+        setWishlist(prev => prev.filter(item => (item.menuId ?? item.itemId ?? item.id) !== itemId));
+      }
+      if (wishlistErrorTimerRef.current) {
+        clearTimeout(wishlistErrorTimerRef.current);
+      }
+      wishlistErrorTimerRef.current = setTimeout(() => {
+        setWishlistError(null);
+        wishlistErrorTimerRef.current = null;
+      }, 4000);
       return false;
     }
-  }, [user, wishlist, wishlistIds]);
+  }, [user, wishlistIds]);
 
   // Toggle favorite restaurant state
   const toggleRestaurantWishlist = useCallback((restaurant) => {

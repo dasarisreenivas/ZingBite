@@ -23,7 +23,9 @@ import com.app.zingbiteutils.AuthorizationUtils;
 import com.app.zingbiteutils.DBUtils;
 import com.app.zingbiteutils.SanitizationUtils;
 import com.google.gson.Gson;
+import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
+import com.google.gson.JsonParseException;
 import com.google.gson.JsonParser;
 
 @WebServlet("/api/chat")
@@ -137,15 +139,23 @@ public class ChatServlet extends HttpServlet {
 
         try {
             BufferedReader reader = req.getReader();
-            JsonObject jsonMsg = JsonParser.parseReader(reader).getAsJsonObject();
+            JsonElement parsed = JsonParser.parseReader(reader);
+            if (parsed == null || !parsed.isJsonObject()) {
+                resp.setStatus(HttpServletResponse.SC_BAD_REQUEST);
+                resp.getWriter().write("{\"error\":\"Invalid chat request.\"}");
+                return;
+            }
+            JsonObject jsonMsg = parsed.getAsJsonObject();
 
-            String rawText = jsonMsg.has("messageText") ? jsonMsg.get("messageText").getAsString() : "";
+            String rawText = jsonMsg.has("messageText") && !jsonMsg.get("messageText").isJsonNull()
+                    ? jsonMsg.get("messageText").getAsString() : "";
             Integer orderId = jsonMsg.has("orderId") && !jsonMsg.get("orderId").isJsonNull() ? jsonMsg.get("orderId").getAsInt() : null;
             Integer applicationId = jsonMsg.has("applicationId") && !jsonMsg.get("applicationId").isJsonNull() ? jsonMsg.get("applicationId").getAsInt() : null;
 
-            if (rawText.trim().isEmpty() || (orderId == null) == (applicationId == null)) {
+            if (rawText.trim().isEmpty() || (orderId == null) == (applicationId == null)
+                    || (orderId != null && orderId <= 0) || (applicationId != null && applicationId <= 0)) {
                 resp.setStatus(HttpServletResponse.SC_BAD_REQUEST);
-                resp.getWriter().write("{\"error\":\"Message text and exactly one chat target are required.\"}");
+                resp.getWriter().write("{\"error\":\"Message text and exactly one valid chat target are required.\"}");
                 return;
             }
 
@@ -191,7 +201,7 @@ public class ChatServlet extends HttpServlet {
                 throw e;
             }
 
-        } catch (IllegalArgumentException e) {
+        } catch (JsonParseException | IllegalStateException | UnsupportedOperationException | IllegalArgumentException e) {
             resp.setStatus(HttpServletResponse.SC_BAD_REQUEST);
             resp.getWriter().write("{\"error\":\"Invalid chat request.\"}");
         } catch (Exception e) {
@@ -217,8 +227,24 @@ public class ChatServlet extends HttpServlet {
 
         try {
             BufferedReader reader = req.getReader();
-            JsonObject jsonMsg = JsonParser.parseReader(reader).getAsJsonObject();
+            JsonElement parsed = JsonParser.parseReader(reader);
+            if (parsed == null || !parsed.isJsonObject()) {
+                resp.setStatus(HttpServletResponse.SC_BAD_REQUEST);
+                resp.getWriter().write("{\"error\":\"Invalid messageId.\"}");
+                return;
+            }
+            JsonObject jsonMsg = parsed.getAsJsonObject();
+            if (!jsonMsg.has("messageId") || jsonMsg.get("messageId").isJsonNull()) {
+                resp.setStatus(HttpServletResponse.SC_BAD_REQUEST);
+                resp.getWriter().write("{\"error\":\"Missing messageId.\"}");
+                return;
+            }
             int messageId = jsonMsg.get("messageId").getAsInt();
+            if (messageId <= 0) {
+                resp.setStatus(HttpServletResponse.SC_BAD_REQUEST);
+                resp.getWriter().write("{\"error\":\"Invalid messageId.\"}");
+                return;
+            }
 
             Transaction tx = null;
             try (Session dbSession = DBUtils.openSession()) {
@@ -236,6 +262,9 @@ public class ChatServlet extends HttpServlet {
             }
 
             resp.getWriter().write("{\"success\":true}");
+        } catch (JsonParseException | IllegalStateException | UnsupportedOperationException | NumberFormatException e) {
+            resp.setStatus(HttpServletResponse.SC_BAD_REQUEST);
+            resp.getWriter().write("{\"error\":\"Invalid messageId.\"}");
         } catch (Exception e) {
             LOGGER.error("Unexpected servlet error", e);
             resp.setStatus(HttpServletResponse.SC_INTERNAL_SERVER_ERROR);

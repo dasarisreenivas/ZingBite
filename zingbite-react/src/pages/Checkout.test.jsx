@@ -1,5 +1,5 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import axios from 'axios';
 import { AuthContext } from '../context/AuthContext';
@@ -92,7 +92,7 @@ const installLeafletMock = () => {
   return { handlers, map, marker };
 };
 
-const renderCheckout = (user = {}, cartValue = cart, coupon = null) => {
+const renderCheckout = (user = {}, cartValue = cart, coupon = null, cartLoading = false) => {
   const fetchSurge = vi.fn().mockResolvedValue(undefined);
   const fetchCart = vi.fn().mockResolvedValue(undefined);
   const clearCart = vi.fn().mockResolvedValue(undefined);
@@ -100,6 +100,7 @@ const renderCheckout = (user = {}, cartValue = cart, coupon = null) => {
 
   mocks.useCart.mockReturnValue({
     cart: cartValue,
+    loading: cartLoading,
     clearCart,
     fetchSurge,
     fetchCart,
@@ -214,7 +215,7 @@ describe('Checkout manual delivery location', () => {
     expect(updateUser).not.toHaveBeenCalled();
   });
 
-  test('uses selected manual coordinates for profile updates and order payloads', async () => {
+  test('uses selected manual coordinates on the order payload without mutating the customer profile', async () => {
     const leaflet = installLeafletMock();
     window.fetch.mockResolvedValueOnce({
       json: vi.fn().mockResolvedValue({
@@ -222,9 +223,7 @@ describe('Checkout manual delivery location', () => {
         address: { city: 'Mysuru' }
       })
     });
-    axios.post
-      .mockResolvedValueOnce({ data: { success: true, user: { address: 'Selected delivery address' } } })
-      .mockResolvedValueOnce({ data: { success: true, orderId: 99, amount: 292 } });
+    axios.post.mockResolvedValueOnce({ data: { success: true, orderId: 99, amount: 292 } });
     const { updateUser } = renderCheckout({
       address: 'Saved address',
       latitude: 13.01234,
@@ -246,19 +245,44 @@ describe('Checkout manual delivery location', () => {
 
     await waitFor(() => expect(axios.post).toHaveBeenCalledWith('/api/orders', expect.any(Object)));
 
-    expect(axios.post).toHaveBeenNthCalledWith(1, '/api/profile', expect.objectContaining({
-      address: 'Selected delivery address',
-      latitude: 12.29581,
-      longitude: 76.63938,
-      city: 'Mysuru'
-    }));
-    expect(axios.post).toHaveBeenNthCalledWith(2, '/api/orders', expect.objectContaining({
+    expect(axios.post).toHaveBeenCalledTimes(1);
+    expect(axios.post).toHaveBeenCalledWith('/api/orders', expect.objectContaining({
       action: 'createOrder',
       paymentMethod: 'COD',
+      deliveryAddress: 'Selected delivery address',
       latitude: 12.29581,
-      longitude: 76.63938
+      longitude: 76.63938,
+      requestId: expect.any(String)
     }));
-    expect(updateUser).toHaveBeenCalledWith({ address: 'Selected delivery address' });
+    expect(updateUser).not.toHaveBeenCalled();
+  });
+
+  test('loads runtime Razorpay public key when compile-time env variable is absent', async () => {
+    vi.stubEnv('VITE_RAZORPAY_KEY_ID', '');
+    axios.get.mockResolvedValueOnce({ data: { razorpayKeyId: 'rzp_test_runtime_key' } });
+    axios.post.mockResolvedValueOnce({
+      data: { success: true, orderId: 101, amount: 292, razorpayOrderId: 'order_runtime_101', requiresPayment: true }
+    });
+    const openMock = vi.fn();
+    window.Razorpay = vi.fn(function RazorpayMock() {
+      return { open: openMock };
+    });
+
+    try {
+      renderCheckout({ address: 'Saved address', latitude: 13.01234, longitude: 77.51234 });
+
+      fireEvent.click(screen.getByRole('button', { name: /secure pay/i }));
+
+      await waitFor(() => expect(axios.get).toHaveBeenCalledWith('/api/public-config'));
+      await waitFor(() => expect(window.Razorpay).toHaveBeenCalledWith(expect.objectContaining({
+        key: 'rzp_test_runtime_key',
+        order_id: 'order_runtime_101'
+      })));
+      expect(openMock).toHaveBeenCalled();
+    } finally {
+      vi.unstubAllEnvs();
+      delete window.Razorpay;
+    }
   });
 
   test('passes the applied coupon when creating the order', async () => {
@@ -276,5 +300,97 @@ describe('Checkout manual delivery location', () => {
     await waitFor(() => expect(axios.post).toHaveBeenCalledWith('/api/orders', expect.objectContaining({
       couponCode: 'ZING50'
     })));
+  });
+
+  test('waits while cart is loading before redirecting empty carts', async () => {
+    const emptyCart = { ...cart, items: [], itemCount: 0, total: 0 };
+    mocks.useCart.mockReturnValue({
+      cart: emptyCart,
+      loading: true,
+      clearCart: vi.fn().mockResolvedValue(undefined),
+      fetchSurge: vi.fn().mockResolvedValue(undefined),
+      fetchCart: vi.fn().mockResolvedValue(undefined),
+      coupon: null
+    });
+
+    const LocationProbe = () => {
+      const location = useLocation();
+      return <span data-testid="route">{`${location.pathname}${location.search}`}</span>;
+    };
+
+    const { rerender } = render(
+      <MemoryRouter initialEntries={['/checkout']}>
+        <AuthContext.Provider value={{ user: { address: 'Saved address' }, updateUser: vi.fn(), loading: false }}>
+          <Routes>
+            <Route path="/checkout" element={<><Checkout /><LocationProbe /></>} />
+            <Route path="/cart" element={<><div data-testid="cart-page">Cart Page</div><LocationProbe /></>} />
+          </Routes>
+        </AuthContext.Provider>
+      </MemoryRouter>
+    );
+
+    expect(screen.getByText(/loading checkout/i)).toBeInTheDocument();
+    expect(screen.getByTestId('route')).toHaveTextContent('/checkout');
+
+    mocks.useCart.mockReturnValue({
+      cart: emptyCart,
+      loading: false,
+      clearCart: vi.fn().mockResolvedValue(undefined),
+      fetchSurge: vi.fn().mockResolvedValue(undefined),
+      fetchCart: vi.fn().mockResolvedValue(undefined),
+      coupon: null
+    });
+
+    rerender(
+      <MemoryRouter initialEntries={['/checkout']}>
+        <AuthContext.Provider value={{ user: { address: 'Saved address' }, updateUser: vi.fn(), loading: false }}>
+          <Routes>
+            <Route path="/checkout" element={<><Checkout /><LocationProbe /></>} />
+            <Route path="/cart" element={<><div data-testid="cart-page">Cart Page</div><LocationProbe /></>} />
+          </Routes>
+        </AuthContext.Provider>
+      </MemoryRouter>
+    );
+
+    await waitFor(() => expect(screen.getByTestId('cart-page')).toBeInTheDocument());
+    expect(screen.getByTestId('route')).toHaveTextContent('/cart');
+  });
+
+  test('redirects COD orders to normalized ZB- order tracking after clearing cart', async () => {
+    const clearCart = vi.fn().mockResolvedValue(undefined);
+    mocks.useCart.mockReturnValue({
+      cart,
+      loading: false,
+      clearCart,
+      fetchSurge: vi.fn().mockResolvedValue(undefined),
+      fetchCart: vi.fn().mockResolvedValue(undefined),
+      coupon: null
+    });
+    axios.post.mockResolvedValueOnce({
+      data: { success: true, orderId: 123, amount: 292, requiresPayment: false }
+    });
+
+    const LocationProbe = () => {
+      const location = useLocation();
+      return <span data-testid="route">{`${location.pathname}${location.search}`}</span>;
+    };
+
+    render(
+      <MemoryRouter initialEntries={['/checkout']}>
+        <AuthContext.Provider value={{ user: { address: 'Saved address' }, updateUser: vi.fn(), loading: false }}>
+          <Routes>
+            <Route path="/checkout" element={<Checkout />} />
+            <Route path="/track-order" element={<LocationProbe />} />
+          </Routes>
+        </AuthContext.Provider>
+      </MemoryRouter>
+    );
+
+    fireEvent.click(screen.getByLabelText(/cash on delivery/i));
+    fireEvent.click(screen.getByRole('button', { name: /secure pay/i }));
+
+    await waitFor(() => expect(screen.getByTestId('route')).toHaveTextContent('/track-order?orderId=ZB-123'));
+    expect(clearCart).toHaveBeenCalled();
+    expect(mocks.trackEvent).toHaveBeenCalledWith('ORDER_PLACED', { orderId: 'ZB-123', amount: 292, method: 'COD' });
   });
 });

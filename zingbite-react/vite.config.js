@@ -3,9 +3,13 @@ import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 
 import path from 'path'
+import process from 'node:process'
 import { fileURLToPath } from 'url'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
+
+const gatewayUrl = process.env.VITE_GATEWAY_URL || 'http://localhost:8090'
+const wsGatewayUrl = gatewayUrl.replace(/^http/, 'ws')
 
 export default defineConfig({
   plugins: [
@@ -22,12 +26,12 @@ export default defineConfig({
   server: {
     proxy: {
       '/zingbite/api': {
-        target: 'http://localhost:8090',
+        target: gatewayUrl,
         changeOrigin: true,
         ws: true
       },
       '/zingbite/ws': {
-        target: 'ws://localhost:8090',
+        target: wsGatewayUrl,
         ws: true
       }
     }

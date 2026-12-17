@@ -125,9 +125,9 @@ public class RestaurantDAOImplementation implements RestaurantDAO {
 			restaurant = session.get(Restaurant.class, restaurantId);
 			if (restaurant != null) {
 				session.remove(restaurant);
-				tx.commit();
 				result = 1;
 			}
+			tx.commit();
 		} catch (Exception e) {
 			if (tx != null && tx.isActive())
 				tx.rollback();

@@ -62,17 +62,23 @@ public class PaymentVerificationServlet extends HttpServlet {
                 return;
             }
 
-            JsonObject reqJson = JsonParser.parseString(rawBody).getAsJsonObject();
-            if (!reqJson.has("orderId")) {
+            com.google.gson.JsonElement parsed = JsonParser.parseString(rawBody);
+            if (parsed == null || !parsed.isJsonObject()) {
+                sendError(resp, HttpServletResponse.SC_BAD_REQUEST, "Invalid JSON payload");
+                return;
+            }
+            JsonObject reqJson = parsed.getAsJsonObject();
+            String orderIdRaw = readOptionalString(reqJson, "orderId");
+            if (orderIdRaw == null || orderIdRaw.isBlank()) {
                 sendError(resp, HttpServletResponse.SC_BAD_REQUEST, "Missing orderId");
                 return;
             }
-            String orderIdStr = reqJson.get("orderId").getAsString().replace("ZB-", "").trim();
+            String orderIdStr = orderIdRaw.replace("ZB-", "").trim();
             int orderId = Integer.parseInt(orderIdStr);
-            String transactionId = reqJson.has("transactionId") ? reqJson.get("transactionId").getAsString() : "";
-            String razorpayPaymentId = reqJson.has("razorpayPaymentId") ? reqJson.get("razorpayPaymentId").getAsString() : "";
-            String razorpayOrderId = reqJson.has("razorpayOrderId") ? reqJson.get("razorpayOrderId").getAsString() : "";
-            String razorpaySignature = reqJson.has("razorpaySignature") ? reqJson.get("razorpaySignature").getAsString() : "";
+            String transactionId = readOptionalString(reqJson, "transactionId");
+            String razorpayPaymentId = readOptionalString(reqJson, "razorpayPaymentId");
+            String razorpayOrderId = readOptionalString(reqJson, "razorpayOrderId");
+            String razorpaySignature = readOptionalString(reqJson, "razorpaySignature");
 
             VerificationContext context = authorizeOrder(req, orderId);
             if (context == null) {
@@ -111,8 +117,7 @@ public class PaymentVerificationServlet extends HttpServlet {
                     sendError(resp, HttpServletResponse.SC_CONFLICT, "Order could not be transitioned to paid");
                 }
             } else if ("FAILED".equals(gatewayStatus)) {
-                PaymentService.getInstance().processOrderCancellation(
-                        orderId, "Payment provider returned a terminal failure");
+
                 sendError(resp, HttpServletResponse.SC_PAYMENT_REQUIRED, "Payment was declined");
             } else {
                 resp.setStatus(HttpServletResponse.SC_ACCEPTED);
@@ -121,7 +126,7 @@ public class PaymentVerificationServlet extends HttpServlet {
         } catch (SecurityException e) {
             LOGGER.warn("[PaymentVerification] Rejected payment proof: " + e.getMessage());
             sendError(resp, HttpServletResponse.SC_BAD_REQUEST, "Payment proof is invalid");
-        } catch (IllegalArgumentException e) {
+        } catch (IllegalArgumentException | com.google.gson.JsonParseException | UnsupportedOperationException e) {
             sendError(resp, HttpServletResponse.SC_BAD_REQUEST, "Payment verification request is invalid");
         } catch (Exception e) {
             LOGGER.warn("[PaymentVerification] Verification failed: " + e.getMessage());
@@ -162,13 +167,31 @@ public class PaymentVerificationServlet extends HttpServlet {
             }
         }
 
-        JsonObject root = JsonParser.parseString(rawBody).getAsJsonObject();
-        String event = root.has("event") ? root.get("event").getAsString() : "";
+        com.google.gson.JsonElement rootEl = JsonParser.parseString(rawBody);
+        if (rootEl == null || !rootEl.isJsonObject()) {
+            sendError(resp, HttpServletResponse.SC_BAD_REQUEST, "Invalid webhook JSON");
+            return;
+        }
+        JsonObject root = rootEl.getAsJsonObject();
+        String event = readOptionalString(root, "event");
+        if (!root.has("payload") || !root.get("payload").isJsonObject()
+                || !root.getAsJsonObject("payload").has("payment")
+                || !root.getAsJsonObject("payload").get("payment").isJsonObject()
+                || !root.getAsJsonObject("payload").getAsJsonObject("payment").has("entity")
+                || !root.getAsJsonObject("payload").getAsJsonObject("payment").get("entity").isJsonObject()) {
+            sendError(resp, HttpServletResponse.SC_BAD_REQUEST, "Malformed webhook payment payload");
+            return;
+        }
         JsonObject paymentEntity = root.getAsJsonObject("payload")
                 .getAsJsonObject("payment")
                 .getAsJsonObject("entity");
-        String gatewayOrderId = paymentEntity.get("order_id").getAsString();
-        String gatewayPaymentId = paymentEntity.get("id").getAsString();
+        String gatewayOrderId = readOptionalString(paymentEntity, "order_id");
+        String gatewayPaymentId = readOptionalString(paymentEntity, "id");
+        if (gatewayOrderId.isBlank() || gatewayPaymentId.isBlank()
+                || !paymentEntity.has("amount") || !paymentEntity.get("amount").isJsonPrimitive()) {
+            sendError(resp, HttpServletResponse.SC_BAD_REQUEST, "Webhook payment entity is incomplete");
+            return;
+        }
         long gatewayAmount = paymentEntity.get("amount").getAsLong();
 
         Payment storedPayment;
@@ -191,8 +214,7 @@ public class PaymentVerificationServlet extends HttpServlet {
                 throw new IllegalStateException("Verified webhook payment could not be captured");
             }
         } else if ("payment.failed".equals(event)) {
-            PaymentService.getInstance().processOrderCancellation(
-                    storedPayment.getOrderId(), "Razorpay reported payment failure");
+            LOGGER.info("Payment attempt failed for order {}; keeping checkout open for retry", storedPayment.getOrderId());
         }
         resp.getWriter().write("{\"success\":true}");
     }
@@ -206,6 +228,16 @@ public class PaymentVerificationServlet extends HttpServlet {
         return MessageDigest.isEqual(
                 expected.toString().getBytes(StandardCharsets.US_ASCII),
                 receivedSignature.trim().getBytes(StandardCharsets.US_ASCII));
+    }
+
+    private String readOptionalString(JsonObject obj, String key) {
+        if (!obj.has(key) || obj.get(key).isJsonNull()) {
+            return "";
+        }
+        if (!obj.get(key).isJsonPrimitive()) {
+            throw new IllegalArgumentException("Field '" + key + "' must be a scalar value");
+        }
+        return obj.get(key).getAsString();
     }
 
     private String getConfig(String name) {

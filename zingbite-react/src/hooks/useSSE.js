@@ -27,7 +27,7 @@ export default function useSSE(url, onMessage, options = {}) {
 
     function connect() {
       if (!mounted) return;
-      const es = new EventSource(url);
+      const es = new EventSource(url, { withCredentials: true });
       esRef.current = es;
 
       es.onopen = () => {

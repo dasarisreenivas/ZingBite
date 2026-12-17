@@ -24,7 +24,7 @@ public class AgentController {
     private static final int DEFAULT_PYTHON_AGENT_PORT = 5020;
 
     private final Gson gson = new Gson();
-    private Process pythonProcess = null;
+    private volatile Process pythonProcess = null;
     private volatile boolean pythonReady = false;
     private final String pythonBaseUrl = resolvePythonBaseUrl();
     private final HttpClient httpClient = HttpClient.newBuilder()
@@ -35,6 +35,11 @@ public class AgentController {
     public void startPythonAgentService() {
         String pythonPath = getPythonExecutable();
         File script = getScriptFile("app.py");
+        if (!script.exists()) {
+            System.err.println("[Agent Service Wrapper] Python agent script not found at: " + script.getAbsolutePath());
+            pythonReady = probePythonHealth();
+            return;
+        }
 
         try {
             List<String> command = new ArrayList<>();
@@ -94,10 +99,10 @@ public class AgentController {
         }
     }
 
-    @GetMapping("/health")
+    @GetMapping(value = "/health", produces = "application/json")
     public ResponseEntity<String> health() {
         boolean processAlive = isPythonProcessAlive();
-        boolean pythonHealthy = processAlive && isPythonAvailable();
+        boolean pythonHealthy = isPythonAvailable();
         JsonObject body = new JsonObject();
         body.addProperty("service", "agent-service-wrapper");
         body.addProperty("status", pythonHealthy ? "healthy" : "degraded");
@@ -107,8 +112,14 @@ public class AgentController {
             .body(gson.toJson(body));
     }
 
-    @PostMapping("/agent/chat")
-    public ResponseEntity<String> chat(@RequestBody String body) {
+    @PostMapping(value = "/agent/chat", produces = "application/json")
+    public ResponseEntity<String> chat(@RequestBody(required = false) String body) {
+        if (body == null || body.isBlank()) {
+            JsonObject errObj = new JsonObject();
+            errObj.addProperty("status", "error");
+            errObj.addProperty("message", "Request body is required.");
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(gson.toJson(errObj));
+        }
         if (!isPythonAvailable()) {
             return agentUnavailableResponse();
         }
@@ -131,7 +142,7 @@ public class AgentController {
         }
     }
 
-    @PostMapping("/train")
+    @PostMapping(value = "/train", produces = "application/json")
     public ResponseEntity<String> train() {
         if (!isPythonAvailable()) {
             return agentUnavailableResponse();
@@ -163,11 +174,19 @@ public class AgentController {
     }
 
     private File getScriptFile(String relativeScript) {
-        String repoRoot = System.getProperty("user.dir");
-        if (repoRoot.endsWith("zingbite-microservices") || repoRoot.endsWith("zingbite-microservices\\")) {
-            repoRoot = new File(repoRoot).getParent();
+        String explicitDir = System.getenv("ZINGBITE_AGENT_SCRIPT_DIR");
+        if (explicitDir != null && !explicitDir.isBlank()) {
+            return new File(explicitDir.trim(), relativeScript);
         }
-        return new File(repoRoot, "zingbite-agent-service/" + relativeScript);
+        File dir = new File(System.getProperty("user.dir")).getAbsoluteFile();
+        for (int i = 0; i < 4 && dir != null; i++) {
+            File candidate = new File(dir, "zingbite-agent-service/" + relativeScript);
+            if (candidate.exists()) {
+                return candidate;
+            }
+            dir = dir.getParentFile();
+        }
+        return new File(System.getProperty("user.dir"), "zingbite-agent-service/" + relativeScript);
     }
 
     private String resolvePythonBaseUrl() {
@@ -206,10 +225,19 @@ public class AgentController {
     }
 
     private boolean isPythonAvailable() {
-        if (!isPythonProcessAlive()) {
+        if (pythonProcess != null && !isPythonProcessAlive()) {
             pythonReady = false;
             return false;
         }
+        if (pythonProcess == null && (System.getenv("ZINGBITE_PYTHON_AGENT_URL") == null
+                || System.getenv("ZINGBITE_PYTHON_AGENT_URL").isBlank())) {
+            pythonReady = false;
+            return false;
+        }
+        return probePythonHealth();
+    }
+
+    private boolean probePythonHealth() {
         try {
             HttpRequest request = HttpRequest.newBuilder()
                 .uri(URI.create(pythonBaseUrl + "/health"))

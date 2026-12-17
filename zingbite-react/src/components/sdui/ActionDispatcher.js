@@ -1,5 +1,6 @@
 import { useNavigate } from 'react-router-dom';
 import axios from 'axios';
+import { getCsrfToken } from '../../context/AuthContext';
 import { useModal } from '../../context/ModalContext';
 import { resolveTemplate } from './expressionEvaluator';
 
@@ -41,19 +42,20 @@ export const useActionDispatcher = () => {
         case 'navigation': {
           const pathTemplate = action.payload?.path || '/';
           const targetPath = resolveTemplate(pathTemplate, context);
-          navigate(targetPath);
+          const safePath = typeof targetPath === 'string' && targetPath.startsWith('/') ? targetPath : '/';
+          navigate(safePath);
           break;
         }
 
         case 'api_call': {
-          const { url: urlTemplate, method = 'POST', body, successAction, errorAction } = action.payload;
+          const { url: urlTemplate, method = 'POST', body, successAction } = action.payload;
           const targetUrl = resolveTemplate(urlTemplate, context);
           
           // Deeply resolve body templates
           const resolvedBody = body ? resolveDeep(body, context) : null;
 
-          // Fetch active CSRF token from sessionStorage or document headers
-          const csrfToken = sessionStorage.getItem('csrfToken') || 
+          // Fetch active CSRF token from AuthContext helper or meta tag fallback
+          const csrfToken = getCsrfToken() ||
                             document.querySelector('meta[name="csrf-token"]')?.getAttribute('content');
 
           const headers = {};

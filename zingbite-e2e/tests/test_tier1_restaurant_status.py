@@ -278,7 +278,7 @@ def test_restaurant_status_concurrency_and_integrity(client, super_admin_client,
         orders_list = rest_admin_data_after.get("orders", [])
         # Find if any orders belong to this customer
         cust_profile = customer_client.get(f"{BASE_URL}/api/profile").json()
-        cust_name = cust_profile.get("user", {}).get("username")
+        cust_name = cust_profile.get("userName") or cust_profile.get("user", {}).get("username")
         matching_orders = [o for o in orders_list if o.get("userName") == cust_name]
         assert len(matching_orders) == 0, "Order was created in restaurant's active list even though request was rejected!"
     else:

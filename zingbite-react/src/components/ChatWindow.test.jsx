@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import axios from 'axios';
 import { AuthContext } from '../context/AuthContext';
@@ -72,5 +72,51 @@ describe('ChatWindow', () => {
       applicationId: null
     }));
     expect(MockWebSocket.instances[0].send).not.toHaveBeenCalled();
+  });
+
+  test('closes WebSocket cleanly on unmount without scheduling reconnect and displays messages without id', async () => {
+    vi.useFakeTimers();
+    try {
+      const { unmount } = render(
+        <AuthContext.Provider value={{ user: { userID: 7, role: 'customer' }, loading: false }}>
+          <ChatWindow type="order" targetId={42} onClose={vi.fn()} />
+        </AuthContext.Provider>
+      );
+
+      await vi.waitFor(() => expect(MockWebSocket.instances).toHaveLength(1));
+      const ws = MockWebSocket.instances[0];
+
+      await act(async () => {
+        ws.onmessage?.({
+          data: JSON.stringify({
+            type: 'chat',
+            senderId: 99,
+            senderName: 'Rider',
+            messageText: 'At the gate'
+          })
+        });
+        ws.onmessage?.({
+          data: JSON.stringify({
+            type: 'chat',
+            senderId: 99,
+            senderName: 'Rider',
+            messageText: 'Second message without id'
+          })
+        });
+      });
+
+      await vi.waitFor(() => {
+        expect(screen.getByText('At the gate')).toBeInTheDocument();
+        expect(screen.getByText('Second message without id')).toBeInTheDocument();
+      });
+
+      unmount();
+      expect(ws.close).toHaveBeenCalledTimes(1);
+      ws.onclose?.();
+      vi.advanceTimersByTime(5000);
+      expect(MockWebSocket.instances).toHaveLength(1);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

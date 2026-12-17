@@ -28,12 +28,16 @@ import com.app.zingbitemodels.OrderStatus;
 import com.app.zingbitemodels.Job;
 import com.app.zingbitemodels.Application;
 import com.app.zingbiteutils.DBUtils;
+import com.app.zingbiteutils.SanitizationUtils;
 import com.app.zingbiteutils.UserResponseUtils;
 import com.app.zingbiteutils.AuthorizationUtils;
 import com.google.gson.Gson;
 import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
+import com.google.gson.JsonParseException;
 import com.google.gson.JsonParser;
+import java.util.Set;
 
 import java.io.InputStreamReader;
 import java.net.HttpURLConnection;
@@ -45,6 +49,10 @@ public class SuperAdminServlet extends HttpServlet {
     private static final Logger LOGGER = LoggerFactory.getLogger(SuperAdminServlet.class);
 
     private static final long serialVersionUID = 1L;
+    private static final Set<String> VALID_ROLES = Set.of(
+            "customer", "delivery_partner", "restaurant_admin", "super_admin");
+    private static final Set<String> VALID_RIDER_STATUSES = Set.of(
+            "Active", "Inactive", "Suspended");
 
     private boolean isSuperAdmin(HttpServletRequest req) {
         return AuthorizationUtils.requireRole(req, "super_admin") != null;
@@ -147,21 +155,39 @@ public class SuperAdminServlet extends HttpServlet {
         }
 
         try {
-            BufferedReader reader = req.getReader();
-            JsonObject requestBody = JsonParser.parseReader(reader).getAsJsonObject();
-            String action = requestBody.has("action") ? requestBody.get("action").getAsString() : "";
+            JsonObject requestBody = parseJsonObject(req.getReader());
+            if (requestBody == null) {
+                resp.setStatus(HttpServletResponse.SC_BAD_REQUEST);
+                resp.getWriter().write("{\"error\":\"Invalid request payload\"}");
+                return;
+            }
+            String action = getOptionalString(requestBody, "action");
+            if (action == null) {
+                action = "";
+            }
 
             Transaction tx = null;
 
             if ("reviewRestaurant".equals(action)) {
-                int requestId = requestBody.get("requestId").getAsInt();
-                String status = requestBody.get("status").getAsString(); // Approved, Rejected
+                int requestId = requireInt(requestBody, "requestId");
+                String status = requireString(requestBody, "status"); // Approved, Rejected
+                if (!"Approved".equals(status) && !"Rejected".equals(status)) {
+                    resp.setStatus(HttpServletResponse.SC_BAD_REQUEST);
+                    resp.getWriter().write("{\"error\":\"Invalid status: must be Approved or Rejected\"}");
+                    return;
+                }
 
                 try (Session hibernateSession = DBUtils.openSession()) {
                     tx = hibernateSession.beginTransaction();
                     
                     RestaurantRequest rr = hibernateSession.get(RestaurantRequest.class, requestId);
                     if (rr != null) {
+                        if ("Approved".equalsIgnoreCase(rr.getStatus())) {
+                            tx.rollback();
+                            resp.setStatus(HttpServletResponse.SC_CONFLICT);
+                            resp.getWriter().write("{\"error\":\"Restaurant request has already been approved\"}");
+                            return;
+                        }
                         rr.setStatus(status);
                         hibernateSession.merge(rr);
                         
@@ -196,13 +222,15 @@ public class SuperAdminServlet extends HttpServlet {
                                 adminUser.setRole("restaurant_admin");
                                 hibernateSession.merge(adminUser);
 
+                                String safeUserName = SanitizationUtils.escapeHtml(adminUser.getUserName());
+                                String safeRestaurantName = SanitizationUtils.escapeHtml(rr.getRestaurantName());
                                 // Send approval email
                                 com.app.zingbiteutils.EmailService.sendEmailAsync(
                                     adminUser.getUserID(),
                                     adminUser.getEmail(),
                                     "ZingBite Onboarding Approved! 🍕",
                                     "<h2>Restaurant Onboarding Approved! 🎉</h2>"
-                                    + "<p>Dear " + adminUser.getUserName() + ", we are thrilled to inform you that your restaurant request for <b>" + rr.getRestaurantName() + "</b> has been approved!</p>"
+                                    + "<p>Dear " + safeUserName + ", we are thrilled to inform you that your restaurant request for <b>" + safeRestaurantName + "</b> has been approved!</p>"
                                     + "<p>Your role has been upgraded to <b>Restaurant Admin</b>. You can now log into your dashboard to add menu items and manage preparation states.</p>"
                                     + "<a href='" + com.app.zingbiteutils.EmailTemplates.getBaseUrl() + "/restaurant-admin' class='btn' style='display:inline-block;padding:12px 24px;background-color:#F7374F;color:#ffffff;text-decoration:none;border-radius:6px;font-weight:bold;'>Go to Dashboard</a>"
                                 );
@@ -211,13 +239,15 @@ public class SuperAdminServlet extends HttpServlet {
                             // Send rejection email
                             User adminUser = hibernateSession.get(User.class, rr.getAdminId());
                             if (adminUser != null) {
+                                String safeUserName = SanitizationUtils.escapeHtml(adminUser.getUserName());
+                                String safeRestaurantName = SanitizationUtils.escapeHtml(rr.getRestaurantName());
                                 com.app.zingbiteutils.EmailService.sendEmailAsync(
                                     adminUser.getUserID(),
                                     adminUser.getEmail(),
                                     "Restaurant Onboarding Status Update",
                                     "<h2>Restaurant Onboarding Request Update ❌</h2>"
-                                    + "<p>Dear " + adminUser.getUserName() + ", thank you for your interest in partnering with ZingBite.</p>"
-                                    + "<p>Unfortunately, your request to onboard <b>" + rr.getRestaurantName() + "</b> could not be approved at this time as it did not pass our credential verification check.</p>"
+                                    + "<p>Dear " + safeUserName + ", thank you for your interest in partnering with ZingBite.</p>"
+                                    + "<p>Unfortunately, your request to onboard <b>" + safeRestaurantName + "</b> could not be approved at this time as it did not pass our credential verification check.</p>"
                                     + "<p>If you have questions, please reach out to support@zingbite.com.</p>"
                                 );
                             }
@@ -225,7 +255,7 @@ public class SuperAdminServlet extends HttpServlet {
                         
                         tx.commit();
                         if ("Approved".equals(status)) {
-                            clearRestaurantCache();
+                            clearRestaurantCache(req);
                         }
                         resp.getWriter().write("{\"success\":true}");
                         // Broadcast approval/rejection event
@@ -240,21 +270,29 @@ public class SuperAdminServlet extends HttpServlet {
                             LOGGER.error("Unexpected servlet error", ex);
                         }
                     } else {
+                        tx.rollback();
                         resp.setStatus(HttpServletResponse.SC_NOT_FOUND);
                         resp.getWriter().write("{\"error\":\"Restaurant Request not found\"}");
                     }
                 } catch (Exception e) {
-                    if (tx != null) tx.rollback();
+                    if (tx != null && tx.isActive()) tx.rollback();
                     throw e;
                 }
 
             } else if ("addRestaurant".equals(action)) {
-                String name = requestBody.get("name").getAsString();
-                String cuisine = requestBody.get("cuisine").getAsString();
-                String address = requestBody.get("address").getAsString();
-                String deliveryTime = requestBody.has("deliveryTime") ? requestBody.get("deliveryTime").getAsString() : "30 mins";
-                String imagePath = requestBody.has("imagePath") ? requestBody.get("imagePath").getAsString() : "https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?q=80&w=2070&auto=format&fit=crop";
-                int adminId = requestBody.has("adminId") ? requestBody.get("adminId").getAsInt() : ((com.app.zingbitemodels.User) req.getSession().getAttribute("loggedInUser")).getUserID();
+                String name = requireString(requestBody, "name");
+                String cuisine = requireString(requestBody, "cuisine");
+                String address = requireString(requestBody, "address");
+                String rawDeliveryTime = getOptionalString(requestBody, "deliveryTime");
+                String deliveryTime = rawDeliveryTime != null && !rawDeliveryTime.isBlank() ? rawDeliveryTime.trim() : "30 mins";
+                String rawImagePath = getOptionalString(requestBody, "imagePath");
+                String imagePath = rawImagePath != null && !rawImagePath.isBlank()
+                        ? rawImagePath.trim()
+                        : "https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?q=80&w=2070&auto=format&fit=crop";
+                Integer explicitAdminId = getOptionalInt(requestBody, "adminId");
+                int adminId = explicitAdminId != null
+                        ? explicitAdminId
+                        : ((User) req.getSession(false).getAttribute("loggedInUser")).getUserID();
 
                 Restaurant restaurant = new Restaurant(name, deliveryTime, cuisine, address, 4.5f, true, adminId, imagePath);
 
@@ -270,18 +308,18 @@ public class SuperAdminServlet extends HttpServlet {
                     tx = hibernateSession.beginTransaction();
                     hibernateSession.persist(restaurant);
                     tx.commit();
-                    clearRestaurantCache();
+                    clearRestaurantCache(req);
                     resp.getWriter().write("{\"success\":true}");
                 } catch (Exception e) {
-                    if (tx != null) tx.rollback();
+                    if (tx != null && tx.isActive()) tx.rollback();
                     throw e;
                 }
 
             } else if ("addJob".equals(action)) {
-                String title = requestBody.get("title").getAsString();
-                String department = requestBody.get("department").getAsString();
-                String location = requestBody.get("location").getAsString();
-                String description = requestBody.get("description").getAsString();
+                String title = requireString(requestBody, "title");
+                String department = requireString(requestBody, "department");
+                String location = requireString(requestBody, "location");
+                String description = requireString(requestBody, "description");
 
                 Job job = new Job(title, department, location, description, new SimpleDateFormat("MMMM dd, yyyy").format(new Date()));
 
@@ -292,13 +330,13 @@ public class SuperAdminServlet extends HttpServlet {
                     clearJobsCache(req);
                     resp.getWriter().write("{\"success\":true}");
                 } catch (Exception e) {
-                    if (tx != null) tx.rollback();
+                    if (tx != null && tx.isActive()) tx.rollback();
                     throw e;
                 }
 
             } else if ("toggleJobStatus".equals(action)) {
-                int jobId = requestBody.get("jobId").getAsInt();
-                boolean closed = requestBody.get("closed").getAsBoolean();
+                int jobId = requireInt(requestBody, "jobId");
+                boolean closed = requireBoolean(requestBody, "closed");
 
                 try (Session hibernateSession = DBUtils.openSession()) {
                     tx = hibernateSession.beginTransaction();
@@ -310,17 +348,18 @@ public class SuperAdminServlet extends HttpServlet {
                         clearJobsCache(req);
                         resp.getWriter().write("{\"success\":true}");
                     } else {
+                        tx.rollback();
                         resp.setStatus(HttpServletResponse.SC_NOT_FOUND);
                         resp.getWriter().write("{\"error\":\"Job not found\"}");
                     }
                 } catch (Exception e) {
-                    if (tx != null) tx.rollback();
+                    if (tx != null && tx.isActive()) tx.rollback();
                     throw e;
                 }
 
             } else if ("updateApplicationStatus".equals(action)) {
-                int appId = requestBody.get("appId").getAsInt();
-                String status = requestBody.get("status").getAsString();
+                int appId = requireInt(requestBody, "appId");
+                String status = requireString(requestBody, "status");
 
                 try (Session hibernateSession = DBUtils.openSession()) {
                     tx = hibernateSession.beginTransaction();
@@ -354,17 +393,23 @@ public class SuperAdminServlet extends HttpServlet {
                         tx.commit();
                         resp.getWriter().write("{\"success\":true}");
                     } else {
+                        tx.rollback();
                         resp.setStatus(HttpServletResponse.SC_NOT_FOUND);
                         resp.getWriter().write("{\"error\":\"Application not found\"}");
                     }
                 } catch (Exception e) {
-                    if (tx != null) tx.rollback();
+                    if (tx != null && tx.isActive()) tx.rollback();
                     throw e;
                 }
 
             } else if ("changeRiderStatus".equals(action)) {
-                int targetUserId = requestBody.get("userId").getAsInt();
-                String newRiderStatus = requestBody.get("riderStatus").getAsString(); // Active, Inactive, Suspended
+                int targetUserId = requireInt(requestBody, "userId");
+                String newRiderStatus = requireString(requestBody, "riderStatus"); // Active, Inactive, Suspended
+                if (!VALID_RIDER_STATUSES.contains(newRiderStatus)) {
+                    resp.setStatus(HttpServletResponse.SC_BAD_REQUEST);
+                    resp.getWriter().write("{\"error\":\"Invalid rider status\"}");
+                    return;
+                }
 
                 try (Session hibernateSession = DBUtils.openSession()) {
                     tx = hibernateSession.beginTransaction();
@@ -382,17 +427,23 @@ public class SuperAdminServlet extends HttpServlet {
                         tx.commit();
                         resp.getWriter().write("{\"success\":true}");
                     } else {
+                        tx.rollback();
                         resp.setStatus(HttpServletResponse.SC_NOT_FOUND);
                         resp.getWriter().write("{\"error\":\"User not found\"}");
                     }
                 } catch (Exception e) {
-                    if (tx != null) tx.rollback();
+                    if (tx != null && tx.isActive()) tx.rollback();
                     throw e;
                 }
 
             } else if ("changeUserRole".equals(action)) {
-                int targetUserId = requestBody.get("userId").getAsInt();
-                String newRole = requestBody.get("role").getAsString();
+                int targetUserId = requireInt(requestBody, "userId");
+                String newRole = requireString(requestBody, "role");
+                if (!VALID_ROLES.contains(newRole)) {
+                    resp.setStatus(HttpServletResponse.SC_BAD_REQUEST);
+                    resp.getWriter().write("{\"error\":\"Invalid role\"}");
+                    return;
+                }
 
                 try (Session hibernateSession = DBUtils.openSession()) {
                     tx = hibernateSession.beginTransaction();
@@ -403,7 +454,7 @@ public class SuperAdminServlet extends HttpServlet {
                         tx.commit();
 
                         HttpSession session = req.getSession(false);
-                        User current = (User) session.getAttribute("loggedInUser");
+                        User current = session != null ? (User) session.getAttribute("loggedInUser") : null;
                         if (current != null && current.getUserID() == targetUserId) {
                             current.setRole(newRole);
                             session.setAttribute("loggedInUser", current);
@@ -411,15 +462,23 @@ public class SuperAdminServlet extends HttpServlet {
 
                         resp.getWriter().write("{\"success\":true}");
                     } else {
+                        tx.rollback();
                         resp.setStatus(HttpServletResponse.SC_NOT_FOUND);
                         resp.getWriter().write("{\"error\":\"User not found\"}");
                     }
                 } catch (Exception e) {
-                    if (tx != null) tx.rollback();
+                    if (tx != null && tx.isActive()) tx.rollback();
                     throw e;
                 }
             } else if ("toggleBlockUser".equals(action)) {
-                int targetUserId = requestBody.get("userId").getAsInt();
+                int targetUserId = requireInt(requestBody, "userId");
+                HttpSession session = req.getSession(false);
+                User current = session != null ? (User) session.getAttribute("loggedInUser") : null;
+                if (current != null && current.getUserID() == targetUserId) {
+                    resp.setStatus(HttpServletResponse.SC_BAD_REQUEST);
+                    resp.getWriter().write("{\"error\":\"Cannot block your own account\"}");
+                    return;
+                }
 
                 try (Session hibernateSession = DBUtils.openSession()) {
                     tx = hibernateSession.beginTransaction();
@@ -435,11 +494,12 @@ public class SuperAdminServlet extends HttpServlet {
                         result.addProperty("blocked", !isBlocked);
                         resp.getWriter().write(result.toString());
                     } else {
+                        tx.rollback();
                         resp.setStatus(HttpServletResponse.SC_NOT_FOUND);
                         resp.getWriter().write("{\"error\":\"User not found\"}");
                     }
                 } catch (Exception e) {
-                    if (tx != null) tx.rollback();
+                    if (tx != null && tx.isActive()) tx.rollback();
                     throw e;
                 }
             } else if ("geocodeRestaurants".equals(action)) {
@@ -474,7 +534,7 @@ public class SuperAdminServlet extends HttpServlet {
                     }
                     tx.commit();
                 } catch (Exception e) {
-                    if (tx != null) tx.rollback();
+                    if (tx != null && tx.isActive()) tx.rollback();
                     throw e;
                 }
 
@@ -489,6 +549,11 @@ public class SuperAdminServlet extends HttpServlet {
                 resp.getWriter().write("{\"error\":\"Invalid action\"}");
             }
 
+        } catch (IllegalArgumentException e) {
+            resp.setStatus(HttpServletResponse.SC_BAD_REQUEST);
+            JsonObject err = new JsonObject();
+            err.addProperty("error", e.getMessage());
+            resp.getWriter().write(err.toString());
         } catch (Exception e) {
             LOGGER.error("Unexpected servlet error", e);
             resp.setStatus(HttpServletResponse.SC_INTERNAL_SERVER_ERROR);
@@ -502,11 +567,12 @@ public class SuperAdminServlet extends HttpServlet {
      */
     private double[] geocodeAddress(String address) {
         if (address == null || address.trim().isEmpty()) return null;
+        HttpURLConnection conn = null;
         try {
             String encoded = URLEncoder.encode(address.trim(), "UTF-8");
             String apiUrl = "https://nominatim.openstreetmap.org/search?format=json&q=" + encoded + "&limit=1";
             
-            HttpURLConnection conn = (HttpURLConnection) new URL(apiUrl).openConnection();
+            conn = (HttpURLConnection) new URL(apiUrl).openConnection();
             conn.setRequestMethod("GET");
             conn.setRequestProperty("User-Agent", "ZingBite/1.0");
             conn.setRequestProperty("Accept-Language", "en");
@@ -514,31 +580,97 @@ public class SuperAdminServlet extends HttpServlet {
             conn.setReadTimeout(5000);
 
             if (conn.getResponseCode() == 200) {
-                InputStreamReader reader = new InputStreamReader(conn.getInputStream(), "UTF-8");
-                com.google.gson.JsonArray results = JsonParser.parseReader(reader).getAsJsonArray();
-                reader.close();
-                
-                if (results.size() > 0) {
-                    JsonObject first = results.get(0).getAsJsonObject();
-                    double lat = first.get("lat").getAsDouble();
-                    double lon = first.get("lon").getAsDouble();
-                    return new double[]{lat, lon};
+                try (InputStreamReader reader = new InputStreamReader(conn.getInputStream(), "UTF-8")) {
+                    com.google.gson.JsonArray results = JsonParser.parseReader(reader).getAsJsonArray();
+                    if (results.size() > 0) {
+                        JsonObject first = results.get(0).getAsJsonObject();
+                        double lat = first.get("lat").getAsDouble();
+                        double lon = first.get("lon").getAsDouble();
+                        return new double[]{lat, lon};
+                    }
                 }
             }
-            conn.disconnect();
         } catch (Exception e) {
             LOGGER.warn("[SuperAdmin] Geocoding failed for address '" + address + "': " + e.getMessage());
+        } finally {
+            if (conn != null) {
+                conn.disconnect();
+            }
         }
         return null;
     }
 
-    private void clearRestaurantCache() {
-        String serviceUrl = System.getenv().getOrDefault(
-                "RESTAURANT_SERVICE_URL", "http://localhost:8083");
+    private static JsonObject parseJsonObject(BufferedReader reader) {
+        try {
+            JsonElement parsed = JsonParser.parseReader(reader);
+            return parsed != null && parsed.isJsonObject() ? parsed.getAsJsonObject() : null;
+        } catch (JsonParseException | IllegalStateException e) {
+            return null;
+        }
+    }
+
+    private static String getOptionalString(JsonObject body, String field) {
+        if (!body.has(field) || body.get(field).isJsonNull()) {
+            return null;
+        }
+        JsonElement value = body.get(field);
+        if (!value.isJsonPrimitive()) {
+            throw new IllegalArgumentException("Invalid field type: " + field);
+        }
+        return value.getAsString();
+    }
+
+    private static String requireString(JsonObject body, String field) {
+        String value = getOptionalString(body, field);
+        if (value == null || value.trim().isEmpty()) {
+            throw new IllegalArgumentException("Missing or blank required field: " + field);
+        }
+        return value.trim();
+    }
+
+    private static Integer getOptionalInt(JsonObject body, String field) {
+        if (!body.has(field) || body.get(field).isJsonNull()) {
+            return null;
+        }
+        JsonElement value = body.get(field);
+        if (!value.isJsonPrimitive()) {
+            throw new IllegalArgumentException("Invalid field type: " + field);
+        }
+        try {
+            return value.getAsInt();
+        } catch (NumberFormatException e) {
+            throw new IllegalArgumentException("Invalid integer field: " + field);
+        }
+    }
+
+    private static int requireInt(JsonObject body, String field) {
+        Integer value = getOptionalInt(body, field);
+        if (value == null) {
+            throw new IllegalArgumentException("Missing required field: " + field);
+        }
+        return value;
+    }
+
+    private static boolean requireBoolean(JsonObject body, String field) {
+        if (!body.has(field) || body.get(field).isJsonNull()) {
+            throw new IllegalArgumentException("Missing required field: " + field);
+        }
+        JsonElement value = body.get(field);
+        if (!value.isJsonPrimitive() || !value.getAsJsonPrimitive().isBoolean()) {
+            throw new IllegalArgumentException("Invalid boolean field: " + field);
+        }
+        return value.getAsBoolean();
+    }
+
+    private void clearRestaurantCache(HttpServletRequest req) {
+        String serviceUrl = com.app.zingbiteutils.AppConfig.get(
+                "ZINGBITE_RESTAURANT_SERVICE_URL", "http://localhost:8083");
         HttpURLConnection connection = null;
         try {
             URL url = new URL(serviceUrl + "/api/home?clearCache=true");
             connection = (HttpURLConnection) url.openConnection();
+            if (req.getHeader("Cookie") != null) connection.setRequestProperty("Cookie", req.getHeader("Cookie"));
+            if (req.getHeader("X-CSRF-Token") != null) connection.setRequestProperty("X-CSRF-Token", req.getHeader("X-CSRF-Token"));
             connection.setRequestMethod("POST");
             connection.setConnectTimeout(2000);
             connection.setReadTimeout(2000);
@@ -556,8 +688,8 @@ public class SuperAdminServlet extends HttpServlet {
     }
 
     private void clearJobsCache(HttpServletRequest req) {
-        String serviceUrl = System.getenv().getOrDefault(
-                "CAREERS_SERVICE_URL", "http://localhost:8085");
+        String serviceUrl = com.app.zingbiteutils.AppConfig.get(
+                "ZINGBITE_CAREERS_SERVICE_URL", "http://localhost:8085");
         HttpURLConnection connection = null;
         try {
             URL url = new URL(serviceUrl + "/api/careers");

@@ -24,6 +24,7 @@ import {
   selectRecentRestaurantOrders
 } from '../utils/recentRestaurantOrders';
 import { getCachedData, setCachedData } from '../utils/clientCache';
+import { getWebSocketHost } from '../utils/api';
 import MenuItemCard from '../components/menu/MenuItemCard';
 
 const DEFAULT_RESTAURANT_IMAGE = 'https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?q=80&w=2070&auto=format&fit=crop';
@@ -74,12 +75,17 @@ const Menu = () => {
   const [recentOrderMenu, setRecentOrderMenu] = useState(null);
 
   const { user } = useContext(AuthContext);
-  const { cart, addToCart, updateQuantity, conflictPopup, clearAndAdd, setConflictPopup, cartError, setCartError } = useCart();
+  const { cart, addToCart, updateQuantity, fetchCart, conflictPopup, clearAndAdd, setConflictPopup, cartError, setCartError } = useCart();
   const { wishlistIds, toggleWishlist } = useWishlist();
 
   const isFetchingMenuRef = useRef(false);
   const isFetchingRecentOrdersRef = useRef(false);
+  const recentOrdersCountRef = useRef(recentOrders.length);
   const recentOrdersRailRef = useRef(null);
+
+  useEffect(() => {
+    recentOrdersCountRef.current = recentOrders.length;
+  }, [recentOrders.length]);
 
   const [groupRoom, setGroupRoom] = useState(null); // { roomId, roomCode, restaurantId, hostId, participants: [] }
   const [groupCartItems, setGroupCartItems] = useState([]); // [{ menuId, itemId, itemName, price, quantity, userId, userName }]
@@ -92,14 +98,13 @@ const Menu = () => {
   }, [groupCartItems]);
 
   const connectGroupWs = useCallback((roomId) => {
+    if (!user?.userID) return;
     if (groupWsRef.current) {
       groupWsRef.current.close();
     }
     const wsProtocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-    const host = import.meta.env.VITE_BACKEND_URL
-      ? import.meta.env.VITE_BACKEND_URL.replace(/^https?:\/\//, '')
-      : (window.location.port === '5173' ? 'localhost:8090' : window.location.host);
-    const wsUrl = `${wsProtocol}//${host}/zingbite/api/ws/group-order/${roomId}/${user?.userID}`;
+    const host = getWebSocketHost();
+    const wsUrl = `${wsProtocol}//${host}/zingbite/api/ws/group-order/${roomId}/${user.userID}`;
     console.log("[ZingBite GroupWS] Connecting to:", wsUrl);
     const ws = new WebSocket(wsUrl);
     groupWsRef.current = ws;
@@ -249,9 +254,9 @@ const Menu = () => {
     try {
       const res = await axios.post('/api/group-order/checkout', { roomId: groupRoom.roomId });
       if (res.data && res.data.success) {
-        const orderId = res.data.orderId;
+        await fetchCart();
         handleLeaveGroupRoom();
-        navigate(`/track-order?orderId=${orderId}`);
+        navigate('/checkout');
       }
     } catch (err) {
       console.error("[ZingBite GroupRoom] Error checking out:", err);
@@ -357,7 +362,7 @@ const Menu = () => {
   const fetchRecentOrders = useCallback(async (isBackground = false) => {
     if (!user || !restaurantId || isFetchingRecentOrdersRef.current) return;
     isFetchingRecentOrdersRef.current = true;
-    if (!isBackground && recentOrders.length === 0) setRecentOrdersLoading(true);
+    if (!isBackground && recentOrdersCountRef.current === 0) setRecentOrdersLoading(true);
     try {
       const res = await axios.get(`/api/orders?restaurantId=${restaurantId}`);
       const fresh = selectRecentRestaurantOrders(res.data, restaurantId);
@@ -369,7 +374,7 @@ const Menu = () => {
       setRecentOrdersLoading(false);
       isFetchingRecentOrdersRef.current = false;
     }
-  }, [recentOrders.length, restaurantId, user]);
+  }, [restaurantId, user]);
 
   useEffect(() => {
     if (user && restaurantId) {
@@ -517,7 +522,7 @@ const Menu = () => {
     if (!item) return;
 
     if (action === 'order') {
-      if (!item.isAvailable || (item.quantity !== undefined && item.quantity !== null && Number(item.quantity) <= 0)) {
+      if (item.isAvailable === false || (item.quantity !== undefined && item.quantity !== null && Number(item.quantity) <= 0)) {
         setCartError('This item is currently sold out');
       } else {
         handleAddClick(item.menuId);
@@ -1031,33 +1036,7 @@ const Menu = () => {
           from { opacity: 0; transform: translateY(5px) scale(0.98); }
           to { opacity: 1; transform: translateY(0) scale(1); }
         }
-        .recent-orders-rail-btn {
-          width: 38px;
-          height: 38px;
-          border-radius: 50%;
-          border: 1px solid var(--menu-border);
-          background: var(--menu-bg-card);
-          color: var(--menu-text-primary);
-          display: flex;
-          align-items: center;
-          justify-content: center;
-          cursor: pointer;
-          box-shadow: var(--menu-shadow);
-          transition: all 0.22s var(--ease-premium);
-        }
-        .recent-orders-rail-btn:hover,
-        .recent-orders-rail-btn:focus-visible {
-          box-shadow: var(--menu-shadow-hover);
-          background: #F7374F;
-          color: #FFFFFF;
-          border-color: #F7374F;
-          transform: scale(1.06);
-          outline: 2px solid #F7374F;
-          outline-offset: 2px;
-        }
-        .recent-orders-rail-btn:active {
-          transform: scale(0.94);
-        }
+        .recent-orders-rail-btn { width: 38px; height: 38px; }
         .cart-bar-popup { position: fixed; bottom: 0; left: 0; right: 0; background: linear-gradient(135deg, var(--success), #4a9a32); color: #fff; padding: 16px 32px; display: flex; justify-content: space-between; align-items: center; z-index: 1000; box-shadow: 0 -4px 24px rgba(0,0,0,0.12); }
         .cart-bar-link { color: #fff; font-weight: 700; display: flex; align-items: center; gap: 6px; text-decoration: none; }
         .no-data-dish { grid-column: 1 / -1; text-align: center; padding: 64px 24px; color: var(--menu-text-secondary); border: 1.5px dashed var(--menu-border); border-radius: 20px; background: var(--menu-bg-card); }
@@ -1609,7 +1588,7 @@ const Menu = () => {
                     {recentOrdersLoading ? (
                       <span style={{ fontSize: '0.82rem', color: 'var(--text-muted)' }}>Loading recent picks...</span>
                     ) : recentOrderItems.length > 0 ? (
-                      <div className="recent-orders-nav-btns">
+                      <div className="recent-orders-nav-btns chevron-pair">
                         <button
                           type="button"
                           className="recent-orders-rail-btn left"

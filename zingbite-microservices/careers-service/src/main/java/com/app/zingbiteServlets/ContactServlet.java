@@ -1,6 +1,5 @@
 package com.app.zingbiteServlets;
 
-
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import java.io.IOException;
@@ -24,7 +23,9 @@ import com.app.zingbiteutils.DBUtils;
 import com.app.zingbiteutils.EmailService;
 import com.app.zingbiteutils.EmailTemplates;
 import com.app.zingbiteutils.SanitizationUtils;
+import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
+import com.google.gson.JsonParseException;
 import com.google.gson.JsonParser;
 
 @WebServlet("/api/contact")
@@ -42,19 +43,38 @@ public class ContactServlet extends HttpServlet {
 
         try {
             BufferedReader reader = req.getReader();
-            JsonObject requestBody = JsonParser.parseReader(reader).getAsJsonObject();
+            JsonElement parsed = JsonParser.parseReader(reader);
+            if (parsed == null || !parsed.isJsonObject()) {
+                resp.setStatus(HttpServletResponse.SC_BAD_REQUEST);
+                resp.getWriter().write("{\"error\":\"Invalid JSON request body\"}");
+                return;
+            }
+            JsonObject requestBody = parsed.getAsJsonObject();
 
-            String name = requestBody.has("name") ? SanitizationUtils.escapeHtml(requestBody.get("name").getAsString()) : null;
-            String email = requestBody.has("email") ? requestBody.get("email").getAsString().trim().toLowerCase() : null;
-            String subject = requestBody.has("subject") ? SanitizationUtils.escapeHtml(requestBody.get("subject").getAsString()) : null;
-            String message = requestBody.has("message") ? SanitizationUtils.escapeHtml(requestBody.get("message").getAsString()) : null;
+            String rawName = getJsonString(requestBody, "name");
+            String email = getJsonString(requestBody, "email").toLowerCase();
+            String rawSubject = getJsonString(requestBody, "subject");
+            String rawMessage = getJsonString(requestBody, "message");
 
-            if (name == null || email == null || subject == null || message == null ||
-                name.trim().isEmpty() || email.trim().isEmpty() || subject.trim().isEmpty() || message.trim().isEmpty()) {
+            if (rawName.isEmpty() || email.isEmpty() || rawSubject.isEmpty() || rawMessage.isEmpty()) {
                 resp.setStatus(HttpServletResponse.SC_BAD_REQUEST);
                 resp.getWriter().write("{\"error\":\"All fields (name, email, subject, message) are required.\"}");
                 return;
             }
+            if (!SanitizationUtils.isEmail(email)) {
+                resp.setStatus(HttpServletResponse.SC_BAD_REQUEST);
+                resp.getWriter().write("{\"error\":\"Please provide a valid email address.\"}");
+                return;
+            }
+            if (rawName.length() > 120 || rawSubject.length() > 200 || rawMessage.length() > 4000) {
+                resp.setStatus(HttpServletResponse.SC_BAD_REQUEST);
+                resp.getWriter().write("{\"error\":\"Contact fields exceed allowed length.\"}");
+                return;
+            }
+
+            String name = SanitizationUtils.escapeHtml(rawName);
+            String subject = SanitizationUtils.escapeHtml(rawSubject);
+            String message = SanitizationUtils.escapeHtml(rawMessage);
 
             String dateStr = new SimpleDateFormat("MMMM dd, yyyy HH:mm").format(new Date());
             ContactMessage contactMsg = new ContactMessage(name, email, subject, message, dateStr);
@@ -64,18 +84,28 @@ public class ContactServlet extends HttpServlet {
                 tx = hibernateSession.beginTransaction();
                 hibernateSession.persist(contactMsg);
                 tx.commit();
-                sendToAdminMailbox(name, email, subject, message);
+                sendToAdminMailbox(rawName, email, rawSubject, rawMessage);
                 resp.getWriter().write("{\"success\":true}");
             } catch (Exception e) {
-                if (tx != null) tx.rollback();
+                if (tx != null && tx.isActive()) tx.rollback();
                 throw e;
             }
 
+        } catch (JsonParseException | IllegalStateException | UnsupportedOperationException e) {
+            resp.setStatus(HttpServletResponse.SC_BAD_REQUEST);
+            resp.getWriter().write("{\"error\":\"Invalid contact request payload\"}");
         } catch (Exception e) {
             LOGGER.error("Unexpected servlet error", e);
             resp.setStatus(HttpServletResponse.SC_INTERNAL_SERVER_ERROR);
             resp.getWriter().write("{\"error\":\"Failed to save contact message\"}");
         }
+    }
+
+    private static String getJsonString(JsonObject obj, String key) {
+        if (obj == null || !obj.has(key) || obj.get(key).isJsonNull()) {
+            return "";
+        }
+        return obj.get(key).getAsString().trim();
     }
 
     private void sendToAdminMailbox(String name, String email, String subject, String message) {

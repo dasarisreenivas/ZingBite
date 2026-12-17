@@ -7,14 +7,61 @@ on:
 
 permissions:
   contents: read
-  packages: write
 
 env:
   REGISTRY: ghcr.io
 
 jobs:
-  publish:
+  verify:
     runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+          cache-dependency-path: zingbite-react/package-lock.json
+
+      - name: Verify frontend lint, unit tests, and build
+        working-directory: zingbite-react
+        run: |
+          npm ci
+          npm run lint
+          npm run test:run
+          npm run build
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+          cache: 'maven'
+
+      - name: Run Java microservice unit and regression tests
+        working-directory: zingbite-microservices
+        run: mvn -B test
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Run Python service tests
+        run: |
+          python -m pip install --upgrade pip pytest
+          if [ -f zingbite-agent-service/requirements.txt ]; then python -m pip install -r zingbite-agent-service/requirements.txt; fi
+          if [ -f zingbite-ml-service/requirements.txt ]; then python -m pip install -r zingbite-ml-service/requirements.txt; fi
+          if [ -f zingbite/routing-service/requirements.txt ]; then python -m pip install -r zingbite/routing-service/requirements.txt; fi
+          (cd zingbite-agent-service && python -m pytest tests)
+          (cd zingbite-ml-service && python -m pytest tests)
+          (cd zingbite/routing-service && python -m pytest test_app.py)
+
+  publish:
+    needs: verify
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
 
     steps:
       - uses: actions/checkout@v4
@@ -46,5 +93,7 @@ jobs:
           push: true
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
+          build-args: |
+            VITE_RAZORPAY_KEY_ID=${{ vars.VITE_RAZORPAY_KEY_ID || '' }}
           cache-from: type=gha
           cache-to: type=gha,mode=max

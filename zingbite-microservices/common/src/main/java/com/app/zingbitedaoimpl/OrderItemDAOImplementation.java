@@ -115,9 +115,9 @@ public class OrderItemDAOImplementation implements OrderItemDAO {
 			OrderItem orderItem = session.get(OrderItem.class, orderItemId);
 			if (orderItem != null) {
 				session.remove(orderItem);
-				tx.commit();
 				result = 1;
 			}
+			tx.commit();
 		} catch (Exception e) {
 			if (tx != null && tx.isActive())
 				tx.rollback();

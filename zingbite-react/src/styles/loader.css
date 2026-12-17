@@ -12,14 +12,14 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  background: #ffffff;
+  background: var(--bg-main);
   overflow: hidden;
   animation: zb-loader-enter 0.75s cubic-bezier(0.16, 1, 0.3, 1) both;
   transition: opacity 0.6s cubic-bezier(0.16, 1, 0.3, 1), visibility 0.6s;
 }
 
 [data-theme="dark"] .zb-loader {
-  background: #050508;
+  background: var(--bg-main);
 }
 
 /* Subtle ambient radial glow behind the logo (dark mode only) */

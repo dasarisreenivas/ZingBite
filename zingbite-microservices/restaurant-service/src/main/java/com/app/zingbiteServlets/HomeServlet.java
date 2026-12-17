@@ -85,15 +85,14 @@ public class HomeServlet extends HttpServlet {
             matchingRestaurants.addAll(restaurants);
         }
 
-        Double latitude = parseCoordinate(req.getParameter("lat"));
-        Double longitude = parseCoordinate(req.getParameter("lng"));
+        Double latitude = parseCoordinate(req.getParameter("lat"), -90.0, 90.0);
+        Double longitude = parseCoordinate(req.getParameter("lng"), -180.0, 180.0);
         String locationSource = (latitude != null && longitude != null) ? "request" : null;
         if (latitude == null || longitude == null) {
             jakarta.servlet.http.HttpSession session = req.getSession(false);
-            if (session != null) {
-                com.app.zingbitemodels.User user =
-                        (com.app.zingbitemodels.User) session.getAttribute("loggedInUser");
-                if (user != null && user.getLatitude() != null && user.getLongitude() != null) {
+            if (session != null && session.getAttribute("loggedInUser") instanceof User user) {
+                if (user.getLatitude() != null && user.getLongitude() != null
+                        && Double.isFinite(user.getLatitude()) && Double.isFinite(user.getLongitude())) {
                     latitude = user.getLatitude();
                     longitude = user.getLongitude();
                     locationSource = "session";
@@ -207,12 +206,13 @@ public class HomeServlet extends HttpServlet {
         resp.getWriter().write("{\"success\":true,\"message\":\"Cache cleared\"}");
     }
 
-    private static Double parseCoordinate(String value) {
+    private static Double parseCoordinate(String value, double min, double max) {
         if (value == null || value.isBlank()) {
             return null;
         }
         try {
-            return Double.parseDouble(value);
+            double parsed = Double.parseDouble(value.trim());
+            return Double.isFinite(parsed) && parsed >= min && parsed <= max ? parsed : null;
         } catch (NumberFormatException ignored) {
             return null;
         }

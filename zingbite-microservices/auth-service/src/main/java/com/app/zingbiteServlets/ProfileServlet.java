@@ -19,7 +19,9 @@ import com.app.zingbitemodels.User;
 import com.app.zingbiteutils.UserResponseUtils;
 import com.app.zingbiteutils.SanitizationUtils;
 import com.app.zingbiteutils.AuthorizationUtils;
+import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
+import com.google.gson.JsonParseException;
 import com.google.gson.JsonParser;
 
 @WebServlet("/api/profile")
@@ -83,9 +85,16 @@ public class ProfileServlet extends HttpServlet {
         JsonObject jsonResponse = new JsonObject();
 
         try {
-            BufferedReader reader = req.getReader();
-            JsonObject requestBody = JsonParser.parseReader(reader).getAsJsonObject();
-            String action = requestBody.has("action") ? requestBody.get("action").getAsString() : "";
+            JsonObject requestBody = parseJsonObject(req.getReader());
+            if (requestBody == null) {
+                resp.setStatus(HttpServletResponse.SC_BAD_REQUEST);
+                resp.getWriter().write("{\"error\":\"Invalid request payload\"}");
+                return;
+            }
+            String action = getOptionalString(requestBody, "action");
+            if (action == null) {
+                action = "";
+            }
 
             if ("createOrder".equals(action)) {
                 forwardToOrdersService(req, resp, "POST", requestBody.toString());
@@ -93,12 +102,20 @@ public class ProfileServlet extends HttpServlet {
             }
 
             if ("update".equals(action)) {
-                String username = requestBody.has("username") ? SanitizationUtils.escapeHtml(requestBody.get("username").getAsString()) : null;
-                String mobile = requestBody.has("mobile") ? requestBody.get("mobile").getAsString() : null;
-                String address = requestBody.has("address") ? SanitizationUtils.escapeHtml(requestBody.get("address").getAsString()) : null;
-                Double latitude = requestBody.has("latitude") && !requestBody.get("latitude").isJsonNull() ? requestBody.get("latitude").getAsDouble() : null;
-                Double longitude = requestBody.has("longitude") && !requestBody.get("longitude").isJsonNull() ? requestBody.get("longitude").getAsDouble() : null;
-                String city = requestBody.has("city") && !requestBody.get("city").isJsonNull() ? SanitizationUtils.escapeHtml(requestBody.get("city").getAsString()) : null;
+                String rawUsername = getOptionalString(requestBody, "username");
+                String rawMobile = getOptionalString(requestBody, "mobile");
+                String rawAddress = getOptionalString(requestBody, "address");
+                Double latitude = getOptionalDouble(requestBody, "latitude");
+                Double longitude = getOptionalDouble(requestBody, "longitude");
+                String rawCity = getOptionalString(requestBody, "city");
+
+                String username = rawUsername != null && !rawUsername.trim().isEmpty()
+                        ? SanitizationUtils.escapeHtml(rawUsername.trim()) : null;
+                String mobile = rawMobile != null ? rawMobile.trim() : null;
+                String address = rawAddress != null && !rawAddress.trim().isEmpty()
+                        ? SanitizationUtils.escapeHtml(rawAddress.trim()) : null;
+                String city = rawCity != null && !rawCity.trim().isEmpty()
+                        ? SanitizationUtils.escapeHtml(rawCity.trim()) : null;
 
                 if (username == null || mobile == null || address == null) {
                     resp.setStatus(HttpServletResponse.SC_BAD_REQUEST);
@@ -115,7 +132,13 @@ public class ProfileServlet extends HttpServlet {
                     return;
                 }
 
-                long mobileNumber = Long.parseLong(mobile.replaceAll("\\D", "")); // strip symbols if any
+                String mobileDigits = mobile.replaceAll("\\D", "");
+                if (mobileDigits.length() < 10 || mobileDigits.length() > 15) {
+                    resp.setStatus(HttpServletResponse.SC_BAD_REQUEST);
+                    resp.getWriter().write("{\"error\":\"Invalid mobile number\"}");
+                    return;
+                }
+                long mobileNumber = Long.parseLong(mobileDigits);
                 user.setUserName(username);
                 user.setPhoneNumber(mobileNumber);
                 user.setAddress(address);
@@ -137,7 +160,7 @@ public class ProfileServlet extends HttpServlet {
                 resp.getWriter().write(jsonResponse.toString());
 
             } else if ("upgradeRole".equals(action)) {
-                String role = requestBody.has("role") ? requestBody.get("role").getAsString() : null;
+                String role = getOptionalString(requestBody, "role");
                 if (role == null || (!"delivery_partner".equals(role) && !"restaurant_admin".equals(role))) {
                     resp.setStatus(HttpServletResponse.SC_BAD_REQUEST);
                     resp.getWriter().write("{\"error\":\"Invalid role upgrade request\"}");
@@ -152,15 +175,19 @@ public class ProfileServlet extends HttpServlet {
                 resp.setStatus(HttpServletResponse.SC_BAD_REQUEST);
                 resp.getWriter().write("{\"error\":\"Invalid action\"}");
             }
+        } catch (IllegalArgumentException e) {
+            resp.setStatus(HttpServletResponse.SC_BAD_REQUEST);
+            jsonResponse.addProperty("error", e.getMessage());
+            resp.getWriter().write(jsonResponse.toString());
         } catch (Exception e) {
             LOGGER.error("Unexpected servlet error", e);
             resp.setStatus(HttpServletResponse.SC_INTERNAL_SERVER_ERROR);
-            resp.getWriter().write("{\"error\":\"An error occurred: " + e.getMessage() + "\"}");
+            resp.getWriter().write("{\"error\":\"Failed to process profile request\"}");
         }
     }
 
     private void forwardToOrdersService(HttpServletRequest req, HttpServletResponse resp, String method, String body) throws IOException {
-        String serviceUrl = System.getenv().getOrDefault("ORDERS_SERVICE_URL", "http://localhost:8082");
+        String serviceUrl = com.app.zingbiteutils.AppConfig.get("ZINGBITE_ORDERS_SERVICE_URL", "http://localhost:8082");
         String queryString = req.getQueryString();
         String urlString = serviceUrl + "/api/orders" + (queryString != null ? "?" + queryString : "");
 
@@ -218,11 +245,46 @@ public class ProfileServlet extends HttpServlet {
         } catch (Exception e) {
             LOGGER.error("Failed to forward to orders-service", e);
             resp.setStatus(HttpServletResponse.SC_INTERNAL_SERVER_ERROR);
-            resp.getWriter().write("{\"error\":\"Gateway routing error: " + e.getMessage() + "\"}");
+            resp.getWriter().write("{\"error\":\"Downstream orders service unavailable\"}");
         } finally {
             if (connection != null) {
                 connection.disconnect();
             }
+        }
+    }
+
+    private static JsonObject parseJsonObject(BufferedReader reader) {
+        try {
+            JsonElement parsed = JsonParser.parseReader(reader);
+            return parsed != null && parsed.isJsonObject() ? parsed.getAsJsonObject() : null;
+        } catch (JsonParseException | IllegalStateException e) {
+            return null;
+        }
+    }
+
+    private static String getOptionalString(JsonObject body, String field) {
+        if (!body.has(field) || body.get(field).isJsonNull()) {
+            return null;
+        }
+        JsonElement value = body.get(field);
+        if (!value.isJsonPrimitive()) {
+            throw new IllegalArgumentException("Invalid field type: " + field);
+        }
+        return value.getAsString();
+    }
+
+    private static Double getOptionalDouble(JsonObject body, String field) {
+        if (!body.has(field) || body.get(field).isJsonNull()) {
+            return null;
+        }
+        JsonElement value = body.get(field);
+        if (!value.isJsonPrimitive()) {
+            throw new IllegalArgumentException("Invalid field type: " + field);
+        }
+        try {
+            return value.getAsDouble();
+        } catch (NumberFormatException e) {
+            throw new IllegalArgumentException("Invalid numeric field: " + field);
         }
     }
 }

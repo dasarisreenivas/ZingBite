@@ -38,11 +38,7 @@ public class PaymentService {
     }
 
     public static boolean isPaymentTestMode() {
-        String value = System.getenv("ZINGBITE_PAYMENT_TEST_MODE");
-        if (value == null || value.isBlank()) {
-            value = System.getProperty("ZINGBITE_PAYMENT_TEST_MODE", "false");
-        }
-        return Boolean.parseBoolean(value);
+        return Boolean.parseBoolean(AppConfig.get("ZINGBITE_PAYMENT_TEST_MODE", "false"));
     }
 
     /**
@@ -66,9 +62,6 @@ public class PaymentService {
             }
 
             if (!"Razorpay".equalsIgnoreCase(payment.getPaymentMethod())) {
-                if (isPaymentTestMode() && transactionId.startsWith("txn_") && transactionId.length() <= 128) {
-                    return transactionId.toLowerCase().contains("fail") ? "FAILED" : "COMPLETED";
-                }
                 throw new IllegalStateException("No verifiable payment provider is configured for " + payment.getPaymentMethod());
             }
 
@@ -167,13 +160,29 @@ public class PaymentService {
             order = session.find(Orders.class, orderId, LockModeType.PESSIMISTIC_WRITE);
             if (order == null) {
                 LOGGER.info("[PaymentService] Order ZB-" + orderId + " not found.");
+                if (tx.isActive()) tx.rollback();
                 return false;
             }
 
-            // Idempotency: If already paid and active, return success instantly
+            if (order.getOrderStatus() == OrderStatus.CANCELLED) {
+                Payment late = session.createQuery("from Payment where orderId = :id", Payment.class).setParameter("id", orderId).uniqueResult();
+                if (late != null && !"REFUNDED".equals(late.getStatus())) {
+                    late.setTransactionId(transactionId);
+                    late.setStatus("REFUND_PENDING");
+                    tx.commit();
+                    refundCancelledPayment(orderId);
+                    return false;
+                }
+                tx.commit();
+                return false;
+            }
+            // Idempotency: all paid fulfilment states are successful on replay.
             if (order.getOrderStatus() != OrderStatus.PENDING_PAYMENT) {
                 LOGGER.info("[PaymentService] Order ZB-" + orderId + " is already in state: " + order.getOrderStatus());
-                return order.getOrderStatus() == OrderStatus.PLACED || order.getOrderStatus() == OrderStatus.ACCEPTED;
+                Payment paid = session.createQuery("from Payment where orderId = :id", Payment.class).setParameter("id", orderId).uniqueResult();
+                boolean complete = paid != null && "COMPLETED".equals(paid.getStatus());
+                tx.commit();
+                return complete;
             }
 
             // 2. Fetch or Create Payment Record
@@ -182,7 +191,10 @@ public class PaymentService {
             query.setParameter("orderId", orderId);
             Payment payment = query.uniqueResult();
 
-            if (payment == null) return false;
+            if (payment == null) {
+                if (tx.isActive()) tx.rollback();
+                return false;
+            }
             String trustedPaymentMethod = payment.getPaymentMethod();
             payment.setTransactionId(transactionId);
             payment.setStatus("COMPLETED");
@@ -328,9 +340,13 @@ public class PaymentService {
             tx = session.beginTransaction();
 
             Orders order = session.find(Orders.class, orderId, LockModeType.PESSIMISTIC_WRITE);
-            if (order == null) return false;
+            if (order == null) {
+                if (tx.isActive()) tx.rollback();
+                return false;
+            }
 
             if (order.getOrderStatus() != OrderStatus.PENDING_PAYMENT) {
+                tx.rollback();
                 return false; // Already transitioned out of pending payment
             }
 
@@ -352,6 +368,8 @@ public class PaymentService {
             payment.setUpdatedAt(new Date());
             session.merge(payment);
 
+            releaseStock(session, orderId);
+
             // Update OrderHistory
             String historyHql = "from OrderHistory where orderId = :orderId";
             Query<OrderHistory> historyQuery = session.createQuery(historyHql, OrderHistory.class);
@@ -370,6 +388,11 @@ public class PaymentService {
 
             tx.commit();
             LOGGER.info("[PaymentService] Successfully cancelled order ZB-" + orderId + " due to: " + reason);
+
+            try {
+                RedisCacheService.getInstance().delPattern("zingbite:user:orders:" + order.getUserId() + "*");
+                RedisCacheService.getInstance().delPattern("zingbite:restaurant:orders:*");
+            } catch (Exception ignored) {}
 
                 // Tickle customer UI to update status & Log status change
                 try {
@@ -437,66 +460,102 @@ public class PaymentService {
     /**
      * Queries for PENDING_PAYMENT orders older than 2 minutes and resolves them.
      */
-    private void reconcileStalePayments() {
-        long thresholdMs = isPaymentTestMode() ? 30 * 60 * 1000L : 2 * 60 * 1000L;
-        Date cutoff = new Date(System.currentTimeMillis() - thresholdMs);
-        List<Orders> staleOrders;
-
+    void reconcileStalePayments() {
+        Date cutoff = new Date(System.currentTimeMillis() - 120_000L);
+        List<Integer> ids;
         try (Session session = DBUtils.openSession()) {
-            String hql = "from Orders where orderStatus = :pendingStatus and statusUpdatedAt < :cutoff";
-            Query<Orders> query = session.createQuery(hql, Orders.class);
-            query.setParameter("pendingStatus", OrderStatus.PENDING_PAYMENT);
-            query.setParameter("cutoff", cutoff);
-            staleOrders = query.list();
-        } catch (Exception e) {
-            LOGGER.warn("[PaymentReconciler] Failed to query stale orders: " + e.getMessage());
-            return;
+            ids = session.createQuery("select orderId from Orders where orderStatus = :pending and statusUpdatedAt < :cutoff", Integer.class)
+                    .setParameter("pending", OrderStatus.PENDING_PAYMENT).setParameter("cutoff", cutoff).setMaxResults(200).list();
         }
-
-        if (staleOrders == null || staleOrders.isEmpty()) {
-            return;
+        for (int id : ids) {
+            try { reconcileOrder(id); }
+            catch (Exception e) { LOGGER.warn("Payment reconciliation will retry order {}", id, e); }
         }
+        try (Session session = DBUtils.openSession()) {
+            for (int id : session.createQuery("select orderId from Payment where status = 'REFUND_PENDING'", Integer.class).setMaxResults(200).list()) {
+                refundCancelledPayment(id);
+            }
+        }
+    }
 
-        LOGGER.info("[PaymentReconciler] Found " + staleOrders.size() + " stale pending orders. Starting auto-resolution...");
-
-        for (Orders order : staleOrders) {
-            int orderId = order.getOrderId();
-            LOGGER.info("[PaymentReconciler] Reconciling ZB-" + orderId + " created at " + order.getStatusUpdatedAt());
-
-            // Check if there is an associated transaction ID in Payment
-            String transactionId = null;
-            try (Session session = DBUtils.openSession()) {
-                String hql = "from Payment where orderId = :orderId";
-                Query<Payment> query = session.createQuery(hql, Payment.class);
-                query.setParameter("orderId", orderId);
-                Payment payment = query.uniqueResult();
-                if (payment != null) {
-                    transactionId = payment.getTransactionId();
-                }
-            } catch (Exception ex) {}
-
-            // Query gateway using the transaction token (now with real Razorpay API)
-            if (transactionId != null && !transactionId.trim().isEmpty()) {
-                try {
-                    String gatewayStatus = verifyPaymentOnGateway(transactionId, orderId);
-                    if ("COMPLETED".equals(gatewayStatus)) {
-                        LOGGER.info("[PaymentReconciler] ZB-" + orderId + " was PAID on gateway. Completing...");
-                        processOrderCapture(orderId, transactionId, order.getPaymentMethod());
-                    } else if ("FAILED".equals(gatewayStatus)) {
-                        LOGGER.info("[PaymentReconciler] ZB-" + orderId + " failed on gateway. Cancelling...");
-                        processOrderCancellation(orderId, "Gateway returned failure status");
-                    } else {
-                        LOGGER.info("[PaymentReconciler] ZB-" + orderId
-                                + " remains pending on the gateway. It will be retried.");
+    void reconcileOrder(int orderId) throws Exception {
+        Payment payment;
+        try (Session session = DBUtils.openSession()) {
+            payment = session.createQuery("from Payment where orderId = :id", Payment.class).setParameter("id", orderId).uniqueResult();
+        }
+        if (payment == null) return;
+        if (!isPaymentTestMode() && payment.getRazorpayOrderId() != null) {
+            // A lost browser callback is not evidence that payment was abandoned.
+            boolean attemptInProgress = false;
+            for (com.razorpay.Payment candidate : RazorpayUtils.fetchOrderPayments(payment.getRazorpayOrderId())) {
+                String status = String.valueOf(candidate.get("status"));
+                if ("captured".equals(status) || "authorized".equals(status)) {
+                    String id = String.valueOf(candidate.get("id"));
+                    if ("COMPLETED".equals(verifyPaymentOnGateway(id, orderId))) {
+                        processOrderCapture(orderId, id, payment.getPaymentMethod());
+                        return;
                     }
-                } catch (Exception e) {
-                    // Gateway error / timeout -> leave for next retry
-                    LOGGER.warn("[PaymentReconciler] Gateway check failed for ZB-" + orderId + ": " + e.getMessage());
+                } else if (!"failed".equals(status) && !"refunded".equals(status)) {
+                    attemptInProgress = true;
                 }
-            } else {
-                // No transaction token provided, user abandoned the payment gateway checkout
-                LOGGER.info("[PaymentReconciler] ZB-" + orderId + " has no transaction ID. Auto-cancelling abandoned order...");
-                processOrderCancellation(orderId, "Checkout session abandoned by client");
+            }
+            if (attemptInProgress) {
+                return; // A provider attempt is still in progress.
+            }
+        } else if (payment.getTransactionId() != null && "COMPLETED".equals(verifyPaymentOnGateway(payment.getTransactionId(), orderId))) {
+            processOrderCapture(orderId, payment.getTransactionId(), payment.getPaymentMethod());
+            return;
+        }
+        long expiryMinutes = 30L;
+        try {
+            long configured = Long.parseLong(AppConfig.get("ZINGBITE_CHECKOUT_EXPIRY_MINUTES", "30"));
+            if (configured > 0L) {
+                expiryMinutes = configured;
+            }
+        } catch (NumberFormatException ignored) {}
+        long expiry = expiryMinutes * 60_000L;
+        Date createdAt = payment.getCreatedAt();
+        if (createdAt != null && createdAt.getTime() < System.currentTimeMillis() - expiry) {
+            processOrderCancellation(orderId, "Checkout expired after provider reconciliation");
+        }
+    }
+
+    static void releaseStock(Session session, int orderId) {
+        List<com.app.zingbitemodels.OrderItem> items = session.createQuery("from OrderItem where orderId = :id order by menuId", com.app.zingbitemodels.OrderItem.class)
+                .setParameter("id", orderId).list();
+        for (var item : items) {
+            if (item.getReservedQuantity() > 0) {
+                var menu = session.find(com.app.zingbitemodels.Menu.class, item.getMenuId(), LockModeType.PESSIMISTIC_WRITE);
+                if (menu != null) {
+                    menu.setQuantity(menu.getQuantity() + item.getReservedQuantity());
+                    menu.setAvailable(true);
+                }
+                item.setReservedQuantity(0);
+            }
+            if (item.getStockRequestId() != null) {
+                var approval = session.find(com.app.zingbitemodels.StockRequest.class, item.getStockRequestId(), LockModeType.PESSIMISTIC_WRITE);
+                if (approval != null && "FULFILLED".equals(approval.getStatus())) approval.setStatus("APPROVED");
+                item.setStockRequestId(null);
+            }
+        }
+    }
+
+    private void refundCancelledPayment(int orderId) {
+        try (Session session = DBUtils.openSession()) {
+            Transaction tx = session.beginTransaction();
+            try {
+                Orders order = session.find(Orders.class, orderId, LockModeType.PESSIMISTIC_WRITE);
+                Payment payment = session.createQuery("from Payment where orderId = :id", Payment.class).setParameter("id", orderId).uniqueResult();
+                if (order != null && order.getOrderStatus() == OrderStatus.CANCELLED && payment != null
+                        && "REFUND_PENDING".equals(payment.getStatus())
+                        && payment.getTransactionId() != null && !payment.getTransactionId().isBlank()) {
+                    payment.setStatus(isPaymentTestMode() ? "REFUNDED" : RazorpayUtils.refundPayment(payment.getTransactionId(),
+                            (int) Math.round(payment.getAmount() * 100), "cancel-ZB-" + orderId));
+                }
+                tx.commit();
+            } catch (Exception e) {
+                if (tx.isActive()) tx.rollback();
+                LOGGER.error("Refund pending for order {}; reconciliation will retry", orderId, e);
             }
         }
     }

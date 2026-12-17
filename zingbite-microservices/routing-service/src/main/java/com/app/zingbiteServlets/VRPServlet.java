@@ -20,7 +20,9 @@ import com.app.zingbiteutils.VRPRouteOptimizer.Edge;
 import com.app.zingbiteutils.AuthorizationUtils;
 import com.google.gson.Gson;
 import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
+import com.google.gson.JsonParseException;
 import com.google.gson.JsonParser;
 
 @WebServlet("/api/delivery/vrp")
@@ -40,11 +42,11 @@ public class VRPServlet extends HttpServlet {
     private static final double DEFAULT_CUST_B_LAT = 12.9645;
     private static final double DEFAULT_CUST_B_LON = 77.6142;
 
-    private static boolean useAStar = true;
+    private static volatile boolean useAStar = true;
 
     // Live Simulated Variables
-    private static int prepTimeA = 10; // in mins
-    private static int prepTimeB = 15; // in mins
+    private static volatile int prepTimeA = 10; // in mins
+    private static volatile int prepTimeB = 15; // in mins
 
     @Override
     protected void doGet(HttpServletRequest req, HttpServletResponse resp)
@@ -71,16 +73,32 @@ public class VRPServlet extends HttpServlet {
             double custBLon = DEFAULT_CUST_B_LON;
 
             if (orderIdStr != null && !orderIdStr.trim().isEmpty()) {
+                int orderId;
+                try {
+                    orderId = Integer.parseInt(orderIdStr.replace("ZB-", "").trim());
+                } catch (NumberFormatException e) {
+                    resp.setStatus(HttpServletResponse.SC_BAD_REQUEST);
+                    resp.getWriter().write("{\"error\":\"Invalid orderId parameter\"}");
+                    return;
+                }
+                if (orderId <= 0) {
+                    resp.setStatus(HttpServletResponse.SC_BAD_REQUEST);
+                    resp.getWriter().write("{\"error\":\"Invalid orderId parameter\"}");
+                    return;
+                }
                 try (org.hibernate.Session dbSession = com.app.zingbiteutils.DBUtils.openSession()) {
-                    int orderId = Integer.parseInt(orderIdStr.replace("ZB-", "").trim());
                     com.app.zingbitemodels.Orders order = dbSession.get(com.app.zingbitemodels.Orders.class, orderId);
                     if (order != null) {
                         int restId = order.getRestaurantId() != null ? order.getRestaurantId().getRestaurantId() : 0;
                         restLat = com.app.zingbiteutils.GeoUtils.getRestaurantLatitude(restId);
                         restLon = com.app.zingbiteutils.GeoUtils.getRestaurantLongitude(restId);
 
-                        custALat = com.app.zingbiteutils.GeoUtils.getUserLatitude(order.getUserId());
-                        custALon = com.app.zingbiteutils.GeoUtils.getUserLongitude(order.getUserId());
+                        custALat = order.getDeliveryLatitude() != null
+                                ? order.getDeliveryLatitude()
+                                : com.app.zingbiteutils.GeoUtils.getUserLatitude(order.getUserId());
+                        custALon = order.getDeliveryLongitude() != null
+                                ? order.getDeliveryLongitude()
+                                : com.app.zingbiteutils.GeoUtils.getUserLongitude(order.getUserId());
                         custBLat = custALat;
                         custBLon = custALon;
 
@@ -351,14 +369,36 @@ public class VRPServlet extends HttpServlet {
 
         try {
             BufferedReader reader = req.getReader();
-            JsonObject requestBody = JsonParser.parseReader(reader).getAsJsonObject();
-            String action = requestBody.has("action") ? requestBody.get("action").getAsString() : "";
+            JsonElement parsed = JsonParser.parseReader(reader);
+            if (parsed == null || !parsed.isJsonObject()) {
+                resp.setStatus(HttpServletResponse.SC_BAD_REQUEST);
+                resp.getWriter().write("{\"error\":\"Invalid JSON request body\"}");
+                return;
+            }
+            JsonObject requestBody = parsed.getAsJsonObject();
+            String action = requestBody.has("action") && !requestBody.get("action").isJsonNull()
+                    ? requestBody.get("action").getAsString() : "";
 
             boolean actionResolved = true;
             if ("updateTraffic".equalsIgnoreCase(action)) {
-                String roadName = requestBody.get("roadName").getAsString();
-                String trafficLevel = requestBody.get("trafficLevel").getAsString();
-                boolean isBlocked = requestBody.has("isBlocked") && requestBody.get("isBlocked").getAsBoolean();
+                if (!requestBody.has("roadName") || requestBody.get("roadName").isJsonNull()
+                        || !requestBody.has("trafficLevel") || requestBody.get("trafficLevel").isJsonNull()) {
+                    resp.setStatus(HttpServletResponse.SC_BAD_REQUEST);
+                    resp.getWriter().write("{\"error\":\"roadName and trafficLevel are required\"}");
+                    return;
+                }
+                String roadName = requestBody.get("roadName").getAsString().trim();
+                String trafficLevel = requestBody.get("trafficLevel").getAsString().trim();
+                if (roadName.isEmpty() || (!"Light".equalsIgnoreCase(trafficLevel)
+                        && !"Moderate".equalsIgnoreCase(trafficLevel)
+                        && !"Heavy".equalsIgnoreCase(trafficLevel))) {
+                    resp.setStatus(HttpServletResponse.SC_BAD_REQUEST);
+                    resp.getWriter().write("{\"error\":\"Invalid roadName or trafficLevel\"}");
+                    return;
+                }
+                boolean isBlocked = requestBody.has("isBlocked")
+                        && !requestBody.get("isBlocked").isJsonNull()
+                        && requestBody.get("isBlocked").getAsBoolean();
 
                 VRPRouteOptimizer.roadTraffic.put(roadName, trafficLevel);
                 VRPRouteOptimizer.roadBlockages.put(roadName, isBlocked);
@@ -368,13 +408,31 @@ public class VRPServlet extends HttpServlet {
                 resp.getWriter().write(jsonResponse.toString());
 
             } else if ("updateWeather".equalsIgnoreCase(action)) {
-                VRPRouteOptimizer.weather = requestBody.get("weather").getAsString();
+                if (!requestBody.has("weather") || requestBody.get("weather").isJsonNull()) {
+                    resp.setStatus(HttpServletResponse.SC_BAD_REQUEST);
+                    resp.getWriter().write("{\"error\":\"weather is required\"}");
+                    return;
+                }
+                String weather = requestBody.get("weather").getAsString().trim();
+                if (!"Sunny".equalsIgnoreCase(weather)
+                        && !"Rainy".equalsIgnoreCase(weather)
+                        && !"Stormy".equalsIgnoreCase(weather)) {
+                    resp.setStatus(HttpServletResponse.SC_BAD_REQUEST);
+                    resp.getWriter().write("{\"error\":\"Invalid weather value\"}");
+                    return;
+                }
+                VRPRouteOptimizer.weather = weather;
 
                 JsonObject jsonResponse = new JsonObject();
                 jsonResponse.addProperty("success", true);
                 resp.getWriter().write(jsonResponse.toString());
 
             } else if ("togglePerishable".equalsIgnoreCase(action)) {
+                if (!requestBody.has("perishableLifo") || requestBody.get("perishableLifo").isJsonNull()) {
+                    resp.setStatus(HttpServletResponse.SC_BAD_REQUEST);
+                    resp.getWriter().write("{\"error\":\"perishableLifo is required\"}");
+                    return;
+                }
                 VRPRouteOptimizer.perishableLifo = requestBody.get("perishableLifo").getAsBoolean();
 
                 JsonObject jsonResponse = new JsonObject();
@@ -382,15 +440,38 @@ public class VRPServlet extends HttpServlet {
                 resp.getWriter().write(jsonResponse.toString());
 
             } else if ("toggleAStar".equalsIgnoreCase(action)) {
-                useAStar = requestBody.get("useAStar").getAsBoolean();
+                if (!requestBody.has("useAStar") || requestBody.get("useAStar").isJsonNull()) {
+                    resp.setStatus(HttpServletResponse.SC_BAD_REQUEST);
+                    resp.getWriter().write("{\"error\":\"useAStar is required\"}");
+                    return;
+                }
+                boolean nextUseAStar = requestBody.get("useAStar").getAsBoolean();
+                useAStar = nextUseAStar;
+                VRPRouteOptimizer.useAStar = nextUseAStar;
 
                 JsonObject jsonResponse = new JsonObject();
                 jsonResponse.addProperty("success", true);
                 resp.getWriter().write(jsonResponse.toString());
 
             } else if ("updatePrep".equalsIgnoreCase(action)) {
-                if (requestBody.has("prepA")) prepTimeA = requestBody.get("prepA").getAsInt();
-                if (requestBody.has("prepB")) prepTimeB = requestBody.get("prepB").getAsInt();
+                if (requestBody.has("prepA") && !requestBody.get("prepA").isJsonNull()) {
+                    int nextA = requestBody.get("prepA").getAsInt();
+                    if (nextA < 0 || nextA > 180) {
+                        resp.setStatus(HttpServletResponse.SC_BAD_REQUEST);
+                        resp.getWriter().write("{\"error\":\"prepA must be between 0 and 180\"}");
+                        return;
+                    }
+                    prepTimeA = nextA;
+                }
+                if (requestBody.has("prepB") && !requestBody.get("prepB").isJsonNull()) {
+                    int nextB = requestBody.get("prepB").getAsInt();
+                    if (nextB < 0 || nextB > 180) {
+                        resp.setStatus(HttpServletResponse.SC_BAD_REQUEST);
+                        resp.getWriter().write("{\"error\":\"prepB must be between 0 and 180\"}");
+                        return;
+                    }
+                    prepTimeB = nextB;
+                }
 
                 JsonObject jsonResponse = new JsonObject();
                 jsonResponse.addProperty("success", true);
@@ -400,6 +481,7 @@ public class VRPServlet extends HttpServlet {
                 VRPRouteOptimizer.weather = "Sunny";
                 VRPRouteOptimizer.perishableLifo = false;
                 useAStar = true;
+                VRPRouteOptimizer.useAStar = true;
                 prepTimeA = 10;
                 prepTimeB = 15;
                 VRPRouteOptimizer.roadTraffic.clear();
@@ -429,6 +511,9 @@ public class VRPServlet extends HttpServlet {
                 }
             }
 
+        } catch (JsonParseException | IllegalStateException | UnsupportedOperationException | NumberFormatException e) {
+            resp.setStatus(HttpServletResponse.SC_BAD_REQUEST);
+            resp.getWriter().write("{\"error\":\"Invalid VRP configuration payload\"}");
         } catch (Exception e) {
             LOGGER.error("Unexpected servlet error", e);
             resp.setStatus(HttpServletResponse.SC_INTERNAL_SERVER_ERROR);

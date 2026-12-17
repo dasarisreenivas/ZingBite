@@ -191,36 +191,32 @@ def sse_reader_thread(client, order_id_str, event_list, stop_event):
     except Exception as e:
         event_list.append({"error": str(e)})
 
-def transition_to_out_for_delivery(rider_client, order_id):
+def transition_to_out_for_delivery(owner_client, rider_client, order_id):
     """Helper to step-by-step transition order status to OUT_FOR_DELIVERY."""
-    # 1. Accept Order (transitions to ACCEPTED)
+    # 1. Accept Order (transitions PLACED -> ACCEPTED)
     rider_client.post(f"{BASE_URL}/api/delivery", json={
         "action": "acceptOrder",
         "orderId": order_id
     })
     
-    # 2. Transition to PREPARING
-    rider_client.post(f"{BASE_URL}/api/delivery", json={
-        "action": "updateStatus",
+    # 2. Restaurant transitions ACCEPTED -> PREPARING -> READY_FOR_PICKUP
+    owner_client.post(f"{BASE_URL}/api/restaurant-admin", json={
+        "action": "updateOrderStatus",
         "status": "PREPARING",
         "orderId": order_id
     })
-    
-    # 3. Transition to READY_FOR_PICKUP
-    rider_client.post(f"{BASE_URL}/api/delivery", json={
-        "action": "updateStatus",
+    owner_client.post(f"{BASE_URL}/api/restaurant-admin", json={
+        "action": "updateOrderStatus",
         "status": "READY_FOR_PICKUP",
         "orderId": order_id
     })
     
-    # 4. Transition to PICKED_UP
+    # 3. Rider transitions READY_FOR_PICKUP -> PICKED_UP -> OUT_FOR_DELIVERY
     rider_client.post(f"{BASE_URL}/api/delivery", json={
         "action": "updateStatus",
         "status": "PICKED_UP",
         "orderId": order_id
     })
-    
-    # 5. Transition to OUT_FOR_DELIVERY
     return rider_client.post(f"{BASE_URL}/api/delivery", json={
         "action": "updateStatus",
         "status": "OUT_FOR_DELIVERY",
@@ -247,12 +243,13 @@ def test_sse_tracking_stream_initialization(system_order_setup):
 
 def test_rider_telemetry_coordinate_ingestion(system_order_setup):
     """Test 2: Verify active rider can update location coordinates successfully."""
+    owner_client = system_order_setup["owner_client"]
     rider_client = system_order_setup["rider_client"]
     order_id = system_order_setup["order_id"]
     order_id_str = system_order_setup["order_id_str"]
     
     # Step-by-step transition order status to OUT_FOR_DELIVERY
-    stat_resp = transition_to_out_for_delivery(rider_client, order_id)
+    stat_resp = transition_to_out_for_delivery(owner_client, rider_client, order_id)
     assert stat_resp.status_code == 200
     
     # Rider updates location coordinates
@@ -273,12 +270,13 @@ def test_rider_telemetry_coordinate_ingestion(system_order_setup):
 def test_live_coordinate_propagation_to_sse(system_order_setup):
     """Test 3: Verify coordinate telemetry propagates to customer's SSE stream in real-time."""
     cust_client = system_order_setup["customer_client"]
+    owner_client = system_order_setup["owner_client"]
     rider_client = system_order_setup["rider_client"]
     order_id = system_order_setup["order_id"]
     order_id_str = system_order_setup["order_id_str"]
     
     # Transition to OUT_FOR_DELIVERY
-    transition_to_out_for_delivery(rider_client, order_id)
+    transition_to_out_for_delivery(owner_client, rider_client, order_id)
     
     event_list = []
     stop_event = threading.Event()

@@ -265,8 +265,8 @@ class OrderQueryService {
             int restaurantId = order.getRestaurantId() != null ? order.getRestaurantId().getRestaurantId() : 0;
             double restLat = GeoUtils.getRestaurantLatitude(restaurantId);
             double restLon = GeoUtils.getRestaurantLongitude(restaurantId);
-            double custLat = GeoUtils.getUserLatitude(order.getUserId());
-            double custLon = GeoUtils.getUserLongitude(order.getUserId());
+            double custLat = order.getDeliveryLatitude() != null ? order.getDeliveryLatitude() : GeoUtils.getUserLatitude(order.getUserId());
+            double custLon = order.getDeliveryLongitude() != null ? order.getDeliveryLongitude() : GeoUtils.getUserLongitude(order.getUserId());
             int riderId = order.getRiderId() != null ? order.getRiderId() : 0;
             double riderLat = GeoUtils.getRiderLatitude(riderId);
             double riderLon = GeoUtils.getRiderLongitude(riderId);

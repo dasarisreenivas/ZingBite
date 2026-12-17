@@ -42,7 +42,7 @@ public class MenuDAOImplementation implements MenuDAO {
 			return m.getMenuId();
 
 		} catch (Exception e) {
-			if (tx != null)
+			if (tx != null && tx.isActive())
 				tx.rollback();
 			LOGGER.error("Unexpected error", e);
 		}
@@ -65,7 +65,7 @@ public class MenuDAOImplementation implements MenuDAO {
 			return menuList;
 
 		} catch (Exception e) {
-			if (tx != null)
+			if (tx != null && tx.isActive())
 				tx.rollback();
 			LOGGER.error("Unexpected error", e);
 		}
@@ -94,7 +94,7 @@ public class MenuDAOImplementation implements MenuDAO {
 			tx.commit();
 			result = 1;
 		} catch (Exception e) {
-			if (tx != null)
+			if (tx != null && tx.isActive())
 				tx.rollback();
 			LOGGER.error("Unexpected error", e);
 		}
@@ -110,11 +110,11 @@ public class MenuDAOImplementation implements MenuDAO {
 			Menu menu = session.get(Menu.class, menuId);
 			if (menu != null) {
 				session.remove(menu);
-				tx.commit();
 				result = 1;
 			}
+			tx.commit();
 		} catch (Exception e) {
-			if (tx != null)
+			if (tx != null && tx.isActive())
 				tx.rollback();
 			LOGGER.error("Unexpected error", e);
 		}
@@ -136,7 +136,7 @@ public class MenuDAOImplementation implements MenuDAO {
 
 		} catch (Exception e) {
 
-			if (tx != null)
+			if (tx != null && tx.isActive())
 				tx.rollback();
 			LOGGER.error("Unexpected error", e);
 		}

@@ -16,13 +16,16 @@ import org.hibernate.Session;
 import org.hibernate.Transaction;
 import org.hibernate.query.Query;
 import com.app.ai.MlPredictionLogger;
+import com.app.ai.MlPredictionLogger.OutcomeStatus;
 import com.app.ai.MlServiceClient;
 import com.app.ai.ZingBiteAiModel;
 import com.app.ai.ZingBiteAiModel.MenuMatch;
 import com.app.ai.ZingBiteAiModel.ReviewInsights;
 import com.app.ai.ZingBiteAiModel.VoiceIntent;
+import com.app.zingbitemodels.Application;
 import com.app.zingbitemodels.Menu;
 import com.app.zingbitemodels.ChatMessage;
+import com.app.zingbitemodels.Orders;
 import com.app.zingbitemodels.Review;
 import com.app.zingbitemodels.User;
 import com.app.zingbitemodels.Restaurant;
@@ -32,6 +35,7 @@ import com.google.gson.Gson;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
+import com.google.gson.JsonParseException;
 import com.google.gson.JsonParser;
 
 @WebServlet("/api/ai/*")
@@ -86,10 +90,13 @@ public class AIServlet extends HttpServlet {
                     resp.setStatus(HttpServletResponse.SC_NOT_FOUND);
                     resp.getWriter().write("{\"error\":\"Endpoint not found\"}");
             }
+        } catch (NumberFormatException e) {
+            resp.setStatus(HttpServletResponse.SC_BAD_REQUEST);
+            resp.getWriter().write("{\"error\":\"Invalid numeric parameter\"}");
         } catch (Exception e) {
             LOGGER.error("Unexpected servlet error", e);
             resp.setStatus(HttpServletResponse.SC_INTERNAL_SERVER_ERROR);
-            resp.getWriter().write("{\"error\":\"Internal server error: " + e.getMessage() + "\"}");
+            resp.getWriter().write("{\"error\":\"Internal server error\"}");
         }
     }
 
@@ -142,10 +149,13 @@ public class AIServlet extends HttpServlet {
                     resp.setStatus(HttpServletResponse.SC_NOT_FOUND);
                     resp.getWriter().write("{\"error\":\"Endpoint not found\"}");
             }
+        } catch (JsonParseException | IllegalStateException | UnsupportedOperationException | IllegalArgumentException e) {
+            resp.setStatus(HttpServletResponse.SC_BAD_REQUEST);
+            resp.getWriter().write("{\"error\":\"Invalid AI request payload\"}");
         } catch (Exception e) {
             LOGGER.error("Unexpected servlet error", e);
             resp.setStatus(HttpServletResponse.SC_INTERNAL_SERVER_ERROR);
-            resp.getWriter().write("{\"error\":\"Internal server error: " + e.getMessage() + "\"}");
+            resp.getWriter().write("{\"error\":\"Internal server error\"}");
         }
     }
 
@@ -188,8 +198,8 @@ public class AIServlet extends HttpServlet {
 
                 // Weather Heuristics
                 if (weather != null && weather.equalsIgnoreCase("Rain")) {
-                    String nameLower = item.getMenuName().toLowerCase();
-                    String descLower = item.getDescription().toLowerCase();
+                    String nameLower = nullToEmpty(item.getMenuName()).toLowerCase(Locale.ROOT);
+                    String descLower = nullToEmpty(item.getDescription()).toLowerCase(Locale.ROOT);
                     if (nameLower.contains("soup") || descLower.contains("soup") ||
                         nameLower.contains("tea") || nameLower.contains("coffee") ||
                         nameLower.contains("pakoda") || nameLower.contains("fritter") ||
@@ -203,7 +213,7 @@ public class AIServlet extends HttpServlet {
 
                 // Time of Day Heuristics
                 if (timeOfDay != null) {
-                    String nameLower = item.getMenuName().toLowerCase();
+                    String nameLower = nullToEmpty(item.getMenuName()).toLowerCase(Locale.ROOT);
                     if (timeOfDay.equalsIgnoreCase("Morning")) {
                         if (nameLower.contains("breakfast") || nameLower.contains("idli") ||
                             nameLower.contains("dosa") || nameLower.contains("egg") ||
@@ -299,11 +309,17 @@ public class AIServlet extends HttpServlet {
 
     private void handleSearchRank(HttpServletRequest req, HttpServletResponse resp) throws IOException {
         JsonObject requestBody = readJsonBody(req);
-        String queryText = requestBody.has("query") ? requestBody.get("query").getAsString() : "";
-        Integer restaurantId = requestBody.has("restaurantId") ? parseInteger(requestBody.get("restaurantId").getAsString()) : null;
+        String queryText = jsonString(requestBody, "query", "");
+        String rawRestId = jsonString(requestBody, "restaurantId", null);
+        Integer restaurantId = parseInteger(rawRestId);
 
         JsonObject mlPayload = requestBody.deepCopy();
-        if (!mlPayload.has("candidateItems")) {
+        if (!mlPayload.has("candidateItems") || !mlPayload.get("candidateItems").isJsonArray()) {
+            if (mlPayload.has("candidateItems") && !mlPayload.get("candidateItems").isJsonNull()) {
+                resp.setStatus(HttpServletResponse.SC_BAD_REQUEST);
+                resp.getWriter().write("{\"error\":\"candidateItems must be an array\"}");
+                return;
+            }
             try (Session session = DBUtils.openSession()) {
                 mlPayload.add("candidateItems", menuItemsToJson(loadMenuItems(session, restaurantId)));
             }
@@ -405,8 +421,16 @@ public class AIServlet extends HttpServlet {
         JsonObject outcome = requestBody.has("outcome") && requestBody.get("outcome").isJsonObject()
             ? requestBody.getAsJsonObject("outcome")
             : requestBody;
-        boolean updated = predictionLogger.recordOutcome(predictionId, outcome);
-        if (!updated) {
+        User caller = AuthorizationUtils.requireAuthenticated(req);
+        Integer callerUserId = caller != null ? caller.getUserID() : null;
+        boolean isSuperAdmin = caller != null && "super_admin".equals(caller.getRole());
+        OutcomeStatus outcomeStatus = predictionLogger.recordOutcomeAuthorized(predictionId, callerUserId, isSuperAdmin, outcome);
+        if (outcomeStatus == OutcomeStatus.FORBIDDEN) {
+            resp.setStatus(HttpServletResponse.SC_FORBIDDEN);
+            resp.getWriter().write("{\"error\":\"Forbidden: You do not own this prediction log\"}");
+            return;
+        }
+        if (outcomeStatus == OutcomeStatus.NOT_FOUND) {
             resp.setStatus(HttpServletResponse.SC_NOT_FOUND);
             resp.getWriter().write("{\"error\":\"Prediction log not found\"}");
             return;
@@ -454,6 +478,13 @@ public class AIServlet extends HttpServlet {
     }
 
     private void handleInventoryForecast(HttpServletRequest req, HttpServletResponse resp) throws IOException {
+        User user = AuthorizationUtils.requireAuthenticated(req);
+        if (user == null || (!"restaurant_admin".equals(user.getRole()) && !"super_admin".equals(user.getRole()))) {
+            resp.setStatus(HttpServletResponse.SC_FORBIDDEN);
+            resp.getWriter().write("{\"error\":\"Forbidden\"}");
+            return;
+        }
+
         String restaurantIdParam = req.getParameter("restaurantId");
         if (restaurantIdParam == null) {
             resp.setStatus(HttpServletResponse.SC_BAD_REQUEST);
@@ -464,6 +495,19 @@ public class AIServlet extends HttpServlet {
         int restaurantId = Integer.parseInt(restaurantIdParam.trim());
 
         try (Session session = DBUtils.openSession()) {
+            Restaurant restaurant = session.get(Restaurant.class, restaurantId);
+            if (restaurant == null) {
+                resp.setStatus(HttpServletResponse.SC_NOT_FOUND);
+                resp.getWriter().write("{\"error\":\"Restaurant not found\"}");
+                return;
+            }
+            boolean ownsRestaurant = restaurant.getAdminId() != null && restaurant.getAdminId() == user.getUserID();
+            if ("restaurant_admin".equals(user.getRole()) && !ownsRestaurant) {
+                resp.setStatus(HttpServletResponse.SC_FORBIDDEN);
+                resp.getWriter().write("{\"error\":\"Forbidden: Restaurant belongs to another admin\"}");
+                return;
+            }
+
             String hql = "from Menu where restaurant.restaurantId = :restaurantId and isAvailable = true";
             Query<Menu> query = session.createQuery(hql, Menu.class);
             query.setParameter("restaurantId", restaurantId);
@@ -649,9 +693,11 @@ public class AIServlet extends HttpServlet {
 
                     if (matchesCoords || matchesAddress) {
                         // Check if registered within 48 hours of each other
-                        long diffTime = Math.abs(u1.getCreatedOn().getTime() - u2.getCreatedOn().getTime());
-                        if (diffTime < 48 * 60 * 60 * 1000L) {
-                            matchedUserIds.add(u2.getUserID());
+                        if (u1.getCreatedOn() != null && u2.getCreatedOn() != null) {
+                            long diffTime = Math.abs(u1.getCreatedOn().getTime() - u2.getCreatedOn().getTime());
+                            if (diffTime < 48 * 60 * 60 * 1000L) {
+                                matchedUserIds.add(u2.getUserID());
+                            }
                         }
                     }
                 }
@@ -689,16 +735,14 @@ public class AIServlet extends HttpServlet {
     }
 
     private void handleVoiceCommand(HttpServletRequest req, HttpServletResponse resp) throws IOException {
-        BufferedReader reader = req.getReader();
-        JsonObject requestBody = JsonParser.parseReader(reader).getAsJsonObject();
+        JsonObject requestBody = readJsonBody(req);
 
-        if (!requestBody.has("text")) {
+        String rawText = jsonString(requestBody, "text", null);
+        if (rawText == null) {
             resp.setStatus(HttpServletResponse.SC_BAD_REQUEST);
             resp.getWriter().write("{\"error\":\"Missing required field: text\"}");
             return;
         }
-
-        String rawText = requestBody.get("text").getAsString();
         String restaurantIdParam = req.getParameter("restaurantId");
 
         JsonObject actionResult = new JsonObject();
@@ -765,10 +809,9 @@ public class AIServlet extends HttpServlet {
     }
 
     private void handleCartOptimize(HttpServletRequest req, HttpServletResponse resp) throws IOException {
-        BufferedReader reader = req.getReader();
-        JsonObject requestBody = JsonParser.parseReader(reader).getAsJsonObject();
+        JsonObject requestBody = readJsonBody(req);
 
-        if (!requestBody.has("cartItems")) {
+        if (!requestBody.has("cartItems") || !requestBody.get("cartItems").isJsonArray()) {
             resp.setStatus(HttpServletResponse.SC_BAD_REQUEST);
             resp.getWriter().write("{\"error\":\"Missing cartItems array\"}");
             return;
@@ -792,10 +835,11 @@ public class AIServlet extends HttpServlet {
         double drinkPrice = 0;
 
         for (JsonElement el : cartItems) {
+            if (!el.isJsonObject()) continue;
             JsonObject item = el.getAsJsonObject();
-            String name = item.get("name").getAsString().toLowerCase();
-            int qty = item.get("quantity").getAsInt();
-            double price = item.get("price").getAsDouble();
+            String name = jsonString(item, "name", jsonString(item, "menuName", "")).toLowerCase(Locale.ROOT);
+            int qty = Math.max(0, jsonInt(item, "quantity", jsonInt(item, "qty", 1)));
+            double price = Math.max(0.0, jsonDouble(item, "price", 0.0));
 
             if (name.contains("fries") || name.contains("french fries")) {
                 friesQty += qty;
@@ -833,20 +877,16 @@ public class AIServlet extends HttpServlet {
             return;
         }
 
-        BufferedReader reader = req.getReader();
-        JsonObject requestBody = JsonParser.parseReader(reader).getAsJsonObject();
+        JsonObject requestBody = readJsonBody(req);
 
-        if (!requestBody.has("reviewId")) {
+        int reviewId = jsonInt(requestBody, "reviewId", -1);
+        if (reviewId <= 0) {
             resp.setStatus(HttpServletResponse.SC_BAD_REQUEST);
-            resp.getWriter().write("{\"error\":\"Missing reviewId\"}");
+            resp.getWriter().write("{\"error\":\"Missing or invalid reviewId\"}");
             return;
         }
-
-        int reviewId = requestBody.get("reviewId").getAsInt();
-        boolean saveReply = requestBody.has("save") && requestBody.get("save").getAsBoolean();
-        String providedReply = requestBody.has("replyText") && !requestBody.get("replyText").isJsonNull()
-            ? requestBody.get("replyText").getAsString().trim()
-            : "";
+        boolean saveReply = jsonBoolean(requestBody, "save", false);
+        String providedReply = jsonString(requestBody, "replyText", "").trim();
 
         try (Session hibernateSession = DBUtils.openSession()) {
             Review review = hibernateSession.get(Review.class, reviewId);
@@ -916,14 +956,37 @@ public class AIServlet extends HttpServlet {
             return;
         }
 
-        BufferedReader reader = req.getReader();
-        JsonObject requestBody = JsonParser.parseReader(reader).getAsJsonObject();
-        String messageText = requestBody.has("messageText") ? requestBody.get("messageText").getAsString() : "";
-        String contextType = requestBody.has("type") ? requestBody.get("type").getAsString() : "";
+        JsonObject requestBody = readJsonBody(req);
+        String messageText = jsonString(requestBody, "messageText", "");
+        String contextType = jsonString(requestBody, "type", "");
         if (messageText.trim().isEmpty()) {
             resp.setStatus(HttpServletResponse.SC_BAD_REQUEST);
             resp.getWriter().write("{\"error\":\"Missing messageText\"}");
             return;
+        }
+
+        Integer orderId = requestBody.has("orderId") && !requestBody.get("orderId").isJsonNull()
+                ? requestBody.get("orderId").getAsInt() : null;
+        Integer applicationId = requestBody.has("applicationId") && !requestBody.get("applicationId").isJsonNull()
+                ? requestBody.get("applicationId").getAsInt() : null;
+        if (orderId != null && applicationId != null) {
+            resp.setStatus(HttpServletResponse.SC_BAD_REQUEST);
+            resp.getWriter().write("{\"error\":\"Provide at most one chat target (orderId or applicationId)\"}");
+            return;
+        }
+        if ((orderId != null && orderId <= 0) || (applicationId != null && applicationId <= 0)) {
+            resp.setStatus(HttpServletResponse.SC_BAD_REQUEST);
+            resp.getWriter().write("{\"error\":\"Invalid chat target ID\"}");
+            return;
+        }
+        if (orderId != null || applicationId != null) {
+            try (Session authSession = DBUtils.openSession()) {
+                if (!isAuthorizedForChatTarget(authSession, user, orderId, applicationId)) {
+                    resp.setStatus(HttpServletResponse.SC_FORBIDDEN);
+                    resp.getWriter().write("{\"error\":\"Forbidden: You are not authorized to access this chat.\"}");
+                    return;
+                }
+            }
         }
 
         JsonObject result = new JsonObject();
@@ -947,10 +1010,6 @@ public class AIServlet extends HttpServlet {
         // Persist the AI reply to chat_messages so it survives page refreshes
         String reply = result.has("reply") ? result.get("reply").getAsString() : "";
         if (!reply.isEmpty()) {
-            Integer orderId = requestBody.has("orderId") && !requestBody.get("orderId").isJsonNull()
-                    ? requestBody.get("orderId").getAsInt() : null;
-            Integer applicationId = requestBody.has("applicationId") && !requestBody.get("applicationId").isJsonNull()
-                    ? requestBody.get("applicationId").getAsInt() : null;
             Transaction aiTx = null;
             try (Session aiDbSession = DBUtils.openSession()) {
                 aiTx = aiDbSession.beginTransaction();
@@ -974,10 +1033,44 @@ public class AIServlet extends HttpServlet {
         resp.getWriter().write(gson.toJson(result));
     }
 
+    private boolean isAuthorizedForChatTarget(Session session, User user, Integer orderId, Integer applicationId) {
+        if ("super_admin".equals(user.getRole())) {
+            return true;
+        }
+        if (orderId != null) {
+            Orders order = session.get(Orders.class, orderId);
+            if (order == null) {
+                return false;
+            }
+            if (order.getUserId() == user.getUserID()) {
+                return true;
+            }
+            if ("delivery_partner".equals(user.getRole())
+                    && order.getRiderId() != null && order.getRiderId() == user.getUserID()) {
+                return true;
+            }
+            Restaurant restaurant = order.getRestaurantId();
+            return "restaurant_admin".equals(user.getRole())
+                    && restaurant != null && restaurant.getAdminId() != null
+                    && restaurant.getAdminId() == user.getUserID();
+        }
+        if (applicationId != null) {
+            Application application = session.get(Application.class, applicationId);
+            return application != null && application.getUserId() == user.getUserID();
+        }
+        return false;
+    }
+
     private JsonObject readJsonBody(HttpServletRequest req) throws IOException {
         BufferedReader reader = req.getReader();
         JsonElement element = JsonParser.parseReader(reader);
-        return element != null && element.isJsonObject() ? element.getAsJsonObject() : new JsonObject();
+        if (element == null || element.isJsonNull()) {
+            return new JsonObject();
+        }
+        if (!element.isJsonObject()) {
+            throw new IllegalArgumentException("Expected JSON object");
+        }
+        return element.getAsJsonObject();
     }
 
     private List<Menu> loadMenuItems(Session session, Integer restaurantId) {
@@ -1280,6 +1373,7 @@ public class AIServlet extends HttpServlet {
             context.addProperty("role", "customer");
         }
         requestBody.add("context", context);
+        requestBody.addProperty("sessionId", req.getSession().getId() + ":" + (user == null ? "guest" : user.getUserID()));
 
         JsonObject responseObj = agentClient.chat(requestBody);
         writeAgentResponse(resp, responseObj);

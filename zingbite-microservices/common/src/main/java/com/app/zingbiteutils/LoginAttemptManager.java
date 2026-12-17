@@ -43,10 +43,13 @@ public class LoginAttemptManager {
     }
 
     public static void recordSuccessfulAttempt(String ip) {
-        attempts.remove(ip);
+        if (ip != null) {
+            attempts.remove(ip);
+        }
     }
 
     public static int getRemainingAttempts(String ip) {
+        if (ip == null) return MAX_ATTEMPTS;
         AttemptEntry entry = attempts.get(ip);
         if (entry == null) return MAX_ATTEMPTS;
         return Math.max(0, MAX_ATTEMPTS - entry.attemptCount);

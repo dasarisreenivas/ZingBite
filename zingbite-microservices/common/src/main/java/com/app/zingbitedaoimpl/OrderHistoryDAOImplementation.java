@@ -126,11 +126,13 @@ public class OrderHistoryDAOImplementation implements OrderHistoryDAO {
 		try (Session session = DBUtils.openSession()) {
 			tx = session.beginTransaction();
 			OrderHistory orderHistory = session.get(OrderHistory.class, orderHistoryId);
+			int result = 0;
 			if (orderHistory != null) {
-				session.delete(orderHistory);
-				tx.commit();
-				return 1;
+				session.remove(orderHistory);
+				result = 1;
 			}
+			tx.commit();
+			return result;
 		} catch (Exception e) {
 			if (tx != null && tx.isActive()) {
 				tx.rollback();

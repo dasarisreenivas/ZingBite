@@ -5,10 +5,10 @@ import requests
 import httpx
 import websockets
 from httpx_sse import connect_sse
-from utils.constants import API_LOGIN, API_LOGOUT
+from utils.constants import BASE_URL, API_LOGIN, API_LOGOUT
 
 class ZingBiteClient:
-    def __init__(self, base_url="http://localhost:8080/zingbite"):
+    def __init__(self, base_url=BASE_URL):
         self.base_url = base_url
         self.session = requests.Session()
         self.csrf_token = None
@@ -24,7 +24,7 @@ class ZingBiteClient:
         - Automatically parses and updates the stored CSRF token from 200 OK JSON responses.
         """
         headers = kwargs.pop("headers", {})
-        if self.csrf_token and method.upper() in ["POST", "PUT", "DELETE"]:
+        if self.csrf_token and method.upper() in ["POST", "PUT", "PATCH", "DELETE"]:
             headers["X-CSRF-Token"] = self.csrf_token
         
         # Merge with existing session headers
@@ -109,10 +109,10 @@ class ZingBiteClient:
         Establish a WebSocket connection, attaching the active session's JSESSIONID cookie.
         Returns a websockets.connect context manager.
         """
-        jsessionid = self.session.cookies.get("JSESSIONID")
+        cookie_dict = self.session.cookies.get_dict()
         headers = {}
-        if jsessionid:
-            headers["Cookie"] = f"JSESSIONID={jsessionid}"
+        if cookie_dict:
+            headers["Cookie"] = "; ".join(f"{k}={v}" for k, v in cookie_dict.items())
         # Inject dynamic X-Forwarded-For to bypass rate limiter
         headers["X-Forwarded-For"] = f"12.34.56.{random.randint(1, 254)}"
         

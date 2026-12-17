@@ -38,7 +38,9 @@ import com.app.zingbiteutils.RouteOptimizer;
 import com.app.zingbiteutils.AuthorizationUtils;
 import com.google.gson.Gson;
 import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
+import com.google.gson.JsonParseException;
 import com.google.gson.JsonParser;
 
 @WebServlet("/api/delivery")
@@ -174,10 +176,10 @@ public class DeliveryServlet extends HttpServlet {
                     User customer = usersById.get(o.getUserId());
                     oJson.addProperty("customerId", o.getUserId());
                     oJson.addProperty("customerName", customer != null ? customer.getUserName() : "Customer");
-                    oJson.addProperty("customerAddress", customer != null ? customer.getAddress() : "ZingBite Hub");
-                    oJson.addProperty("customerPhone", customer != null ? String.valueOf(customer.getPhoneNumber()) : "");
-                    custLat = GeoUtils.getUserLatitudeCached(o.getUserId());
-                    custLon = GeoUtils.getUserLongitudeCached(o.getUserId());
+                    oJson.addProperty("customerAddress", o.getDeliveryAddress() != null ? o.getDeliveryAddress() : customer != null ? customer.getAddress() : "");
+                    oJson.addProperty("customerPhone", o.getDeliveryPhone() != null ? o.getDeliveryPhone() : customer != null ? String.valueOf(customer.getPhoneNumber()) : "");
+                    custLat = o.getDeliveryLatitude() != null ? o.getDeliveryLatitude() : GeoUtils.getUserLatitudeCached(o.getUserId());
+                    custLon = o.getDeliveryLongitude() != null ? o.getDeliveryLongitude() : GeoUtils.getUserLongitudeCached(o.getUserId());
                     oJson.addProperty("customerLat", custLat);
                     oJson.addProperty("customerLon", custLon);
 
@@ -245,6 +247,12 @@ public class DeliveryServlet extends HttpServlet {
                                 JsonObject pathCacheObj = new JsonObject();
                                 pathCacheObj.add("pathFM", sseGson.toJsonTree(vrpPaths.get("pathFM")));
                                 pathCacheObj.add("pathLM1", sseGson.toJsonTree(vrpPaths.get("pathLM1")));
+                                if (vrpPathCache.size() > 500) {
+                                    vrpPathCache.entrySet().removeIf(entry -> entry.getValue().isExpired());
+                                    if (vrpPathCache.size() > 500) {
+                                        vrpPathCache.clear();
+                                    }
+                                }
                                 vrpPathCache.put(cacheKey, new VrpPathCacheEntry(pathCacheObj));
                                 oJson.add("pathFM", pathCacheObj.get("pathFM"));
                                 oJson.add("pathLM1", pathCacheObj.get("pathLM1"));
@@ -332,11 +340,19 @@ public class DeliveryServlet extends HttpServlet {
 
         try {
             BufferedReader reader = req.getReader();
-            JsonObject requestBody = JsonParser.parseReader(reader).getAsJsonObject();
-            String action = requestBody.has("action") ? requestBody.get("action").getAsString() : "";
+            JsonElement parsed = JsonParser.parseReader(reader);
+            if (parsed == null || !parsed.isJsonObject()) {
+                resp.setStatus(HttpServletResponse.SC_BAD_REQUEST);
+                resp.getWriter().write("{\"error\":\"Invalid JSON request body\"}");
+                return;
+            }
+            JsonObject requestBody = parsed.getAsJsonObject();
+            String action = requestBody.has("action") && !requestBody.get("action").isJsonNull()
+                    ? requestBody.get("action").getAsString() : "";
 
             if ("updateLocation".equals(action)) {
-                if (!requestBody.has("latitude") || !requestBody.has("longitude")) {
+                if (!requestBody.has("latitude") || requestBody.get("latitude").isJsonNull()
+                        || !requestBody.has("longitude") || requestBody.get("longitude").isJsonNull()) {
                     resp.setStatus(HttpServletResponse.SC_BAD_REQUEST);
                     resp.getWriter().write("{\"error\":\"Latitude and longitude are required\"}");
                     return;
@@ -407,7 +423,17 @@ public class DeliveryServlet extends HttpServlet {
                 return;
             }
 
-            int orderId = requestBody.get("orderId").getAsInt();
+            if (!requestBody.has("orderId") || requestBody.get("orderId").isJsonNull()) {
+                resp.setStatus(HttpServletResponse.SC_BAD_REQUEST);
+                resp.getWriter().write("{\"error\":\"orderId is required\"}");
+                return;
+            }
+            int orderId = Integer.parseInt(requestBody.get("orderId").getAsString().replace("ZB-", "").trim());
+            if (orderId <= 0) {
+                resp.setStatus(HttpServletResponse.SC_BAD_REQUEST);
+                resp.getWriter().write("{\"error\":\"Invalid orderId\"}");
+                return;
+            }
 
             OrdersDAo ordersDAO = new OrdersDAOImplementation();
             Orders order = ordersDAO.getOrdersById(orderId);
@@ -427,7 +453,7 @@ public class DeliveryServlet extends HttpServlet {
                     return;
                 }
 
-                if (!requestBody.has("progress")) {
+                if (!requestBody.has("progress") || requestBody.get("progress").isJsonNull()) {
                     resp.setStatus(HttpServletResponse.SC_BAD_REQUEST);
                     resp.getWriter().write("{\"error\":\"GPS progress is required\"}");
                     return;
@@ -441,12 +467,14 @@ public class DeliveryServlet extends HttpServlet {
                 order.setGpsProgress(progress);
 
                 String coords = null;
-                if (requestBody.has("latitude") != requestBody.has("longitude")) {
+                boolean hasLat = requestBody.has("latitude") && !requestBody.get("latitude").isJsonNull();
+                boolean hasLng = requestBody.has("longitude") && !requestBody.get("longitude").isJsonNull();
+                if (hasLat != hasLng) {
                     resp.setStatus(HttpServletResponse.SC_BAD_REQUEST);
                     resp.getWriter().write("{\"error\":\"Latitude and longitude must be provided together\"}");
                     return;
                 }
-                if (requestBody.has("latitude")) {
+                if (hasLat) {
                     double lat = requestBody.get("latitude").getAsDouble();
                     double lng = requestBody.get("longitude").getAsDouble();
                     if (!isValidCoordinates(lat, lng)) {
@@ -532,11 +560,15 @@ public class DeliveryServlet extends HttpServlet {
                     lockedOrder.setRiderId(user.getUserID());
                     if (currentStatus == OrderStatus.PLACED) {
                         lockedOrder.setOrderStatus(OrderStatus.ACCEPTED);
+                        lockedOrder.setStatusUpdatedAt(new java.util.Date());
                     }
                     nextStatus = lockedOrder.getOrderStatus().name();
                     hibernateSession.merge(lockedOrder);
                     tx.commit();
                     order = lockedOrder;
+                } catch (Exception ex) {
+                    if (tx != null && tx.isActive()) tx.rollback();
+                    throw ex;
                 }
 
                 try (Session hibernateSession = DBUtils.openSession()) {
@@ -585,27 +617,56 @@ public class DeliveryServlet extends HttpServlet {
                 resp.getWriter().write(jsonResponse.toString());
 
             } else {
-                if (order.getRiderId() == null || order.getRiderId() != user.getUserID()) {
-                    resp.setStatus(HttpServletResponse.SC_FORBIDDEN);
-                    resp.getWriter().write("{\"error\":\"Forbidden: You cannot modify another rider's delivery task.\"}");
+                if (!requestBody.has("status") || requestBody.get("status").isJsonNull()) {
+                    resp.setStatus(HttpServletResponse.SC_BAD_REQUEST);
+                    resp.getWriter().write("{\"error\":\"Status is required\"}");
                     return;
                 }
 
-                String status = requestBody.get("status").getAsString();
-                OrderStatus targetStatus = OrderStatus.parse(status);
-                OrderStatus currentStatus = order.getOrderStatus() != null ? order.getOrderStatus() : OrderStatus.PLACED;
-                if (!currentStatus.canTransitionTo(targetStatus)) {
-                    resp.setStatus(HttpServletResponse.SC_BAD_REQUEST);
-                    resp.getWriter().write("{\"error\":\"Invalid status transition from " + currentStatus + " to " + targetStatus + "\"}");
-                    return;
+                String statusInput = requestBody.get("status").getAsString().trim();
+                OrderStatus targetStatus = OrderStatus.parse(statusInput);
+                OrderStatus currentStatus;
+                try (Session hibernateSession = DBUtils.openSession()) {
+                    tx = hibernateSession.beginTransaction();
+                    Orders lockedOrder = hibernateSession.find(
+                            Orders.class, orderId, LockModeType.PESSIMISTIC_WRITE);
+                    if (lockedOrder == null) {
+                        tx.rollback();
+                        resp.setStatus(HttpServletResponse.SC_NOT_FOUND);
+                        resp.getWriter().write("{\"error\":\"Order not found\"}");
+                        return;
+                    }
+                    if (lockedOrder.getRiderId() == null || lockedOrder.getRiderId() != user.getUserID()) {
+                        tx.rollback();
+                        resp.setStatus(HttpServletResponse.SC_FORBIDDEN);
+                        resp.getWriter().write("{\"error\":\"Forbidden: You cannot modify another rider's delivery task.\"}");
+                        return;
+                    }
+
+                    currentStatus = lockedOrder.getOrderStatus() != null ? lockedOrder.getOrderStatus() : OrderStatus.PLACED;
+                    if (!com.app.zingbiteutils.OrderWorkflow.deliveryCanTransition(currentStatus, targetStatus)) {
+                        tx.rollback();
+                        resp.setStatus(HttpServletResponse.SC_BAD_REQUEST);
+                        resp.getWriter().write("{\"error\":\"Invalid status transition from " + currentStatus + " to " + targetStatus + "\"}");
+                        return;
+                    }
+                    lockedOrder.setOrderStatus(targetStatus);
+                    lockedOrder.setStatusUpdatedAt(new java.util.Date());
+                    if (targetStatus == OrderStatus.DELIVERED) {
+                        lockedOrder.setGpsProgress(100.0);
+                        lockedOrder.setGpsCoordinates(null);
+                    }
+                    hibernateSession.merge(lockedOrder);
+                    tx.commit();
+                    order = lockedOrder;
+                } catch (Exception ex) {
+                    if (tx != null && tx.isActive()) tx.rollback();
+                    throw ex;
                 }
-                order.setOrderStatus(targetStatus);
-                ordersDAO.updateOrders(order);
+
+                String canonicalStatus = targetStatus.name();
 
                 if (targetStatus == OrderStatus.DELIVERED) {
-                    order.setGpsProgress(100.0);
-                    order.setGpsCoordinates(null);
-                    ordersDAO.updateOrders(order);
 
                     try (Session hibernateSession = DBUtils.openSession()) {
                         User customer = hibernateSession.get(User.class, order.getUserId());
@@ -648,12 +709,12 @@ public class DeliveryServlet extends HttpServlet {
                     query.setParameter("orderId", orderId);
                     OrderHistory oh = query.uniqueResult();
                     if (oh != null) {
-                        oh.setOrderStatus(status);
+                        oh.setOrderStatus(canonicalStatus);
                         hibernateSession.merge(oh);
                     }
                     tx.commit();
                 } catch (Exception ex) {
-                    if (tx != null) tx.rollback();
+                    if (tx != null && tx.isActive()) tx.rollback();
                     LOGGER.error("Unexpected servlet error", ex);
                 }
 
@@ -669,11 +730,11 @@ public class DeliveryServlet extends HttpServlet {
 
                 JsonObject jsonResponse = new JsonObject();
                 jsonResponse.addProperty("success", true);
-                jsonResponse.addProperty("status", status);
+                jsonResponse.addProperty("status", canonicalStatus);
                 resp.getWriter().write(jsonResponse.toString());
             }
 
-        } catch (IllegalArgumentException e) {
+        } catch (JsonParseException | IllegalStateException | UnsupportedOperationException | IllegalArgumentException e) {
             resp.setStatus(HttpServletResponse.SC_BAD_REQUEST);
             resp.getWriter().write("{\"error\":\"Invalid delivery request\"}");
         } catch (Exception e) {
@@ -694,8 +755,8 @@ public class DeliveryServlet extends HttpServlet {
             int restId = order.getRestaurantId() != null ? order.getRestaurantId().getRestaurantId() : 0;
             double restLat = GeoUtils.getRestaurantLatitudeCached(restId);
             double restLon = GeoUtils.getRestaurantLongitudeCached(restId);
-            double custLat = GeoUtils.getUserLatitudeCached(order.getUserId());
-            double custLon = GeoUtils.getUserLongitudeCached(order.getUserId());
+            double custLat = order.getDeliveryLatitude() != null ? order.getDeliveryLatitude() : GeoUtils.getUserLatitudeCached(order.getUserId());
+            double custLon = order.getDeliveryLongitude() != null ? order.getDeliveryLongitude() : GeoUtils.getUserLongitudeCached(order.getUserId());
 
             int riderId = order.getRiderId() != null ? order.getRiderId() : 0;
             double rLat = GeoUtils.getRiderLatitudeCached(riderId);

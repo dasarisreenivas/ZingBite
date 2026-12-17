@@ -18,15 +18,19 @@ class CartTool(AgentTool):
 
     def execute(self, params: dict, context: AgentContext) -> ToolResult:
         # Determine add/remove/view
-        action_type = params.get("action_type", "add").lower()
+        action_type = str(params.get("action_type", "add")).lower()
         food_item = params.get("food_item")
-        quantity = params.get("quantity", 1)
+        try:
+            quantity = max(1, int(params.get("quantity") or 1))
+        except (TypeError, ValueError):
+            quantity = 1
 
         if action_type == "add" and food_item:
             # First find item menuId
             menu_id = None
             price = 0.0
             rest_name = "restaurant"
+            db_failed = False
             
             if self.engine:
                 try:
@@ -35,10 +39,13 @@ class CartTool(AgentTool):
                             select m.MENUID, m.PRICE, r.RESTAURANTNAME, m.MENUNAME, m.ITEMDESCRIPTION
                             from menu m
                             left join restaurant r on r.RESTAURANTID = m.RESTAURANTID
-                            where lower(m.MENUNAME) = :exact
-                               or lower(m.ITEMDESCRIPTION) = :exact
-                               or lower(m.MENUNAME) like :like
-                               or lower(m.ITEMDESCRIPTION) like :like
+                            where m.ISAVAILABLE = true
+                              and (
+                                  lower(m.MENUNAME) = :exact
+                                  or lower(m.ITEMDESCRIPTION) = :exact
+                                  or lower(m.MENUNAME) like :like
+                                  or lower(m.ITEMDESCRIPTION) like :like
+                              )
                             order by
                                 case
                                     when lower(m.ITEMDESCRIPTION) = :exact then 0
@@ -59,6 +66,9 @@ class CartTool(AgentTool):
                             food_item = display_menu_name(res[3], res[4])
                 except Exception as e:
                     print("DB Error in CartTool:", e)
+                    db_failed = True
+            else:
+                db_failed = True
 
             if not menu_id and self.enable_mock_fallbacks:
                 mock_menu = {
@@ -80,6 +90,13 @@ class CartTool(AgentTool):
                     payload={"menuId": menu_id, "quantity": quantity, "food_item": food_item, "restaurant": rest_name, "price": price, "total": total},
                     quick_actions=["Go to checkout", "View cart"]
                 )
+            elif db_failed and not self.enable_mock_fallbacks:
+                return ToolResult(
+                    output="I can't reach the menu catalog right now, so I can't add that dish to your cart.",
+                    action="NONE",
+                    payload={"status": "error", "reason": "menu_catalog_unavailable"},
+                    quick_actions=["Try again", "Open homepage"]
+                )
             else:
                 return ToolResult(
                     output=f"Sorry, I couldn't find a dish named '{food_item}' to add to your cart.",
@@ -96,9 +113,17 @@ class CartTool(AgentTool):
             items_list = []
             total_cart = 0.0
             for idx, item in enumerate(context.cart_items):
+                if not isinstance(item, dict):
+                    continue
                 name = item.get("name") or item.get("menuName") or "Item"
-                qty = item.get("quantity") or 1
-                price = item.get("price") or 0.0
+                try:
+                    qty = max(1, int(item.get("quantity") or 1))
+                except (TypeError, ValueError):
+                    qty = 1
+                try:
+                    price = float(item.get("price") or 0.0)
+                except (TypeError, ValueError):
+                    price = 0.0
                 subtotal = price * qty
                 total_cart += subtotal
                 items_list.append(f"{idx+1}. {name} x {qty} (Rs {price}) = Rs {subtotal}")

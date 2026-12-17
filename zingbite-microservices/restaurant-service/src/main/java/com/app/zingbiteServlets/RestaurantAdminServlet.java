@@ -3,6 +3,7 @@ package com.app.zingbiteServlets;
 import java.io.IOException;
 import java.io.BufferedReader;
 import java.text.SimpleDateFormat;
+import java.util.ArrayList;
 import java.util.Date;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -17,6 +18,7 @@ import jakarta.servlet.http.HttpServlet;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpSession;
+import jakarta.persistence.LockModeType;
 
 import org.hibernate.Session;
 import org.hibernate.Transaction;
@@ -26,13 +28,13 @@ import org.slf4j.LoggerFactory;
 
 import com.app.zingbitedao.MenuDAO;
 import com.app.zingbitedaoimpl.MenuDAOImplementation;
-import com.app.zingbitedaoimpl.RestaurantDAOImplementation;
 import com.app.zingbitedaoimpl.OrdersDAOImplementation;
 import com.app.zingbitemodels.User;
 import com.app.zingbitemodels.Restaurant;
 import com.app.zingbitemodels.RestaurantRequest;
 import com.app.zingbitemodels.Menu;
 import com.app.zingbitemodels.Orders;
+import com.app.zingbitemodels.OrderItem;
 import com.app.zingbitemodels.OrderHistory;
 import com.app.zingbitemodels.OrderStatus;
 import com.app.zingbitemodels.ComboMapping;
@@ -42,7 +44,9 @@ import com.app.zingbiteutils.SanitizationUtils;
 import com.app.zingbiteutils.AuthorizationUtils;
 import com.google.gson.Gson;
 import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
+import com.google.gson.JsonParseException;
 import com.google.gson.JsonParser;
 
 @WebServlet("/api/restaurant-admin")
@@ -143,7 +147,9 @@ public class RestaurantAdminServlet extends HttpServlet {
             List<Orders> ordersList = oQuery.list();
 
             Set<Integer> userIds = new HashSet<>();
+            List<Integer> orderIds = new ArrayList<>();
             for (Orders order : ordersList) {
+                orderIds.add(order.getOrderId());
                 userIds.add(order.getUserId());
                 if (order.getRiderId() != null) {
                     userIds.add(order.getRiderId());
@@ -158,31 +164,57 @@ public class RestaurantAdminServlet extends HttpServlet {
                     usersById.put(row.getUserID(), row);
                 }
             }
+
+            Map<Integer, List<OrderItem>> itemsByOrder = new HashMap<>();
+            Map<Integer, Menu> menusById = new HashMap<>();
+            if (!orderIds.isEmpty()) {
+                List<OrderItem> allItems = hibernateSession.createQuery("from OrderItem where orderId in :orderIds", OrderItem.class)
+                    .setParameter("orderIds", orderIds)
+                    .list();
+                Set<Integer> menuIds = new HashSet<>();
+                for (OrderItem item : allItems) {
+                    itemsByOrder.computeIfAbsent(item.getOrderId(), k -> new ArrayList<>()).add(item);
+                    menuIds.add(item.getMenuId());
+                }
+                if (!menuIds.isEmpty()) {
+                    List<Menu> menus = hibernateSession.createQuery("from Menu where menuId in :menuIds", Menu.class)
+                        .setParameter("menuIds", menuIds)
+                        .list();
+                    for (Menu m : menus) {
+                        menusById.put(m.getMenuId(), m);
+                    }
+                }
+            }
             
             JsonArray matchingOrders = new JsonArray();
             for (Orders o : ordersList) {
-                matchingOrders.add(toOrderJson(o, usersById));
+                matchingOrders.add(toOrderJson(o, usersById, itemsByOrder, menusById));
             }
 
             JsonObject analyticsJson = new JsonObject();
             try {
                 int restaurantId = restaurant.getRestaurantId();
+                int days = 7;
+                try { days = Integer.parseInt(req.getParameter("analyticsDays")); } catch (Exception ignored) {}
+                if (days != 7 && days != 30 && days != 90) days = 7;
+                java.time.ZoneId zone = java.time.ZoneId.of(com.app.zingbiteutils.AppConfig.get("ZINGBITE_TIME_ZONE", "Asia/Kolkata"));
+                Date cutoff = Date.from(java.time.LocalDate.now(zone).minusDays(days - 1).atStartOfDay(zone).toInstant());
 
                 // 1. Total Revenue query
                 String revHql = "select coalesce(sum(o.totalAmount), 0.0) from Orders o " +
-                                 "where o.restaurantId.restaurantId = :restaurantId " +
+                                 "where o.restaurantId.restaurantId = :restaurantId and o.statusUpdatedAt >= :cutoff " +
                                  "  and o.orderStatus = com.app.zingbitemodels.OrderStatus.DELIVERED";
                 Double totalRevenueVal = hibernateSession.createQuery(revHql, Double.class)
-                    .setParameter("restaurantId", restaurantId)
+                    .setParameter("restaurantId", restaurantId).setParameter("cutoff", cutoff)
                     .uniqueResult();
                 double totalRevenue = totalRevenueVal != null ? totalRevenueVal : 0.0;
 
                 // 2. Order Volume query
                 String volHql = "select count(o.orderId) from Orders o " +
-                                 "where o.restaurantId.restaurantId = :restaurantId " +
-                                 "  and o.orderStatus != com.app.zingbitemodels.OrderStatus.PENDING_PAYMENT";
+                                 "where o.restaurantId.restaurantId = :restaurantId and o.statusUpdatedAt >= :cutoff " +
+                                 "  and o.orderStatus = com.app.zingbitemodels.OrderStatus.DELIVERED";
                 Long orderVolumeVal = hibernateSession.createQuery(volHql, Long.class)
-                    .setParameter("restaurantId", restaurantId)
+                    .setParameter("restaurantId", restaurantId).setParameter("cutoff", cutoff)
                     .uniqueResult();
                 long orderVolume = orderVolumeVal != null ? orderVolumeVal : 0L;
 
@@ -191,40 +223,40 @@ public class RestaurantAdminServlet extends HttpServlet {
                                  "from OrderItem oi, Orders o, Menu m " +
                                  "where oi.orderId = o.orderId " +
                                  "  and oi.menuId = m.menuId " +
-                                 "  and o.restaurantId.restaurantId = :restaurantId " +
+                                 "  and o.restaurantId.restaurantId = :restaurantId and o.statusUpdatedAt >= :cutoff " +
                                  "  and o.orderStatus = com.app.zingbitemodels.OrderStatus.DELIVERED " +
                                  "group by m.menuName " +
                                  "order by sum(oi.quantity) desc";
                 List<Object[]> bestsellingList = hibernateSession.createQuery(bestHql, Object[].class)
-                    .setParameter("restaurantId", restaurantId)
+                    .setParameter("restaurantId", restaurantId).setParameter("cutoff", cutoff)
                     .setMaxResults(5)
                     .list();
                     
                 JsonArray bestArray = new JsonArray();
                 for (Object[] row : bestsellingList) {
                     JsonObject item = new JsonObject();
-                    item.addProperty("name", (String) row[0]);
+                    item.addProperty("name", String.valueOf(row[0]));
                     item.addProperty("quantity", ((Number) row[1]).intValue());
                     item.addProperty("revenue", ((Number) row[2]).doubleValue());
                     bestArray.add(item);
                 }
 
                 // 4. Daily Sales query
-                String dailyHql = "select o.orderTime, sum(o.totalAmount) " +
+                String dailyHql = "select cast(o.statusUpdatedAt as LocalDate), sum(o.totalAmount) " +
                                   "from Orders o " +
-                                  "where o.restaurantId.restaurantId = :restaurantId " +
+                                  "where o.restaurantId.restaurantId = :restaurantId and o.statusUpdatedAt >= :cutoff " +
                                   "  and o.orderStatus = com.app.zingbitemodels.OrderStatus.DELIVERED " +
-                                  "group by o.orderTime " +
+                                  "group by cast(o.statusUpdatedAt as LocalDate) " +
                                   "order by min(o.statusUpdatedAt) asc";
                 List<Object[]> dailyList = hibernateSession.createQuery(dailyHql, Object[].class)
-                    .setParameter("restaurantId", restaurantId)
-                    .setMaxResults(7)
+                    .setParameter("restaurantId", restaurantId).setParameter("cutoff", cutoff)
+                    .setMaxResults(90)
                     .list();
 
                 JsonArray dailyArray = new JsonArray();
                 for (Object[] row : dailyList) {
                     JsonObject day = new JsonObject();
-                    day.addProperty("date", (String) row[0]);
+                    day.addProperty("date", String.valueOf(row[0]));
                     day.addProperty("revenue", ((Number) row[1]).doubleValue());
                     dailyArray.add(day);
                 }
@@ -288,8 +320,14 @@ public class RestaurantAdminServlet extends HttpServlet {
 
         try {
             BufferedReader reader = req.getReader();
-            JsonObject requestBody = JsonParser.parseReader(reader).getAsJsonObject();
-            String action = requestBody.has("action") ? requestBody.get("action").getAsString() : "";
+            JsonElement parsed = JsonParser.parseReader(reader);
+            if (parsed == null || !parsed.isJsonObject()) {
+                resp.setStatus(HttpServletResponse.SC_BAD_REQUEST);
+                resp.getWriter().write("{\"error\":\"Invalid JSON request body\"}");
+                return;
+            }
+            JsonObject requestBody = parsed.getAsJsonObject();
+            String action = getOptionalString(requestBody, "action", "");
 
             // If action is NOT submitRestaurantRequest, restrict to restaurant_admin or super_admin role
             if (!"submitRestaurantRequest".equals(action)) {
@@ -303,19 +341,21 @@ public class RestaurantAdminServlet extends HttpServlet {
             Transaction tx = null;
 
             if ("submitRestaurantRequest".equals(action)) {
-                String name = requestBody.has("name") ? SanitizationUtils.escapeHtml(requestBody.get("name").getAsString()) : "";
-                String ownerName = requestBody.has("owner") ? SanitizationUtils.escapeHtml(requestBody.get("owner").getAsString().trim()) : SanitizationUtils.escapeHtml(user.getUserName());
-                String contactEmail = requestBody.has("email") ? requestBody.get("email").getAsString().trim().toLowerCase(Locale.ROOT) : user.getEmail();
-                String cuisine = requestBody.has("cuisine") ? SanitizationUtils.escapeHtml(requestBody.get("cuisine").getAsString()) : "Multi-Cuisine";
-                String city = requestBody.has("city") ? SanitizationUtils.escapeHtml(requestBody.get("city").getAsString().trim()) : (user.getCity() != null ? SanitizationUtils.escapeHtml(user.getCity()) : "Bengaluru");
-                String address = requestBody.has("address") ? SanitizationUtils.escapeHtml(requestBody.get("address").getAsString()) : "";
-                String deliveryTime = requestBody.has("deliveryTime") ? SanitizationUtils.escapeHtml(requestBody.get("deliveryTime").getAsString()) : "30 mins";
-                String imagePath = requestBody.has("imagePath") ? requestBody.get("imagePath").getAsString() : "https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?q=80&w=2070&auto=format&fit=crop";
-                String phone = requestBody.has("phone") ? requestBody.get("phone").getAsString().trim() : String.valueOf(user.getPhoneNumber());
-                String licenseNo = requestBody.has("licenseNo") ? requestBody.get("licenseNo").getAsString().trim() : "";
-                String aadhaarNo = requestBody.has("aadhaarNo") ? requestBody.get("aadhaarNo").getAsString().trim() : "";
-                String gstNo = requestBody.has("gstNo") ? requestBody.get("gstNo").getAsString().trim().toUpperCase(Locale.ROOT) : "";
-                if (ownerName == null || ownerName.isBlank()
+                String name = SanitizationUtils.escapeHtml(getOptionalString(requestBody, "name", ""));
+                String ownerName = SanitizationUtils.escapeHtml(getOptionalString(requestBody, "owner", user.getUserName() != null ? user.getUserName() : ""));
+                String contactEmail = getOptionalString(requestBody, "email", user.getEmail() != null ? user.getEmail() : "").toLowerCase(Locale.ROOT);
+                String cuisine = SanitizationUtils.escapeHtml(getOptionalString(requestBody, "cuisine", "Multi-Cuisine"));
+                String city = SanitizationUtils.escapeHtml(getOptionalString(requestBody, "city", user.getCity() != null ? user.getCity() : "Bengaluru"));
+                String address = SanitizationUtils.escapeHtml(getOptionalString(requestBody, "address", ""));
+                String deliveryTime = SanitizationUtils.escapeHtml(getOptionalString(requestBody, "deliveryTime", "30 mins"));
+                String imagePath = sanitizeImagePath(getOptionalString(requestBody, "imagePath", "https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?q=80&w=2070&auto=format&fit=crop"));
+                String phone = getOptionalString(requestBody, "phone", String.valueOf(user.getPhoneNumber()));
+                String licenseNo = getOptionalString(requestBody, "licenseNo", "");
+                String aadhaarNo = getOptionalString(requestBody, "aadhaarNo", "");
+                String gstNo = getOptionalString(requestBody, "gstNo", "").toUpperCase(Locale.ROOT);
+                if (name == null || name.isBlank()
+                        || address == null || address.isBlank()
+                        || ownerName == null || ownerName.isBlank()
                         || !SanitizationUtils.isEmail(contactEmail)
                         || city == null || city.isBlank()
                         || !SanitizationUtils.isTenDigitMobile(phone)
@@ -366,18 +406,18 @@ public class RestaurantAdminServlet extends HttpServlet {
                         LOGGER.warn("Failed to broadcast new restaurant request event", ex);
                     }
                 } catch (Exception e) {
-                    if (tx != null) tx.rollback();
+                    if (tx != null && tx.isActive()) tx.rollback();
                     throw e;
                 }
 
             } else if ("toggleRestaurantStatus".equals(action)) {
                 try (Session hibernateSession = DBUtils.openSession()) {
-                    tx = hibernateSession.beginTransaction();
                     String rHql = "from Restaurant where adminId = :adminId";
                     Query<Restaurant> rQuery = hibernateSession.createQuery(rHql, Restaurant.class);
                     rQuery.setParameter("adminId", user.getUserID());
                     Restaurant restaurant = rQuery.uniqueResult();
                     if (restaurant != null) {
+                        tx = hibernateSession.beginTransaction();
                         boolean currentStatus = restaurant.isOpen();
                         boolean newStatus = !currentStatus;
                         restaurant.setOpen(newStatus);
@@ -411,7 +451,7 @@ public class RestaurantAdminServlet extends HttpServlet {
                         return;
                     }
                 } catch (Exception ex) {
-                    if (tx != null) tx.rollback();
+                    if (tx != null && tx.isActive()) tx.rollback();
                     LOGGER.error("Failed to toggle restaurant status", ex);
                     resp.setStatus(HttpServletResponse.SC_INTERNAL_SERVER_ERROR);
                     resp.getWriter().write("{\"error\":\"Failed to toggle restaurant status\"}");
@@ -419,11 +459,13 @@ public class RestaurantAdminServlet extends HttpServlet {
                 }
 
             } else if ("toggleAvailability".equals(action)) {
-                int menuId = requestBody.get("menuId").getAsInt();
+                int menuId = requireInt(requestBody, "menuId");
+                if (!requestBody.has("isAvailable") || requestBody.get("isAvailable").isJsonNull()) {
+                    throw new IllegalArgumentException("isAvailable is required");
+                }
                 boolean isAvailable = requestBody.get("isAvailable").getAsBoolean();
 
                 try (Session hibernateSession = DBUtils.openSession()) {
-                    tx = hibernateSession.beginTransaction();
                     Menu menu = hibernateSession.get(Menu.class, menuId);
                     if (menu != null) {
                         // IDOR check: Verify ownership
@@ -434,6 +476,7 @@ public class RestaurantAdminServlet extends HttpServlet {
                             return;
                         }
 
+                        tx = hibernateSession.beginTransaction();
                         menu.setAvailable(isAvailable);
                         hibernateSession.merge(menu);
                         tx.commit();
@@ -459,13 +502,14 @@ public class RestaurantAdminServlet extends HttpServlet {
                         resp.getWriter().write("{\"error\":\"Menu item not found\"}");
                     }
                 } catch (Exception e) {
-                    if (tx != null) tx.rollback();
+                    if (tx != null && tx.isActive()) tx.rollback();
                     throw e;
                 }
 
             } else if ("addMenuItem".equals(action)) {
-                String nameParam = requestBody.has("name") ? requestBody.get("name").getAsString()
-                        : requestBody.has("itemName") ? requestBody.get("itemName").getAsString() : "";
+                String nameParam = requestBody.has("name") && !requestBody.get("name").isJsonNull()
+                        ? requestBody.get("name").getAsString()
+                        : getOptionalString(requestBody, "itemName", "");
                 String name = SanitizationUtils.escapeHtml(nameParam.trim());
                 if (name.isEmpty()) {
                     resp.setStatus(HttpServletResponse.SC_BAD_REQUEST);
@@ -485,8 +529,7 @@ public class RestaurantAdminServlet extends HttpServlet {
                     return;
                 }
 
-                String category = requestBody.has("category") && !requestBody.get("category").isJsonNull()
-                        ? requestBody.get("category").getAsString().trim() : "";
+                String category = getOptionalString(requestBody, "category", "");
                 if (!VALID_CATEGORIES.contains(category)) {
                     resp.setStatus(HttpServletResponse.SC_BAD_REQUEST);
                     resp.getWriter().write("{\"error\":\"Invalid category. Must be one of the permitted categories.\"}");
@@ -516,38 +559,39 @@ public class RestaurantAdminServlet extends HttpServlet {
                     return;
                 }
 
-                String rawDescription = requestBody.has("description") && !requestBody.get("description").isJsonNull()
-                        ? requestBody.get("description").getAsString().trim() : "";
+                String rawDescription = getOptionalString(requestBody, "description", "");
                 String description = SanitizationUtils.escapeHtml(rawDescription);
                 if (description.isEmpty()) {
                     description = category;
                 }
 
-                String imagePath = requestBody.has("imagePath") && !requestBody.get("imagePath").isJsonNull() && !requestBody.get("imagePath").getAsString().trim().isEmpty()
-                        ? requestBody.get("imagePath").getAsString()
+                String rawImagePath = getOptionalString(requestBody, "imagePath", "");
+                String imagePath = !rawImagePath.isEmpty()
+                        ? sanitizeImagePath(rawImagePath)
                         : getCategoryDefaultImage(category);
 
-                int restaurantId = requestBody.has("restaurantId") ? requestBody.get("restaurantId").getAsInt() : 0;
+                int restaurantId = requestBody.has("restaurantId") && !requestBody.get("restaurantId").isJsonNull()
+                        ? requestBody.get("restaurantId").getAsInt() : 0;
 
-                Restaurant restaurant = new RestaurantDAOImplementation().getRestaurantById(restaurantId);
-                if (restaurant != null) {
-                    // IDOR check: Verify ownership
-                    if (restaurant.getAdminId() == null || restaurant.getAdminId() != user.getUserID()) {
-                        resp.setStatus(HttpServletResponse.SC_FORBIDDEN);
-                        resp.getWriter().write("{\"error\":\"Forbidden: You do not own this restaurant.\"}");
-                        return;
-                    }
-
-                    Menu menu = new Menu(restaurant, name, price, description, true, imagePath, Math.max(1, quantity), Math.max(1, serves));
-                    menu.setPreparationTime(preparationTime);
-                    if (requestBody.has("foodType") && !requestBody.get("foodType").isJsonNull()) {
-                        String ft = requestBody.get("foodType").getAsString().trim().toLowerCase();
-                        if ("veg".equals(ft) || "non-veg".equals(ft) || "beverage".equals(ft)) {
-                            menu.setFoodType(ft);
+                try (Session hibernateSession = DBUtils.openSession()) {
+                    Restaurant restaurant = hibernateSession.get(Restaurant.class, restaurantId);
+                    if (restaurant != null) {
+                        // IDOR check: Verify ownership
+                        if (restaurant.getAdminId() == null || restaurant.getAdminId() != user.getUserID()) {
+                            resp.setStatus(HttpServletResponse.SC_FORBIDDEN);
+                            resp.getWriter().write("{\"error\":\"Forbidden: You do not own this restaurant.\"}");
+                            return;
                         }
-                    }
-                    
-                    try (Session hibernateSession = DBUtils.openSession()) {
+
+                        Menu menu = new Menu(restaurant, name, price, description, true, imagePath, Math.max(1, quantity), Math.max(1, serves));
+                        menu.setPreparationTime(preparationTime);
+                        if (requestBody.has("foodType") && !requestBody.get("foodType").isJsonNull()) {
+                            String ft = requestBody.get("foodType").getAsString().trim().toLowerCase();
+                            if ("veg".equals(ft) || "non-veg".equals(ft) || "beverage".equals(ft)) {
+                                menu.setFoodType(ft);
+                            }
+                        }
+                        
                         tx = hibernateSession.beginTransaction();
                         hibernateSession.persist(menu);
                         tx.commit();
@@ -558,25 +602,40 @@ public class RestaurantAdminServlet extends HttpServlet {
                         MenuServlet.categoryMenuCache.clear();
 
                         resp.getWriter().write("{\"success\":true}");
-                    } catch (Exception e) {
-                        if (tx != null) tx.rollback();
-                        throw e;
+                    } else {
+                        resp.setStatus(HttpServletResponse.SC_NOT_FOUND);
+                        resp.getWriter().write("{\"error\":\"Restaurant not found\"}");
                     }
-                } else {
-                    resp.setStatus(HttpServletResponse.SC_NOT_FOUND);
-                    resp.getWriter().write("{\"error\":\"Restaurant not found\"}");
+                } catch (Exception e) {
+                    if (tx != null && tx.isActive()) tx.rollback();
+                    throw e;
                 }
 
             } else if ("editMenuItem".equals(action)) {
-                int menuId = requestBody.get("menuId").getAsInt();
-                String name = SanitizationUtils.escapeHtml(requestBody.get("name").getAsString());
+                int menuId = requireInt(requestBody, "menuId");
+                String name = SanitizationUtils.escapeHtml(getOptionalString(requestBody, "name", ""));
+                if (name == null || name.trim().isEmpty()) {
+                    resp.setStatus(HttpServletResponse.SC_BAD_REQUEST);
+                    resp.getWriter().write("{\"error\":\"Item name is required.\"}");
+                    return;
+                }
+                if (!requestBody.has("price") || requestBody.get("price").isJsonNull()) {
+                    resp.setStatus(HttpServletResponse.SC_BAD_REQUEST);
+                    resp.getWriter().write("{\"error\":\"Price is required.\"}");
+                    return;
+                }
                 double price = requestBody.get("price").getAsDouble();
-                String description = SanitizationUtils.escapeHtml(requestBody.get("description").getAsString());
-                String imagePath = requestBody.has("imagePath") && !requestBody.get("imagePath").isJsonNull() ? requestBody.get("imagePath").getAsString() : null;
+                if (!Double.isFinite(price) || price <= 0) {
+                    resp.setStatus(HttpServletResponse.SC_BAD_REQUEST);
+                    resp.getWriter().write("{\"error\":\"Price must be greater than zero.\"}");
+                    return;
+                }
+                String description = SanitizationUtils.escapeHtml(getOptionalString(requestBody, "description", ""));
+                String rawImagePath = getOptionalString(requestBody, "imagePath", "");
+                String imagePath = !rawImagePath.isEmpty() ? sanitizeImagePath(rawImagePath) : null;
                 int preparationTime = readPreparationTime(requestBody);
 
                 try (Session hibernateSession = DBUtils.openSession()) {
-                    tx = hibernateSession.beginTransaction();
                     Menu menu = hibernateSession.get(Menu.class, menuId);
                     if (menu != null) {
                         Restaurant restaurant = menu.getRestaurant();
@@ -586,11 +645,14 @@ public class RestaurantAdminServlet extends HttpServlet {
                             return;
                         }
 
+                        tx = hibernateSession.beginTransaction();
                         menu.setMenuName(name);
                         menu.setPrice(price);
-                        menu.setDescription(description);
+                        if (!description.isEmpty()) {
+                            menu.setDescription(description);
+                        }
                         menu.setPreparationTime(preparationTime);
-                        if (imagePath != null && !imagePath.trim().isEmpty()) {
+                        if (imagePath != null) {
                             menu.setImagePath(imagePath);
                         }
                         if (requestBody.has("foodType") && !requestBody.get("foodType").isJsonNull()) {
@@ -602,9 +664,6 @@ public class RestaurantAdminServlet extends HttpServlet {
                         if (requestBody.has("quantity") && !requestBody.get("quantity").isJsonNull()) {
                             int qty = requestBody.get("quantity").getAsInt();
                             menu.setQuantity(Math.max(0, qty));
-                            if (qty <= 0) {
-                                menu.setAvailable(false);
-                            }
                         }
                         if (requestBody.has("serves") && !requestBody.get("serves").isJsonNull()) {
                             int serves = requestBody.get("serves").getAsInt();
@@ -612,6 +671,9 @@ public class RestaurantAdminServlet extends HttpServlet {
                         }
                         if (requestBody.has("isAvailable") && !requestBody.get("isAvailable").isJsonNull()) {
                             menu.setAvailable(requestBody.get("isAvailable").getAsBoolean());
+                        }
+                        if (menu.getQuantity() <= 0) {
+                            menu.setAvailable(false);
                         }
                         
                         hibernateSession.merge(menu);
@@ -628,14 +690,13 @@ public class RestaurantAdminServlet extends HttpServlet {
                         resp.getWriter().write("{\"error\":\"Menu item not found\"}");
                     }
                 } catch (Exception e) {
-                    if (tx != null) tx.rollback();
+                    if (tx != null && tx.isActive()) tx.rollback();
                     throw e;
                 }
 
             } else if ("updateFoodType".equals(action)) {
-                int menuId = requestBody.get("menuId").getAsInt();
-                String foodType = requestBody.has("foodType") && !requestBody.get("foodType").isJsonNull()
-                        ? requestBody.get("foodType").getAsString().trim().toLowerCase() : "veg";
+                int menuId = requireInt(requestBody, "menuId");
+                String foodType = getOptionalString(requestBody, "foodType", "veg").toLowerCase();
                 if (!"veg".equals(foodType) && !"non-veg".equals(foodType) && !"beverage".equals(foodType)) {
                     resp.setStatus(HttpServletResponse.SC_BAD_REQUEST);
                     resp.getWriter().write("{\"error\":\"Food type must be veg, non-veg, or beverage\"}");
@@ -643,7 +704,6 @@ public class RestaurantAdminServlet extends HttpServlet {
                 }
 
                 try (Session hibernateSession = DBUtils.openSession()) {
-                    tx = hibernateSession.beginTransaction();
                     Menu menu = hibernateSession.get(Menu.class, menuId);
                     if (menu != null) {
                         Restaurant restaurant = menu.getRestaurant();
@@ -653,6 +713,7 @@ public class RestaurantAdminServlet extends HttpServlet {
                             return;
                         }
 
+                        tx = hibernateSession.beginTransaction();
                         menu.setFoodType(foodType);
                         hibernateSession.merge(menu);
                         tx.commit();
@@ -672,16 +733,15 @@ public class RestaurantAdminServlet extends HttpServlet {
                         return;
                     }
                 } catch (Exception e) {
-                    if (tx != null) tx.rollback();
+                    if (tx != null && tx.isActive()) tx.rollback();
                     throw e;
                 }
 
             } else if ("updateQuantity".equals(action)) {
-                int menuId = requestBody.get("menuId").getAsInt();
-                int quantity = requestBody.get("quantity").getAsInt();
+                int menuId = requireInt(requestBody, "menuId");
+                int quantity = requireInt(requestBody, "quantity");
 
                 try (Session hibernateSession = DBUtils.openSession()) {
-                    tx = hibernateSession.beginTransaction();
                     Menu menu = hibernateSession.get(Menu.class, menuId);
                     if (menu != null) {
                         Restaurant restaurant = menu.getRestaurant();
@@ -691,6 +751,7 @@ public class RestaurantAdminServlet extends HttpServlet {
                             return;
                         }
 
+                        tx = hibernateSession.beginTransaction();
                         menu.setQuantity(Math.max(0, quantity));
                         if (quantity <= 0) {
                             menu.setAvailable(false);
@@ -714,15 +775,15 @@ public class RestaurantAdminServlet extends HttpServlet {
                         return;
                     }
                 } catch (Exception e) {
-                    if (tx != null) tx.rollback();
+                    if (tx != null && tx.isActive()) tx.rollback();
                     throw e;
                 }
 
             } else if ("createCombo".equals(action)) {
-                String name = requestBody.has("name") && !requestBody.get("name").isJsonNull() ? SanitizationUtils.escapeHtml(requestBody.get("name").getAsString()) : "Combo";
+                String name = SanitizationUtils.escapeHtml(getOptionalString(requestBody, "name", "Combo"));
                 double price = requestBody.has("price") && !requestBody.get("price").isJsonNull() ? requestBody.get("price").getAsDouble() : 0.0;
-                String description = requestBody.has("description") && !requestBody.get("description").isJsonNull() ? SanitizationUtils.escapeHtml(requestBody.get("description").getAsString()) : "Special combo pack";
-                String imagePath = requestBody.has("imagePath") && !requestBody.get("imagePath").isJsonNull() ? requestBody.get("imagePath").getAsString() : "https://images.unsplash.com/photo-1546069901-ba9599a7e63c?q=80&w=2080&auto=format&fit=crop";
+                String description = SanitizationUtils.escapeHtml(getOptionalString(requestBody, "description", "Special combo pack"));
+                String imagePath = sanitizeImagePath(getOptionalString(requestBody, "imagePath", "https://images.unsplash.com/photo-1546069901-ba9599a7e63c?q=80&w=2080&auto=format&fit=crop"));
                 int restaurantId = requestBody.has("restaurantId") && !requestBody.get("restaurantId").isJsonNull() ? requestBody.get("restaurantId").getAsInt() : 0;
                 int preparationTime = readPreparationTime(requestBody);
                 int serves = requestBody.has("serves") && !requestBody.get("serves").isJsonNull() ? requestBody.get("serves").getAsInt() : 2;
@@ -757,33 +818,38 @@ public class RestaurantAdminServlet extends HttpServlet {
                     return;
                 }
 
-                Restaurant restaurant = new RestaurantDAOImplementation().getRestaurantById(restaurantId);
-                if (restaurant != null) {
-                    if (!"super_admin".equals(user.getRole()) && (restaurant.getAdminId() == null || restaurant.getAdminId() != user.getUserID())) {
-                        resp.setStatus(HttpServletResponse.SC_FORBIDDEN);
-                        resp.getWriter().write("{\"error\":\"Forbidden: You do not own this restaurant.\"}");
-                        return;
-                    }
-
-                    Menu menu = new Menu(restaurant, name, price, description, true, imagePath);
-                    menu.setType("COMBO");
-                    menu.setPreparationTime(preparationTime);
-                    menu.setServes(Math.max(1, serves));
-                    if (requestBody.has("foodType") && !requestBody.get("foodType").isJsonNull()) {
-                        String ft = requestBody.get("foodType").getAsString().trim().toLowerCase();
-                        if ("veg".equals(ft) || "non-veg".equals(ft) || "beverage".equals(ft)) {
-                            menu.setFoodType(ft);
+                try (Session hibernateSession = DBUtils.openSession()) {
+                    Restaurant restaurant = hibernateSession.get(Restaurant.class, restaurantId);
+                    if (restaurant != null) {
+                        if (!"super_admin".equals(user.getRole()) && (restaurant.getAdminId() == null || restaurant.getAdminId() != user.getUserID())) {
+                            resp.setStatus(HttpServletResponse.SC_FORBIDDEN);
+                            resp.getWriter().write("{\"error\":\"Forbidden: You do not own this restaurant.\"}");
+                            return;
                         }
-                    } else {
-                        menu.setFoodType("non-veg");
-                    }
-                    
-                    try (Session hibernateSession = DBUtils.openSession()) {
+
+                        Menu menu = new Menu(restaurant, name, price, description, true, imagePath);
+                        menu.setType("COMBO");
+                        menu.setPreparationTime(preparationTime);
+                        menu.setServes(Math.max(1, serves));
+                        if (requestBody.has("foodType") && !requestBody.get("foodType").isJsonNull()) {
+                            String ft = requestBody.get("foodType").getAsString().trim().toLowerCase();
+                            if ("veg".equals(ft) || "non-veg".equals(ft) || "beverage".equals(ft)) {
+                                menu.setFoodType(ft);
+                            }
+                        } else {
+                            menu.setFoodType("non-veg");
+                        }
+                        
                         tx = hibernateSession.beginTransaction();
                         hibernateSession.persist(menu);
+                        hibernateSession.flush();
                         
                         for (int i = 0; i < menuIdsArray.size(); i++) {
-                            int mappedMenuId = menuIdsArray.get(i).getAsInt();
+                            JsonElement el = menuIdsArray.get(i);
+                            if (el == null || el.isJsonNull() || !el.isJsonPrimitive()) {
+                                throw new IllegalArgumentException("Invalid menuId in combo");
+                            }
+                            int mappedMenuId = el.getAsInt();
                             Menu constituent = hibernateSession.get(Menu.class, mappedMenuId);
                             if (constituent == null
                                     || constituent.getRestaurant() == null
@@ -804,92 +870,110 @@ public class RestaurantAdminServlet extends HttpServlet {
                         responseJson.addProperty("menuId", menu.getMenuId());
                         responseJson.addProperty("comboId", menu.getMenuId());
                         resp.getWriter().write(responseJson.toString());
-                    } catch (Exception e) {
-                        if (tx != null) tx.rollback();
-                        LOGGER.warn("Failed to create combo", e);
-                        resp.setStatus(e instanceof IllegalArgumentException
-                                ? HttpServletResponse.SC_BAD_REQUEST
-                                : HttpServletResponse.SC_INTERNAL_SERVER_ERROR);
-                        resp.getWriter().write("{\"error\":\"Failed to create combo\"}");
-                        return;
+                    } else {
+                        resp.setStatus(HttpServletResponse.SC_NOT_FOUND);
+                        resp.getWriter().write("{\"error\":\"Restaurant not found\"}");
                     }
-                } else {
-                    resp.setStatus(HttpServletResponse.SC_NOT_FOUND);
-                    resp.getWriter().write("{\"error\":\"Restaurant not found\"}");
+                } catch (Exception e) {
+                    if (tx != null && tx.isActive()) tx.rollback();
+                    LOGGER.warn("Failed to create combo", e);
+                    resp.setStatus(e instanceof IllegalArgumentException
+                            ? HttpServletResponse.SC_BAD_REQUEST
+                            : HttpServletResponse.SC_INTERNAL_SERVER_ERROR);
+                    resp.getWriter().write("{\"error\":\"Failed to create combo\"}");
+                    return;
                 }
 
             } else if ("updateOrderStatus".equals(action)) {
-                int orderId = requestBody.get("orderId").getAsInt();
-                String status = requestBody.get("status").getAsString();
+                int orderId = requireInt(requestBody, "orderId");
+                String statusInput = getOptionalString(requestBody, "status", "");
+                if (statusInput.isEmpty()) {
+                    resp.setStatus(HttpServletResponse.SC_BAD_REQUEST);
+                    resp.getWriter().write("{\"error\":\"Status is required.\"}");
+                    return;
+                }
 
-                OrdersDAOImplementation ordersDAO = new OrdersDAOImplementation();
-                Orders order = ordersDAO.getOrdersById(orderId);
-
-                if (order != null) {
+                OrderStatus targetStatus = OrderStatus.parse(statusInput);
+                OrderStatus currentStatus;
+                Orders order;
+                try (Session hibernateSession = DBUtils.openSession()) {
+                    tx = hibernateSession.beginTransaction();
+                    order = hibernateSession.find(Orders.class, orderId, LockModeType.PESSIMISTIC_WRITE);
+                    if (order == null) {
+                        tx.rollback();
+                        resp.setStatus(HttpServletResponse.SC_NOT_FOUND);
+                        resp.getWriter().write("{\"error\":\"Order not found\"}");
+                        return;
+                    }
                     // IDOR check: Verify restaurant admin ownership
                     Restaurant restaurant = order.getRestaurantId();
                     if (restaurant == null || restaurant.getAdminId() == null || restaurant.getAdminId() != user.getUserID()) {
+                        tx.rollback();
                         resp.setStatus(HttpServletResponse.SC_FORBIDDEN);
                         resp.getWriter().write("{\"error\":\"Forbidden: This order does not belong to your restaurant.\"}");
                         return;
                     }
 
-                    OrderStatus targetStatus = OrderStatus.parse(status);
-                    OrderStatus currentStatus = order.getOrderStatus() != null ? order.getOrderStatus() : OrderStatus.PLACED;
-                    if (!currentStatus.canTransitionTo(targetStatus)) {
+                    currentStatus = order.getOrderStatus() != null ? order.getOrderStatus() : OrderStatus.PLACED;
+                    if (!com.app.zingbiteutils.OrderWorkflow.restaurantCanTransition(currentStatus, targetStatus)) {
+                        tx.rollback();
                         resp.setStatus(HttpServletResponse.SC_BAD_REQUEST);
                         resp.getWriter().write("{\"error\":\"Invalid status transition from " + currentStatus + " to " + targetStatus + "\"}");
                         return;
                     }
                     order.setOrderStatus(targetStatus);
-                    ordersDAO.updateOrders(order);
-
-                    // Send stage status update email to the customer
-                    try (Session hibernateSession = DBUtils.openSession()) {
-                        User customer = hibernateSession.get(User.class, order.getUserId());
-                        if (customer != null) {
-                            com.app.zingbiteutils.EmailService.sendEmailAsync(
-                                customer.getUserID(),
-                                customer.getEmail(),
-                                "Order status update: ZB-" + orderId,
-                                com.app.zingbiteutils.EmailTemplates.orderStatusUpdate(customer.getUserName(), orderId, status)
-                            );
-                        }
-                    } catch (Exception ex) {
-                        LOGGER.warn("Failed to send order status update email", ex);
-                    }
-
-                    try (Session hibernateSession = DBUtils.openSession()) {
-                        tx = hibernateSession.beginTransaction();
-                        String hql = "from OrderHistory where orderId = :orderId";
-                        Query<OrderHistory> query = hibernateSession.createQuery(hql, OrderHistory.class);
-                        query.setParameter("orderId", orderId);
-                        OrderHistory oh = query.uniqueResult();
-                        if (oh != null) {
-                            oh.setOrderStatus(status);
-                            hibernateSession.merge(oh);
-                        }
-                        tx.commit();
-                    } catch (Exception ex) {
-                        if (tx != null) tx.rollback();
-                        LOGGER.warn("Failed to update order history status", ex);
-                    }
-
-                    // Broadcast SSE & Log Status
-                    com.app.zingbiteutils.OrderEventBroker.getInstance().broadcastOrderUpdate(
-                        order,
-                        "status_update",
-                        currentStatus.name(),
-                        user.getUserID(),
-                        "restaurant_admin",
-                        "Status updated by restaurant admin: " + user.getUserName()
-                    );
-
-                    resp.getWriter().write("{\"success\":true}");
-                } else {
-                    resp.setStatus(HttpServletResponse.SC_NOT_FOUND);
-                    resp.getWriter().write("{\"error\":\"Order not found\"}");
+                    order.setStatusUpdatedAt(new Date());
+                    hibernateSession.merge(order);
+                    tx.commit();
+                } catch (Exception e) {
+                    if (tx != null && tx.isActive()) tx.rollback();
+                    throw e;
                 }
+
+                String canonicalStatus = targetStatus.name();
+
+                // Send stage status update email to the customer
+                try (Session hibernateSession = DBUtils.openSession()) {
+                    User customer = hibernateSession.get(User.class, order.getUserId());
+                    if (customer != null) {
+                        com.app.zingbiteutils.EmailService.sendEmailAsync(
+                            customer.getUserID(),
+                            customer.getEmail(),
+                            "Order status update: ZB-" + orderId,
+                            com.app.zingbiteutils.EmailTemplates.orderStatusUpdate(customer.getUserName(), orderId, canonicalStatus)
+                        );
+                    }
+                } catch (Exception ex) {
+                    LOGGER.warn("Failed to send order status update email", ex);
+                }
+
+                try (Session hibernateSession = DBUtils.openSession()) {
+                    tx = hibernateSession.beginTransaction();
+                    String hql = "from OrderHistory where orderId = :orderId";
+                    Query<OrderHistory> query = hibernateSession.createQuery(hql, OrderHistory.class);
+                    query.setParameter("orderId", orderId);
+                    OrderHistory oh = query.uniqueResult();
+                    if (oh != null) {
+                        oh.setOrderStatus(canonicalStatus);
+                        hibernateSession.merge(oh);
+                    }
+                    tx.commit();
+                } catch (Exception ex) {
+                    if (tx != null && tx.isActive()) tx.rollback();
+                    LOGGER.warn("Failed to update order history status", ex);
+                }
+
+                // Broadcast SSE & Log Status
+                com.app.zingbiteutils.OrderEventBroker.getInstance().broadcastOrderUpdate(
+                    order,
+                    "status_update",
+                    currentStatus.name(),
+                    user.getUserID(),
+                    "restaurant_admin",
+                    "Status updated by restaurant admin: " + user.getUserName()
+                );
+
+                resp.getWriter().write("{\"success\":true}");
             } else if ("handleStockRequest".equals(action)) {
                 int requestId = requestBody.has("requestId") ? requestBody.get("requestId").getAsInt() : 0;
                 String decision = requestBody.has("decision") ? requestBody.get("decision").getAsString() : "";
@@ -956,7 +1040,7 @@ public class RestaurantAdminServlet extends HttpServlet {
                 resp.getWriter().write("{\"error\":\"Invalid action\"}");
             }
 
-        } catch (com.google.gson.JsonParseException | IllegalStateException | IllegalArgumentException e) {
+        } catch (JsonParseException | IllegalStateException | UnsupportedOperationException | IllegalArgumentException e) {
             LOGGER.warn("Invalid restaurant admin JSON request body", e);
             resp.setStatus(HttpServletResponse.SC_BAD_REQUEST);
             String message = e.getMessage();
@@ -971,6 +1055,29 @@ public class RestaurantAdminServlet extends HttpServlet {
         }
     }
 
+    private static String getOptionalString(JsonObject obj, String key, String fallback) {
+        if (obj == null || !obj.has(key) || obj.get(key).isJsonNull()) {
+            return fallback;
+        }
+        return obj.get(key).getAsString().trim();
+    }
+
+    private static int requireInt(JsonObject obj, String key) {
+        if (obj == null || !obj.has(key) || obj.get(key).isJsonNull()) {
+            throw new IllegalArgumentException("Missing required integer field: " + key);
+        }
+        return obj.get(key).getAsInt();
+    }
+
+    private static String sanitizeImagePath(String rawPath) {
+        String trimmed = rawPath == null ? "" : rawPath.trim();
+        String lower = trimmed.toLowerCase(Locale.ROOT);
+        if (lower.startsWith("javascript:") || lower.startsWith("vbscript:") || lower.startsWith("data:")) {
+            throw new IllegalArgumentException("Invalid imagePath scheme");
+        }
+        return trimmed;
+    }
+
     static int readPreparationTime(JsonObject requestBody) {
         int preparationTime = requestBody.has("preparationTime") && !requestBody.get("preparationTime").isJsonNull()
                 ? requestBody.get("preparationTime").getAsInt()
@@ -982,6 +1089,12 @@ public class RestaurantAdminServlet extends HttpServlet {
     }
 
     static JsonObject toOrderJson(Orders order, Map<Integer, User> usersById) {
+        return toOrderJson(order, usersById, Map.of(), Map.of());
+    }
+
+    static JsonObject toOrderJson(Orders order, Map<Integer, User> usersById,
+                                  Map<Integer, List<OrderItem>> itemsByOrder,
+                                  Map<Integer, Menu> menusById) {
         JsonObject oJson = new JsonObject();
         oJson.addProperty("orderId", order.getOrderId());
         oJson.addProperty("formattedId", "ZB-" + order.getOrderId());
@@ -991,8 +1104,8 @@ public class RestaurantAdminServlet extends HttpServlet {
 
         User orderUser = usersById.get(order.getUserId());
         oJson.addProperty("userName", orderUser != null ? orderUser.getUserName() : "Customer");
-        oJson.addProperty("userPhone", orderUser != null ? String.valueOf(orderUser.getPhoneNumber()) : "");
-        oJson.addProperty("userAddress", orderUser != null ? orderUser.getAddress() : "");
+        oJson.addProperty("userPhone", order.getDeliveryPhone() != null ? order.getDeliveryPhone() : orderUser != null ? String.valueOf(orderUser.getPhoneNumber()) : "");
+        oJson.addProperty("userAddress", order.getDeliveryAddress() != null ? order.getDeliveryAddress() : orderUser != null ? orderUser.getAddress() : "");
 
         if (order.getRiderId() != null) {
             User rider = usersById.get(order.getRiderId());
@@ -1000,6 +1113,40 @@ public class RestaurantAdminServlet extends HttpServlet {
         } else {
             oJson.addProperty("riderName", (String) null);
         }
+
+        JsonArray itemsArray = new JsonArray();
+        List<OrderItem> items = itemsByOrder != null ? itemsByOrder.get(order.getOrderId()) : null;
+        if (items != null) {
+            for (OrderItem oi : items) {
+                JsonObject itemJson = new JsonObject();
+                itemJson.addProperty("orderItemId", oi.getOrderItemId());
+                itemJson.addProperty("menuId", oi.getMenuId());
+                itemJson.addProperty("id", oi.getMenuId());
+                itemJson.addProperty("quantity", oi.getQuantity());
+                itemJson.addProperty("qty", oi.getQuantity());
+                itemJson.addProperty("subTotal", oi.getSubTotal());
+                Menu m = menusById != null ? menusById.get(oi.getMenuId()) : null;
+                if (m != null) {
+                    itemJson.addProperty("name", m.getMenuName());
+                    itemJson.addProperty("menuName", m.getMenuName());
+                    itemJson.addProperty("price", m.getPrice());
+                    itemJson.addProperty("imagePath", m.getImagePath());
+                    itemJson.addProperty("foodType", m.getFoodType());
+                    itemJson.addProperty("dietType", m.getFoodType());
+                    itemJson.addProperty("type", m.getType());
+                } else {
+                    itemJson.addProperty("name", "Item #" + oi.getMenuId());
+                    itemJson.addProperty("menuName", "Item #" + oi.getMenuId());
+                    itemJson.addProperty("price", oi.getQuantity() > 0 ? oi.getSubTotal() / oi.getQuantity() : 0.0);
+                    itemJson.addProperty("foodType", "veg");
+                    itemJson.addProperty("dietType", "veg");
+                }
+                itemsArray.add(itemJson);
+            }
+        }
+        oJson.add("items", itemsArray);
+        oJson.add("orderItems", itemsArray);
+
         return oJson;
     }
 }

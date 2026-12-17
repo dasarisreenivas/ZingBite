@@ -438,7 +438,9 @@ const SuperAdminDashboard = () => {
         try {
           const audio = new Audio('https://assets.mixkit.co/active_storage/sfx/2869/2869-84.wav');
           audio.volume = 0.5;
-          audio.play();
+          Promise.resolve(audio.play()).catch((audioErr) => {
+            console.info('Admin notification audio could not play.', audioErr);
+          });
         } catch (audioErr) {
           console.info('Admin notification audio could not play.', audioErr);
         }

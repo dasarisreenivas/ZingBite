@@ -83,6 +83,7 @@ class DataRepository:
         if not self.config.db_url:
             return frames
 
+        engine = None
         try:
             engine = create_engine(self.config.db_url, pool_pre_ping=True)
             with engine.connect() as connection:
@@ -93,6 +94,9 @@ class DataRepository:
                         frames[name] = pd.DataFrame()
         except SQLAlchemyError:
             return frames
+        finally:
+            if engine is not None:
+                engine.dispose()
         return frames
 
     def load_route_samples(self) -> pd.DataFrame:

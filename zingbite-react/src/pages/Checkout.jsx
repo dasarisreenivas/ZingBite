@@ -1,3 +1,4 @@
+import { withCheckoutRequestId, clearCheckoutRequestId } from '../utils/checkoutRequest';
 import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { useCart } from '../context/CartContext';
 import { AuthContext } from '../context/AuthContext';
@@ -15,7 +16,7 @@ const NEUTRAL_MAP_ZOOM = 5;
 const SELECTED_MAP_ZOOM = 14;
 
 const Checkout = () => {
-  const { cart, clearCart, updateQuantity, fetchSurge, fetchCart, coupon } = useCart();
+  const { cart, loading: cartLoading, clearCart, updateQuantity, fetchSurge, fetchCart, coupon } = useCart();
   const { user, updateUser } = React.useContext(AuthContext);
   const navigate = useNavigate();
   const { showAlert } = useModal();
@@ -59,18 +60,32 @@ const Checkout = () => {
       link.href = 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css';
       document.head.appendChild(link);
     }
+    let pollInterval = null;
     let script = document.querySelector('script[src*="leaflet.js"]');
+    const waitForLeaflet = () => {
+      if (pollInterval) return;
+      pollInterval = setInterval(() => {
+        if (window.L) {
+          setLeafletLoaded(true);
+          clearInterval(pollInterval);
+          pollInterval = null;
+        }
+      }, 50);
+    };
     if (!script) {
       script = document.createElement('script');
       script.src = 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js';
       script.async = true;
-      script.onload = () => {
-        const interval = setInterval(() => {
-          if (window.L) { setLeafletLoaded(true); clearInterval(interval); }
-        }, 50);
-      };
+      script.onload = waitForLeaflet;
       document.body.appendChild(script);
+    } else {
+      waitForLeaflet();
     }
+    return () => {
+      if (pollInterval) {
+        clearInterval(pollInterval);
+      }
+    };
   }, []);
 
   const reverseGeocode = useCallback(async (lat, lng) => {
@@ -153,7 +168,7 @@ const Checkout = () => {
     const map = L.map(mapRef.current).setView(initialCenter, initialZoom);
     mapInstanceRef.current = map;
     L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '&copy; OpenStreetMap contributors' }).addTo(map);
-    setTimeout(() => {
+    const invalidateTimer = setTimeout(() => {
       if (mapInstanceRef.current) {
         mapInstanceRef.current.invalidateSize();
       }
@@ -166,6 +181,7 @@ const Checkout = () => {
       reverseGeocode(e.latlng.lat, e.latlng.lng);
     });
     return () => {
+      clearTimeout(invalidateTimer);
       if (mapInstanceRef.current) { mapInstanceRef.current.remove(); mapInstanceRef.current = null; markerRef.current = null; }
     };
   }, [leafletLoaded, addressChoice, savedUserCoordinates, placeManualMarker, reverseGeocode]);
@@ -195,8 +211,19 @@ const Checkout = () => {
     );
   };
 
-  if (!cart || cart.itemCount === 0) {
-    navigate('/cart');
+  const isCartEmpty = !cartLoading && (!cart || cart.itemCount === 0);
+
+  useEffect(() => {
+    if (isCartEmpty) {
+      navigate('/cart', { replace: true });
+    }
+  }, [isCartEmpty, navigate]);
+
+  if (cartLoading) {
+    return <ZingBiteInlineLoader minHeight="320px" message="Loading checkout..." />;
+  }
+
+  if (isCartEmpty) {
     return null;
   }
 
@@ -220,28 +247,9 @@ const Checkout = () => {
     const orderCoordinates = addressChoice === 'manual'
       ? manualCoordinates
       : savedUserCoordinates;
-    const manualProfileCoordinates = addressChoice === 'manual' ? manualCoordinates : null;
-    const applyManualAddressUpdate = async (finalAddress) => {
-      if (addressChoice !== 'manual' || !finalAddress) return;
-
-      const payload = {
-        action: 'update',
-        username: user?.userName || user?.username || 'User',
-        mobile: String(user?.phoneNumber || user?.mobile || ''),
-        address: finalAddress,
-        city: manualCity || ''
-      };
-
-      if (manualProfileCoordinates) {
-        payload.latitude = manualProfileCoordinates.lat;
-        payload.longitude = manualProfileCoordinates.lng;
-      }
-
-      const upRes = await axios.post('/api/profile', payload);
-      if (upRes.data.success && typeof updateUser === 'function') updateUser(upRes.data.user);
-    };
-    const createOrderPayload = (paymentMethodValue, formattedItems, restaurantId) => ({
+    const createOrderPayload = (paymentMethodValue, formattedItems, restaurantId, finalAddress) => withCheckoutRequestId(user?.userID, ({
       action: 'createOrder',
+      deliveryAddress: finalAddress,
       paymentMethod: paymentMethodValue,
       items: formattedItems,
       restaurantId,
@@ -250,7 +258,7 @@ const Checkout = () => {
         latitude: orderCoordinates.lat,
         longitude: orderCoordinates.lng
       })
-    });
+    }));
 
     if (paymentMethod === 'cod') {
       setPaying(true);
@@ -258,14 +266,14 @@ const Checkout = () => {
         const itemsList = cart.items ? (Array.isArray(cart.items) ? cart.items : Object.values(cart.items)) : [];
         const formattedItems = itemsList.map(item => ({ id: item.itemId, qty: item.quantity, price: item.price }));
         const finalAddress = addressChoice === 'profile' ? (user?.address || '') : manualAddress;
-        await applyManualAddressUpdate(finalAddress);
         const firstItem = itemsList[0];
         const restaurantId = firstItem ? firstItem.restaurantId : null;
-        const res = await axios.post('/api/orders', createOrderPayload('COD', formattedItems, restaurantId));
+        const res = await axios.post('/api/orders', createOrderPayload('COD', formattedItems, restaurantId, finalAddress));
         if (!res.data.success) { showAlert(res.data.error || "Failed to place order.", "error"); setPaying(false); return; }
         const trackingOrderId = String(res.data.orderId).startsWith('ZB-') ? res.data.orderId : `ZB-${res.data.orderId}`;
         trackEvent('ORDER_PLACED', { orderId: trackingOrderId, amount: res.data.amount, method: 'COD' });
-        clearCart();
+        clearCheckoutRequestId(user?.userID);
+        await clearCart();
         navigate(`/track-order?orderId=${trackingOrderId}`);
       } catch (err) {
         console.error("Failed to place COD order:", err);
@@ -273,59 +281,15 @@ const Checkout = () => {
       } finally { setPaying(false); }
       return;
     }
-    const isTestMode = false; // Skip payment verification from external bank/gateway for test payments
-
-    if (isTestMode) {
-      setPaying(true);
+    let razorpayKeyId = import.meta.env.VITE_RAZORPAY_KEY_ID;
+    if (!razorpayKeyId) {
       try {
-        const itemsList = cart.items ? (Array.isArray(cart.items) ? cart.items : Object.values(cart.items)) : [];
-        const formattedItems = itemsList.map(item => ({ id: item.itemId, qty: item.quantity, price: item.price }));
-        const finalAddress = addressChoice === 'profile' ? (user?.address || '') : manualAddress;
-        await applyManualAddressUpdate(finalAddress);
-        const firstItem = itemsList[0];
-        const restaurantId = firstItem ? firstItem.restaurantId : null;
-        const res = await axios.post('/api/orders', createOrderPayload('Razorpay', formattedItems, restaurantId));
-        if (!res.data.success) { showAlert(res.data.error || "Failed to reserve order.", "error"); setPaying(false); return; }
-        const orderId = res.data.orderId;
-        const serverAmount = Number(res.data.amount);
-        if (!Number.isFinite(serverAmount) || serverAmount < 0) {
-          throw new Error('Server returned an invalid order amount');
-        }
-
-        setVerifying(true);
-        try {
-          const verifyRes = await axios.post('/api/payment/verify', {
-            orderId,
-            transactionId: "mock_test_txn_" + orderId,
-            paymentMethod: 'Razorpay',
-            razorpayPaymentId: "mock_razorpay_payment_id_" + orderId,
-            razorpayOrderId: res.data.razorpayOrderId || ("mock_razorpay_order_id_" + orderId),
-            razorpaySignature: "mock_razorpay_signature_" + orderId
-          });
-          if (verifyRes.data.success) {
-            trackEvent('ORDER_PLACED', { orderId, amount: serverAmount });
-            clearCart();
-            navigate(`/track-order?orderId=${orderId}`);
-          } else {
-            showAlert(verifyRes.data.error || "Payment verification failed.", "error");
-          }
-        } catch (err) {
-          console.error("Payment verification timeout/drop:", err);
-          showAlert("Payment verification failed. Proceeding to order tracking.", "warning");
-          navigate(`/track-order?orderId=${orderId}`);
-        } finally {
-          setVerifying(false);
-        }
-      } catch (err) {
-        console.error("Failed to initialize checkout transaction:", err);
-        showAlert(err.response?.data?.error || err.message || "An error occurred during checkout setup. Please try again.", "error");
-      } finally {
-        setPaying(false);
+        const configRes = await axios.get('/api/public-config');
+        razorpayKeyId = configRes?.data?.razorpayKeyId || '';
+      } catch {
+        razorpayKeyId = '';
       }
-      return;
     }
-
-    const razorpayKeyId = import.meta.env.VITE_RAZORPAY_KEY_ID;
     if (!razorpayKeyId) {
       showAlert("Razorpay checkout is not configured.", "error");
       return;
@@ -338,12 +302,19 @@ const Checkout = () => {
       const itemsList = cart.items ? (Array.isArray(cart.items) ? cart.items : Object.values(cart.items)) : [];
       const formattedItems = itemsList.map(item => ({ id: item.itemId, qty: item.quantity, price: item.price }));
       const finalAddress = addressChoice === 'profile' ? (user?.address || '') : manualAddress;
-      await applyManualAddressUpdate(finalAddress);
       const firstItem = itemsList[0];
       const restaurantId = firstItem ? firstItem.restaurantId : null;
-      const res = await axios.post('/api/orders', createOrderPayload('Razorpay', formattedItems, restaurantId));
+      const res = await axios.post('/api/orders', createOrderPayload('Razorpay', formattedItems, restaurantId, finalAddress));
       if (!res.data.success) { showAlert(res.data.error || "Failed to reserve order.", "error"); setPaying(false); return; }
       const orderId = res.data.orderId;
+      if (res.data.requiresPayment === false) {
+        const trackingOrderId = String(orderId).startsWith('ZB-') ? orderId : `ZB-${orderId}`;
+        trackEvent('ORDER_PLACED', { orderId: trackingOrderId, amount: Number(res.data.amount || 0), method: 'Razorpay' });
+        clearCheckoutRequestId(user?.userID);
+        await clearCart();
+        navigate(`/track-order?orderId=${trackingOrderId}`);
+        return;
+      }
       const razorpayOrderId = res.data.razorpayOrderId;
       const serverAmount = Number(res.data.amount);
       if (!Number.isFinite(serverAmount) || serverAmount < 0) {
@@ -370,7 +341,8 @@ const Checkout = () => {
             const trackingOrderId = String(orderId).startsWith('ZB-') ? orderId : `ZB-${orderId}`;
             if (verifyRes.data.success) {
               trackEvent('ORDER_PLACED', { orderId: trackingOrderId, amount: serverAmount });
-              clearCart();
+              clearCheckoutRequestId(user?.userID);
+        clearCart();
               navigate(`/track-order?orderId=${trackingOrderId}`);
             } else {
               showAlert(verifyRes.data.error || "Payment verification failed.", "error");

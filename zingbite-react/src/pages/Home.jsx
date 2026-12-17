@@ -1,9 +1,9 @@
 import { useCallback, useContext, useEffect, useRef, useState, useMemo } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import axios from 'axios';
-import { motion, useReducedMotion } from 'motion/react';
+import HomeHero from '../components/home/HomeHero';
 import { 
-  ArrowRight, Flame, Search, ShieldCheck, Star, Truck, UtensilsCrossed, Zap,
+  ArrowRight, Flame, Search, Star, UtensilsCrossed, Zap,
   MapPin, Clock, Award, Users, Sparkles, Smartphone, AlertTriangle,
   ChevronLeft, ChevronRight, BadgePercent, Heart, Check, Minus, Plus, ShoppingBag,
 } from 'lucide-react';
@@ -26,115 +26,12 @@ import SortDropdown from '../components/SortDropdown';
 import { CategoryRail } from '../components/home/CategoryRail';
 import { CategoryCartOverlays, CategoryMenuSheet } from '../components/home/CategoryMenuSheet';
 import { RESTAURANT_SORT_OPTIONS } from '../constants/sortOptions';
-import MorphSlider, { DEFAULT_MORPH_IMAGES } from '../components/ui/MorphSlider';
+import HotDeals from '../components/home/HotDeals';
 import RestaurantCard from '../components/restaurant/RestaurantCard';
 
-const HERO_IMAGE = 'https://images.unsplash.com/photo-1504674900247-0877df9cc836?q=85&w=2400&auto=format&fit=crop';
 const RESTAURANT_FALLBACK_IMAGE = 'https://images.unsplash.com/photo-1504674900247-0877df9cc836?q=80&w=2070&auto=format&fit=crop';
 const CATEGORY_DISH_FALLBACK_IMAGE = 'https://images.unsplash.com/photo-1546069901-ba9599a7e63c?q=80&w=1200&auto=format&fit=crop';
-const PUBLIC_ASSET_BASE = import.meta.env.BASE_URL || '/';
-const PROMO_50_OFF_CHARACTER = `${PUBLIC_ASSET_BASE}images/promo-50-off-character.png`;
-const PROMO_DELIVERY_RIDER = `${PUBLIC_ASSET_BASE}images/promo-delivery-rider.png`;
-const PROMO_POSTER_IMAGES = [
-  'https://images.unsplash.com/photo-1563379926898-05f4575a45d8?q=80&w=1400&auto=format&fit=crop',
-  'https://images.unsplash.com/photo-1600891964599-f61ba0e24092?q=80&w=1400&auto=format&fit=crop',
-  'https://images.unsplash.com/photo-1565299624946-b28f40a0ae38?q=80&w=1400&auto=format&fit=crop',
-  'https://images.unsplash.com/photo-1550547660-d9450f859349?q=80&w=1400&auto=format&fit=crop',
-  'https://images.unsplash.com/photo-1546069901-ba9599a7e63c?q=80&w=1400&auto=format&fit=crop',
-  'https://images.unsplash.com/photo-1551024601-bec78aea704b?q=80&w=1400&auto=format&fit=crop'
-];
 const RESTAURANT_PAGE_SIZE = 8;
-
-const heroSequence = {
-  hidden: {},
-  visible: {
-    transition: {
-      delayChildren: 0.08,
-      staggerChildren: 0.1,
-    },
-  },
-};
-
-const heroCopy = {
-  hidden: { opacity: 0, y: 24, filter: 'blur(10px)' },
-  visible: {
-    opacity: 1,
-    y: 0,
-    filter: 'blur(0px)',
-    transition: { duration: 0.64, ease: [0.16, 1, 0.3, 1] },
-  },
-};
-
-const heroBackdrop = {
-  hidden: { scale: 1.09 },
-  visible: {
-    scale: 1,
-    transition: { duration: 1.1, ease: [0.16, 1, 0.3, 1] },
-  },
-};
-
-const heroRider = {
-  hidden: { opacity: 0, x: 70, scale: 0.94, filter: 'blur(10px)' },
-  visible: {
-    opacity: 1,
-    x: 0,
-    scale: 1,
-    filter: 'blur(0px)',
-    transition: { duration: 0.78, ease: [0.16, 1, 0.3, 1] },
-  },
-};
-
-const heroFeatures = {
-  hidden: {},
-  visible: {
-    transition: {
-      delayChildren: 0.14,
-      staggerChildren: 0.08,
-    },
-  },
-};
-
-const heroFeature = {
-  hidden: { opacity: 0, y: 18, rotateX: 14, scale: 0.97 },
-  visible: {
-    opacity: 1,
-    y: 0,
-    rotateX: 0,
-    scale: 1,
-    transition: { duration: 0.48, ease: [0.16, 1, 0.3, 1] },
-  },
-};
-
-// Particles background component
-function Particles() {
-  const particles = useMemo(() => 
-    Array.from({ length: 12 }, (_, i) => ({
-      id: i,
-      left: `${(i * 8.3 + 5) % 100}%`,
-      size: 4 + (i % 4) * 2,
-      delay: i * 0.7,
-      duration: 7 + (i % 5) * 2
-    })), []
-  );
-
-  return (
-    <div className="particles-bg">
-      {particles.map(p => (
-        <div
-          key={p.id}
-          className="particle"
-          style={{
-            left: p.left,
-            width: p.size,
-            height: p.size,
-            animationDelay: `${p.delay}s`,
-            animationDuration: `${p.duration}s`
-          }}
-        />
-      ))}
-    </div>
-  );
-}
 
 // Stats counter component
 function AnimatedCounter({ target, suffix = '', duration = 2000 }) {
@@ -145,6 +42,7 @@ function AnimatedCounter({ target, suffix = '', duration = 2000 }) {
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
+    let rafId = null;
     const observer = new IntersectionObserver(
       ([entry]) => {
         if (entry.isIntersecting && !counted.current) {
@@ -155,16 +53,19 @@ function AnimatedCounter({ target, suffix = '', duration = 2000 }) {
             const progress = Math.min(elapsed / duration, 1);
             const eased = 1 - Math.pow(1 - progress, 3);
             setCount(Math.floor(eased * target));
-            if (progress < 1) requestAnimationFrame(animate);
+            if (progress < 1) rafId = requestAnimationFrame(animate);
           };
-          requestAnimationFrame(animate);
+          rafId = requestAnimationFrame(animate);
           observer.unobserve(el);
         }
       },
       { threshold: 0.3 }
     );
     observer.observe(el);
-    return () => observer.disconnect();
+    return () => {
+      observer.disconnect();
+      if (rafId !== null) cancelAnimationFrame(rafId);
+    };
   }, [target, duration]);
 
   return <span ref={ref} className="count-up">{count}{suffix}</span>;
@@ -177,10 +78,10 @@ const DEFAULT_SDUI_CONFIG = {
     heroOverlayGradient: "from-black/80 via-black/40 to-transparent"
   },
   sections: [
-    { id: "hero_banner", visible: true, order: 1, props: { title: "Hungry? Grab a ZingBite!", subtitle: "Delivering fresh meals to your doorstep within minutes." } },
+    { id: "hero_banner", visible: true, order: 1, props: { title: "Your next meal starts here.", subtitle: "Find a restaurant, choose your food, and follow your order from the kitchen to your door." } },
     { id: "weather_surge_banner", visible: true, order: 2, props: { title: "Weather Alert", subtitle: "Raining heavily outside. Weather surge helps support our delivery partners." } },
     { id: "group_order_cta", visible: true, order: 3, props: { title: "Planning a Group Meal?", description: "Browse restaurants and choose a menu everyone can enjoy.", ctaText: "Browse Restaurants" } },
-    { id: "promo_deals", visible: true, order: 4, props: { deals: [ { id: 1, title: "50% OFF", description: "Up to ₹100 | Use Code: ZING50", bgGradient: "linear-gradient(135deg, #f97316, #ec4899)", characterImage: PROMO_50_OFF_CHARACTER }, { id: 2, title: "Free Delivery", description: "On orders above ₹299", bgGradient: "linear-gradient(135deg, #3b82f6, #4f46e5)", characterImage: PROMO_DELIVERY_RIDER } ] } },
+    { id: "promo_deals", visible: true, order: 4, props: {} },
     { id: "category_carousel", visible: true, order: 5, props: { title: "In the Mood for..." } },
     { id: "food_moods", visible: true, order: 6, props: { title: "What's your vibe today?", moods: [ { iconName: "Dumbbell", tag: "Gym Fuel", cuisine: "healthy" }, { iconName: "Code2", tag: "Late Night Coding", cuisine: "chinese" }, { iconName: "Film", tag: "Movie Night", cuisine: "pizza" }, { iconName: "Flame", tag: "Spicy Craving", cuisine: "biryani" } ] } },
     { id: "trending_combos", visible: true, order: 8, props: { title: "Popular AI Combos", subtitle: "Perfect food pairings calculated by our AI engine", maxCombos: 3 } },
@@ -196,7 +97,6 @@ const DEFAULT_SDUI_CONFIG = {
 
 const Home = () => {
   const navigate = useNavigate();
-  const reduceMotion = useReducedMotion();
   const { user } = useContext(AuthContext);
   const {
     addToCart,
@@ -219,13 +119,12 @@ const Home = () => {
   const [isSearch, setIsSearch] = useState(false);
   const [coords, setCoords] = useState(null);
   const [homeCustomerCoords, setHomeCustomerCoords] = useState(null);
-  const [heroLoaded, setHeroLoaded] = useState(false);
-  const [parallaxOffset, setParallaxOffset] = useState(0);
-  const heroRef = useRef(null);
   const categoryRailRef = useRef(null);
   const restaurantRailRef = useRef(null);
   const restaurantSectionRailRefs = useRef({});
   const lastLoggedSearchQueryRef = useRef('');
+  const restaurantsRequestSeqRef = useRef(0);
+  const categoryCartErrorTimerRef = useRef(null);
   const homeCacheRef = useRef({
     restaurants: null,
     suggestion: null,
@@ -262,14 +161,6 @@ const Home = () => {
   }, []);
 
   useEffect(() => {
-    const handleScroll = () => {
-      setParallaxOffset(window.scrollY * 0.15);
-    };
-    window.addEventListener('scroll', handleScroll, { passive: true });
-    return () => window.removeEventListener('scroll', handleScroll);
-  }, []);
-
-  useEffect(() => {
     const handleAISearch = (e) => {
       if (e.detail && e.detail.query) {
         setSearchQuery(e.detail.query);
@@ -280,14 +171,8 @@ const Home = () => {
     return () => window.removeEventListener('ai-search', handleAISearch);
   }, []);
 
-  // Hero image load handler
-  useEffect(() => {
-    const img = new Image();
-    img.src = HERO_IMAGE;
-    img.onload = () => setHeroLoaded(true);
-  }, []);
-
   const fetchRestaurants = useCallback(async () => {
+    const requestSeq = ++restaurantsRequestSeqRef.current;
     const cacheKey = JSON.stringify({ q: debouncedSearchQuery.trim(), lat: coords?.lat, lng: coords?.lng });
     const homeCache = homeCacheRef.current;
     const hasCache = homeCache.restaurants !== null && homeCache.key === cacheKey;
@@ -313,6 +198,7 @@ const Home = () => {
       const queryString = params.toString();
       const url = queryString ? `/api/home?${queryString}` : '/api/home';
       const response = await axios.get(url);
+      if (requestSeq !== restaurantsRequestSeqRef.current) return;
 
       let resData, sugData, searchData, customerCoordsData;
       if (response.data && typeof response.data === 'object' && !Array.isArray(response.data)) {
@@ -342,10 +228,13 @@ const Home = () => {
       };
       setError('');
     } catch (err) {
+      if (requestSeq !== restaurantsRequestSeqRef.current) return;
       console.error(err);
       if (!hasCache) setError('We could not load restaurants right now. Please try again.');
     } finally {
-      if (!hasCache) setLoading(false);
+      if (requestSeq === restaurantsRequestSeqRef.current && !hasCache) {
+        setLoading(false);
+      }
     }
   }, [coords, debouncedSearchQuery]);
 
@@ -435,7 +324,7 @@ const Home = () => {
   const filteredAndSortedRestaurants = useMemo(() => (
     restaurants
       .filter(r => {
-        const cuisine = r.cusineType ? r.cusineType.toLowerCase() : '';
+        const cuisine = (r.cusineType || r.cuisineType || r.cuisine || '').toLowerCase();
         const matchesCuisine = selectedCuisine === 'All' || cuisine.includes(selectedCuisine.toLowerCase());
         return matchesCuisine;
       })
@@ -470,7 +359,7 @@ const Home = () => {
     const distance = Math.max(220, Math.round(rail.clientWidth * 0.78));
     rail.scrollBy({
       left: direction === 'left' ? -distance : distance,
-      behavior: 'smooth'
+      behavior: 'auto'
     });
   };
 
@@ -488,9 +377,21 @@ const Home = () => {
     navigate('/login?redirect=/');
   };
 
+  useEffect(() => () => {
+    if (categoryCartErrorTimerRef.current) {
+      window.clearTimeout(categoryCartErrorTimerRef.current);
+    }
+  }, []);
+
   const showCategoryCartError = (message) => {
     setCartError(message);
-    window.setTimeout(() => setCartError(null), 4000);
+    if (categoryCartErrorTimerRef.current) {
+      window.clearTimeout(categoryCartErrorTimerRef.current);
+    }
+    categoryCartErrorTimerRef.current = window.setTimeout(() => {
+      setCartError(null);
+      categoryCartErrorTimerRef.current = null;
+    }, 4000);
   };
 
   const handleCategoryAddClick = async (item) => {
@@ -524,76 +425,7 @@ const Home = () => {
     return [...config.sections].sort((a, b) => a.order - b.order);
   }, [sduiConfig]);
 
-  const renderHeroBanner = (props) => {
-    return (
-      <motion.section
-        className="home-hero"
-        ref={heroRef}
-        variants={heroSequence}
-        initial={reduceMotion ? false : 'hidden'}
-        animate="visible"
-      >
-        <Particles />
-        <motion.div
-          className={`home-hero-bg ${heroLoaded ? 'is-loaded' : ''}`}
-          style={{ y: reduceMotion ? 0 : parallaxOffset }}
-          variants={heroBackdrop}
-        />
-        <motion.img
-          className="home-hero-rider"
-          src={PROMO_DELIVERY_RIDER}
-          alt=""
-          aria-hidden="true"
-          variants={heroRider}
-        />
-
-        <motion.div className="hero-stage" variants={heroSequence}>
-          <motion.div className="hero-content" variants={heroSequence}>
-            <motion.div className="hero-tag" variants={heroCopy}>
-              <Flame size={16} /> Fresh meals, fast routes
-            </motion.div>
-            <motion.h2 className="hero-title" variants={heroCopy}>
-              {props.title ? (
-                <>
-                  {props.title.split(',')[0]}
-                  {props.title.includes(',') && (
-                    <>
-                      ,<br />
-                      <span className="highlight">{props.title.split(',')[1]}</span>
-                    </>
-                  )}
-                </>
-              ) : (
-                <>
-                  Your food,{' '}
-                  <span className="highlight">delivered with love</span>
-                  <br />right on time.
-                </>
-              )}
-            </motion.h2>
-            <motion.p className="hero-subtitle" variants={heroCopy}>
-              {props.subtitle || 'Explore trusted local restaurants, order in a few taps, and track every step from kitchen prep to doorstep delivery.'}
-            </motion.p>
-            <motion.div className="hero-actions" variants={heroCopy}>
-              <a href="#restaurants" className="hero-btn primary">
-                Explore restaurants <ArrowRight size={17} />
-              </a>
-              <Link to="/track-order" className="hero-btn secondary">
-                <MapPin size={16} /> Track an order
-              </Link>
-            </motion.div>
-          </motion.div>
-
-          <motion.div className="hero-chips" variants={heroFeatures}>
-            <motion.div className="hero-chip" variants={heroFeature}><Zap size={16} /> Fast checkout</motion.div>
-            <motion.div className="hero-chip" variants={heroFeature}><Truck size={16} /> Live delivery updates</motion.div>
-            <motion.div className="hero-chip" variants={heroFeature}><UtensilsCrossed size={16} /> Local favorites</motion.div>
-            <motion.div className="hero-chip" variants={heroFeature}><ShieldCheck size={16} /> Secure payments</motion.div>
-          </motion.div>
-        </motion.div>
-      </motion.section>
-    );
-  };
+  const renderHeroBanner = (props) => <HomeHero {...props} />;
 
   const renderWeatherSurgeBanner = (props) => {
     return (
@@ -814,22 +646,24 @@ const Home = () => {
               <span className="vibe-live-dot" />
               Live
             </span>
-            <button
-              type="button"
-              onClick={() => setVibeDirection('reverse')}
-              className="vibe-nav-btn"
-              aria-label="Move carousel right"
-            >
-              <ChevronLeft size={18} />
-            </button>
-            <button
-              type="button"
-              onClick={() => setVibeDirection('forward')}
-              className="vibe-nav-btn"
-              aria-label="Move carousel left"
-            >
-              <ChevronRight size={18} />
-            </button>
+            <div className="chevron-pair">
+              <button
+                type="button"
+                onClick={() => setVibeDirection('reverse')}
+                className="vibe-nav-btn"
+                aria-label="Move carousel right"
+              >
+                <ChevronLeft size={18} />
+              </button>
+              <button
+                type="button"
+                onClick={() => setVibeDirection('forward')}
+                className="vibe-nav-btn"
+                aria-label="Move carousel left"
+              >
+                <ChevronRight size={18} />
+              </button>
+            </div>
           </div>
         </div>
 
@@ -1536,154 +1370,6 @@ const Home = () => {
   return (
     <>
       <style>{`
-        /* ===== HERO SECTION ===== */
-        body .home-hero {
-          position: relative;
-          min-height: clamp(640px, calc(100svh - 72px), 840px) !important;
-          padding: 0 !important;
-          overflow: hidden;
-          isolation: isolate;
-          background: #171011;
-          color: #fff;
-        }
-
-        .home-hero-bg {
-          position: absolute;
-          z-index: 0;
-          inset: -5%;
-          background-image:
-            url('${HERO_IMAGE}');
-          background-size: cover;
-          background-position: center 48%;
-          opacity: 0;
-          transform-origin: center;
-          transition: opacity 700ms var(--ease-premium);
-          will-change: transform;
-        }
-
-        .home-hero-bg.is-loaded {
-          opacity: 1;
-        }
-
-        .home-hero::before {
-          content: '';
-          position: absolute;
-          z-index: 1;
-          inset: 0;
-          background:
-            linear-gradient(90deg, rgba(17, 10, 11, 0.94) 0%, rgba(17, 10, 11, 0.82) 38%, rgba(17, 10, 11, 0.38) 72%, rgba(17, 10, 11, 0.18) 100%),
-            linear-gradient(180deg, rgba(17, 10, 11, 0.22) 0%, rgba(17, 10, 11, 0.08) 58%, rgba(17, 10, 11, 0.86) 100%);
-          pointer-events: none;
-        }
-
-        .home-hero::after {
-          content: '';
-          position: absolute;
-          z-index: 2;
-          top: -38%;
-          right: -10%;
-          width: min(720px, 58vw);
-          aspect-ratio: 1;
-          border: 1px solid rgba(255, 255, 255, 0.12);
-          border-radius: 50%;
-          background: radial-gradient(circle, rgba(247, 55, 79, 0.12), transparent 68%);
-          pointer-events: none;
-        }
-
-        .home-hero .particles-bg {
-          z-index: 2;
-          opacity: 0.72;
-          mix-blend-mode: screen;
-        }
-
-        .home-hero-rider {
-          position: absolute;
-          z-index: 3;
-          right: max(2vw, calc((100vw - 1440px) / 2));
-          bottom: -4%;
-          width: clamp(370px, 39vw, 620px);
-          max-height: 82%;
-          object-fit: contain;
-          object-position: right bottom;
-          pointer-events: none;
-          user-select: none;
-          filter: drop-shadow(0 34px 42px rgba(0, 0, 0, 0.42));
-          transform-origin: right bottom;
-        }
-
-        .hero-stage {
-          position: relative;
-          z-index: 4;
-          display: flex;
-          width: min(90%, 1400px);
-          min-height: inherit;
-          flex-direction: column;
-          justify-content: space-between;
-          gap: clamp(46px, 7vh, 74px);
-          margin: 0 auto;
-          padding: clamp(78px, 12vh, 126px) 0 clamp(30px, 5vh, 50px);
-        }
-
-        .hero-content {
-          position: relative;
-          max-width: 720px;
-          text-align: left;
-        }
-
-        .hero-tag {
-          display: inline-flex;
-          min-height: 38px;
-          align-items: center;
-          gap: 8px;
-          margin-bottom: 22px;
-          border: 1px solid rgba(255, 255, 255, 0.16);
-          border-radius: 999px;
-          background: rgba(20, 12, 13, 0.48);
-          padding: 7px 14px;
-          color: #fff;
-          font-size: 0.82rem;
-          font-weight: 700;
-          box-shadow: 0 12px 32px rgba(0, 0, 0, 0.18);
-          backdrop-filter: blur(12px);
-        }
-
-        .hero-tag svg {
-          color: var(--brand-red);
-        }
-
-        .hero-title {
-          max-width: 12ch;
-          margin: 0;
-          font-family: 'Outfit', sans-serif;
-          font-size: clamp(3.7rem, 6.4vw, 6rem);
-          font-weight: 800;
-          letter-spacing: -0.04em;
-          line-height: 0.96;
-          color: #fff;
-          text-wrap: balance;
-          text-shadow: 0 18px 48px rgba(0, 0, 0, 0.34);
-        }
-
-        .hero-title .highlight {
-          color: var(--brand-red);
-        }
-
-        .hero-subtitle {
-          max-width: 58ch;
-          margin: 24px 0 0;
-          color: rgba(255, 244, 239, 0.8);
-          font-size: clamp(1rem, 1.3vw, 1.12rem);
-          font-weight: 500;
-          line-height: 1.58;
-        }
-
-        .hero-actions {
-          display: flex;
-          flex-wrap: wrap;
-          gap: 12px;
-          margin-top: 30px;
-        }
-
         .hero-btn {
           display: inline-flex;
           position: relative;
@@ -1734,69 +1420,6 @@ const Home = () => {
           background: rgba(255,255,255,0.15);
           transform: translateY(-2px);
           color: #fff;
-        }
-
-        .home-hero .hero-btn {
-          min-height: 50px;
-          border-radius: 12px;
-          outline: 2px solid transparent;
-          outline-offset: 3px;
-          padding: 0 22px;
-          font-weight: 700;
-        }
-
-        .home-hero .hero-btn.primary svg {
-          transition: transform 220ms var(--ease-premium);
-        }
-
-        .home-hero .hero-btn.primary:hover svg {
-          transform: translateX(3px) rotate(-8deg);
-        }
-
-        .home-hero .hero-btn.secondary {
-          background: rgba(22, 13, 14, 0.38);
-          backdrop-filter: blur(12px);
-        }
-
-        .home-hero .hero-btn:focus-visible {
-          outline-color: #ff8b99;
-        }
-
-        .hero-chips {
-          display: grid;
-          width: min(760px, 100%);
-          grid-template-columns: repeat(4, minmax(0, 1fr));
-          gap: 14px;
-          transform-style: preserve-3d;
-        }
-
-        .hero-chip {
-          display: flex;
-          min-height: 52px;
-          align-items: center;
-          gap: 9px;
-          border-radius: 12px;
-          background: rgba(18, 11, 12, 0.5);
-          padding: 10px 12px;
-          color: rgba(255, 246, 242, 0.9);
-          cursor: default;
-          font-size: 0.8rem;
-          font-weight: 650;
-          box-shadow: 0 12px 34px rgba(0, 0, 0, 0.18);
-          backdrop-filter: blur(12px);
-          transition: background-color 200ms ease, color 200ms ease, transform 220ms var(--ease-premium), box-shadow 220ms ease;
-        }
-
-        .hero-chip svg {
-          flex: 0 0 auto;
-          color: #ff7b8c;
-        }
-
-        .hero-chip:hover {
-          background: rgba(255,255,255,0.14);
-          transform: translateY(-3px);
-          color: #fff;
-          box-shadow: 0 16px 34px rgba(0,0,0,0.24);
         }
 
         /* ===== STATS BAR ===== */
@@ -1969,314 +1592,6 @@ const Home = () => {
         }
 
         /* ===== CINEMATIC PROMO POSTERS ===== */
-        .promo-cinema-section {
-          max-width: 1400px;
-          width: 92%;
-          margin: 38px auto 0;
-          overflow: hidden;
-        }
-        .promo-cinema-header {
-          display: flex;
-          align-items: flex-end;
-          justify-content: space-between;
-          gap: 18px;
-          margin-bottom: 16px;
-        }
-        .promo-cinema-eyebrow,
-        .promo-cinema-live {
-          display: inline-flex;
-          align-items: center;
-          gap: 7px;
-          color: var(--brand-red);
-          font-size: 0.78rem;
-          font-weight: 900;
-          text-transform: uppercase;
-        }
-        .promo-cinema-header h3 {
-          margin: 6px 0 0;
-          color: var(--text-primary);
-          font-family: 'Outfit', sans-serif;
-          font-size: clamp(1.35rem, 2.4vw, 2rem);
-          font-weight: 900;
-          line-height: 1.05;
-        }
-        .promo-cinema-live {
-          min-height: 34px;
-          padding: 0 12px;
-          border-radius: 999px;
-          color: #d9480f;
-          background: rgba(249,115,22,0.1);
-          border: 1px solid rgba(249,115,22,0.16);
-          white-space: nowrap;
-        }
-        .promo-cinema-viewport {
-          position: relative;
-          overflow: hidden;
-          padding: 6px 0 8px;
-        }
-        .promo-cinema-track {
-          display: flex;
-          width: 100%;
-          will-change: transform;
-          transition: transform 0.82s cubic-bezier(0.16, 1, 0.3, 1);
-        }
-        .promo-poster-card {
-          --deal-poster-image: var(--deal-accent);
-          flex: 0 0 100%;
-          width: 100%;
-          min-height: clamp(245px, 25vw, 350px);
-          position: relative;
-          overflow: hidden;
-          display: flex;
-          flex-direction: column;
-          justify-content: space-between;
-          padding: clamp(24px, 4vw, 46px);
-          border: 1px solid rgba(255,255,255,0.18);
-          border-radius: 8px;
-          color: #fff;
-          text-align: left;
-          cursor: pointer;
-          background:
-            linear-gradient(90deg, rgba(9,7,6,0.9) 0%, rgba(10,7,6,0.66) 48%, rgba(8,6,5,0.26) 100%),
-            linear-gradient(180deg, rgba(0,0,0,0.12), rgba(0,0,0,0.52)),
-            var(--deal-poster-image),
-            var(--deal-accent);
-          background-size: cover, cover, cover, cover;
-          background-position: center;
-          box-shadow: 0 12px 30px rgba(28,16,10,0.16);
-          isolation: isolate;
-        }
-        .promo-poster-card::before {
-          content: '';
-          position: absolute;
-          inset: 0;
-          z-index: -1;
-          background:
-            radial-gradient(circle at 84% 18%, rgba(255,255,255,0.28), transparent 28%),
-            linear-gradient(135deg, rgba(247,55,79,0.22), transparent 42%);
-          mix-blend-mode: screen;
-        }
-        .promo-poster-card:hover,
-        .promo-poster-card:focus-visible {
-          box-shadow: 0 18px 42px rgba(28,16,10,0.22);
-          outline: none;
-        }
-        .promo-poster-card:focus-visible {
-          box-shadow: 0 18px 42px rgba(28,16,10,0.22), 0 0 0 3px rgba(247,55,79,0.32);
-        }
-        .promo-poster-card.promo-tint-discount {
-          background:
-            linear-gradient(90deg, rgba(74,20,12,0.94) 0%, rgba(118,43,18,0.64) 46%, rgba(139,55,16,0.24) 100%),
-            radial-gradient(circle at 78% 28%, rgba(255,209,102,0.24), transparent 28%),
-            var(--deal-poster-image),
-            var(--deal-accent);
-          background-size: cover, cover, cover, cover;
-          background-position: center;
-        }
-        .promo-poster-card.promo-with-character {
-          padding-right: clamp(190px, 36vw, 440px);
-        }
-        .promo-poster-card.promo-50-off-art::before {
-          background:
-            radial-gradient(circle at 82% 42%, rgba(255,255,255,0.2), transparent 31%),
-            linear-gradient(135deg, rgba(247,55,79,0.2), transparent 42%);
-        }
-        .promo-poster-character {
-          position: absolute;
-          right: clamp(16px, 4vw, 62px);
-          top: 50%;
-          z-index: 1;
-          width: min(29vw, 350px);
-          max-width: 36%;
-          max-height: 82%;
-          object-fit: contain;
-          object-position: right center;
-          pointer-events: none;
-          transform: translateY(-50%);
-          filter: drop-shadow(0 22px 30px rgba(0,0,0,0.34));
-        }
-        .promo-poster-card.promo-with-character .promo-poster-content {
-          max-width: min(560px, 50%);
-        }
-        .promo-poster-card.promo-delivery-art .promo-poster-character {
-          right: clamp(14px, 5vw, 76px);
-          width: min(31vw, 350px);
-          max-width: 38%;
-        }
-        .promo-poster-card.promo-tint-delivery {
-          background:
-            linear-gradient(90deg, rgba(6,14,36,0.92) 0%, rgba(21,35,79,0.62) 48%, rgba(14,55,83,0.22) 100%),
-            radial-gradient(circle at 80% 28%, rgba(96,165,250,0.24), transparent 30%),
-            var(--deal-poster-image),
-            var(--deal-accent);
-          background-size: cover, cover, cover, cover;
-          background-position: center;
-        }
-        .promo-poster-tag {
-          width: max-content;
-          min-height: 30px;
-          display: inline-flex;
-          align-items: center;
-          padding: 0 12px;
-          border-radius: 999px;
-          color: #fff7ed;
-          background: rgba(255,255,255,0.14);
-          border: 1px solid rgba(255,255,255,0.2);
-          font-size: 0.72rem;
-          font-weight: 950;
-          text-transform: uppercase;
-          position: relative;
-          z-index: 2;
-        }
-        .promo-poster-content {
-          display: flex;
-          flex-direction: column;
-          gap: 7px;
-          max-width: min(780px, 78%);
-          text-shadow: 0 2px 20px rgba(0,0,0,0.45);
-          position: relative;
-          z-index: 2;
-        }
-        .promo-poster-kicker {
-          color: #ffd166;
-          font-size: 0.72rem;
-          font-weight: 950;
-          text-transform: uppercase;
-        }
-        .promo-poster-content strong {
-          font-family: Georgia, 'Times New Roman', serif;
-          font-size: clamp(2.7rem, 6vw, 5.8rem);
-          font-weight: 950;
-          line-height: 0.9;
-          letter-spacing: 0;
-        }
-        .promo-poster-content span:last-child {
-          color: rgba(255,255,255,0.9);
-          font-size: clamp(0.88rem, 1.2vw, 1rem);
-          font-weight: 800;
-          line-height: 1.35;
-        }
-        .promo-poster-footer {
-          display: inline-flex;
-          align-items: center;
-          justify-content: space-between;
-          gap: 10px;
-          width: max-content;
-          max-width: 100%;
-          min-height: 38px;
-          padding: 0 12px;
-          border-radius: 999px;
-          background: rgba(255,255,255,0.15);
-          border: 1px solid rgba(255,255,255,0.2);
-          color: #fff;
-          font-size: 0.8rem;
-          font-weight: 900;
-          position: relative;
-          z-index: 2;
-        }
-        .promo-cinema-dots {
-          position: absolute;
-          right: 24px;
-          bottom: 38px;
-          z-index: 3;
-          display: inline-flex;
-          align-items: center;
-          gap: 8px;
-          padding: 7px 9px;
-          border-radius: 999px;
-          background: rgba(0,0,0,0.22);
-          border: 1px solid rgba(255,255,255,0.16);
-        }
-        .promo-cinema-dot {
-          width: 26px;
-          height: 4px;
-          border-radius: 999px;
-          background: rgba(255,255,255,0.38);
-        }
-        .promo-cinema-dot.active {
-          width: 44px;
-          background: #fff;
-        }
-        @media (max-width: 768px) {
-          .promo-cinema-section {
-            width: 100%;
-            margin-top: 30px;
-          }
-          .promo-cinema-header {
-            width: 100%;
-            margin: 0 0 14px;
-            align-items: flex-start;
-            flex-direction: column;
-          }
-          .promo-cinema-viewport {
-            padding: 0 0 8px;
-          }
-          .promo-poster-card {
-            min-height: 216px;
-            padding: 20px;
-          }
-          .promo-poster-card.promo-with-character {
-            padding-right: min(34vw, 180px);
-          }
-          .promo-poster-character {
-            right: -4px;
-            top: 50%;
-            width: min(36vw, 210px);
-            max-width: 38%;
-            max-height: 72%;
-          }
-          .promo-poster-content {
-            max-width: 82%;
-          }
-          .promo-poster-card.promo-with-character .promo-poster-content {
-            max-width: 62%;
-          }
-          .promo-poster-content strong {
-            font-size: clamp(2rem, 12vw, 3.4rem);
-          }
-        }
-        @media (max-width: 420px) {
-          .promo-poster-card {
-            flex-basis: 100%;
-            min-height: 202px;
-            padding: 18px;
-          }
-          .promo-poster-card.promo-with-character {
-            padding-right: 18px;
-            padding-bottom: 76px;
-          }
-          .promo-poster-character {
-            right: -8px;
-            top: calc(100% - 62px);
-            width: min(50vw, 180px);
-            max-width: 52%;
-            max-height: 52%;
-          }
-          .promo-poster-content {
-            max-width: 88%;
-          }
-          .promo-poster-card.promo-with-character .promo-poster-content {
-            max-width: 100%;
-          }
-          .promo-poster-content span:last-child {
-            font-size: 0.84rem;
-          }
-          .promo-cinema-dots {
-            right: 16px;
-            bottom: 30px;
-          }
-          .promo-cinema-dot {
-            width: 18px;
-          }
-          .promo-cinema-dot.active {
-            width: 32px;
-          }
-        }
-        @media (prefers-reduced-motion: reduce) {
-          .promo-cinema-track {
-            transition: none;
-          }
-        }
         /* ===== RESTAURANT RAIL ===== */
         .restaurant-rail-shell {
           position: relative;
@@ -2316,22 +1631,7 @@ const Home = () => {
           z-index: 5;
           width: 44px;
           height: 44px;
-          border: 1px solid rgba(247,55,79,0.12);
-          border-radius: 50%;
-          background: rgba(255,255,255,0.94);
-          color: var(--text-primary);
-          display: inline-flex;
-          align-items: center;
-          justify-content: center;
-          cursor: pointer;
-          box-shadow: 0 16px 34px rgba(28,28,28,0.14);
           transform: translateY(-50%);
-          transition: transform 0.25s var(--ease-premium), background 0.25s var(--ease-premium), color 0.25s var(--ease-premium), border-color 0.25s var(--ease-premium);
-        }
-        [data-theme="dark"] .restaurant-rail-btn {
-          background: rgba(30,30,35,0.94);
-          border-color: rgba(255,255,255,0.1);
-          color: #fff;
         }
         .restaurant-rail-btn.left {
           left: 10px;
@@ -2339,17 +1639,6 @@ const Home = () => {
         .restaurant-rail-btn.right {
           right: 10px;
         }
-        .restaurant-rail-btn:hover {
-          background: var(--brand-red);
-          border-color: var(--brand-red);
-          color: #fff;
-          transform: translateY(-50%) scale(1.07);
-        }
-        .restaurant-rail-btn:focus-visible {
-          outline: 3px solid rgba(247,55,79,0.25);
-          outline-offset: 3px;
-        }
-
         .restaurant-load-card {
           flex: 0 0 clamp(240px, 20vw, 280px);
           min-width: 240px;
@@ -3321,35 +2610,7 @@ const Home = () => {
             0 0 44px var(--vibe-neon-glow);
           border-color: rgba(255,133,73,0.86);
         }
-        .vibe-nav-btn {
-          width: 36px;
-          height: 36px;
-          border-radius: 50%;
-          background: rgba(255,255,255,0.86);
-          border: 1px solid var(--border-light);
-          color: var(--text-primary);
-          display: flex;
-          align-items: center;
-          justify-content: center;
-          cursor: pointer;
-          transition: all 0.3s var(--ease-premium);
-          box-shadow: 0 4px 12px rgba(0,0,0,0.05);
-        }
-        [data-theme="dark"] .vibe-nav-btn {
-          background: rgba(30,30,35,0.9);
-          border-color: rgba(255,255,255,0.08);
-          color: #fff;
-        }
-        .vibe-nav-btn:hover {
-          background: var(--brand-red);
-          color: #fff;
-          border-color: var(--brand-red);
-          transform: scale(1.08);
-        }
-        .vibe-nav-btn:focus-visible {
-          outline: 3px solid rgba(247,55,79,0.24);
-          outline-offset: 2px;
-        }
+        .vibe-nav-btn { width: 36px; height: 36px; }
         @keyframes vibePulse {
           0% { box-shadow: 0 0 0 0 rgba(23,168,107,0.36); }
           70% { box-shadow: 0 0 0 8px rgba(23,168,107,0); }
@@ -3457,148 +2718,6 @@ const Home = () => {
           color: var(--brand-red-hover);
         }
         /* ===== REDESIGNED CUISINE CATEGORIES ===== */
-        .category-rail-shell {
-          position: relative;
-          max-width: 1400px;
-          width: 92%;
-          margin: 0 auto 32px;
-        }
-        .cuisine-filters {
-          display: flex;
-          justify-content: center;
-          gap: 16px;
-          max-width: 1400px;
-          width: 92%;
-          margin: 0 auto 32px;
-          overflow-x: auto;
-          padding: 8px 4px 16px;
-          scrollbar-width: none; /* Hide scrollbar Firefox */
-        }
-        .category-rail-shell .cuisine-filters {
-          width: 100%;
-          max-width: none;
-          margin: 0;
-          gap: 10px;
-          justify-content: flex-start;
-          padding: 8px 58px 16px;
-          scroll-padding-left: 58px;
-          scroll-snap-type: x proximity;
-          overscroll-behavior-x: contain;
-          -webkit-overflow-scrolling: touch;
-        }
-        .cuisine-filters::-webkit-scrollbar {
-          display: none; /* Hide scrollbar Chrome/Safari */
-        }
-        .category-rail-btn {
-          position: absolute;
-          top: 50%;
-          z-index: 3;
-          width: 42px;
-          height: 42px;
-          border-radius: 999px;
-          border: 1px solid rgba(247,55,79,0.18);
-          background: rgba(255,255,255,0.94);
-          color: var(--brand-red);
-          display: grid;
-          place-items: center;
-          cursor: pointer;
-          box-shadow: 0 14px 34px rgba(28,28,28,0.14);
-          transform: translateY(-50%);
-          transition: transform 0.22s var(--ease-premium), box-shadow 0.22s var(--ease-premium), background 0.22s var(--ease-premium);
-        }
-        .category-rail-btn:hover,
-        .category-rail-btn:focus-visible {
-          background: #fff;
-          box-shadow: 0 18px 40px rgba(247,55,79,0.22);
-          transform: translateY(-50%) scale(1.06);
-          outline: none;
-        }
-        .category-rail-btn.left {
-          left: 8px;
-        }
-        .category-rail-btn.right {
-          right: 8px;
-        }
-        .category-card {
-          --ingredient-scale: 1;
-          position: relative;
-          isolation: isolate;
-          width: 180px;
-          min-width: 180px;
-          height: 186px;
-          overflow: visible;
-          display: flex;
-          align-items: center;
-          justify-content: center;
-          cursor: pointer;
-          border: 2px solid transparent;
-          background: transparent;
-          transition: all 0.35s var(--ease-premium);
-          flex-shrink: 0;
-          outline: none;
-          scroll-snap-align: start;
-          padding: 0;
-        }
-        .category-image-wrapper {
-          position: relative;
-          width: 104px;
-          height: 104px;
-          display: flex;
-          align-items: center;
-          justify-content: center;
-        }
-        .category-ingredient-layer {
-          position: absolute;
-          inset: -10px;
-          display: block;
-          pointer-events: none;
-        }
-        .category-ingredient {
-          position: absolute;
-          left: var(--ingredient-left);
-          top: var(--ingredient-top);
-          z-index: 1;
-          width: var(--ingredient-size);
-          height: auto;
-          opacity: 0.82;
-          object-fit: contain;
-          filter: drop-shadow(0 4px 5px rgba(28,28,28,0.12));
-          transform: translate(-50%, -50%) rotate(var(--ingredient-rotate)) scale(var(--ingredient-scale));
-          transition: transform 0.35s var(--ease-premium), filter 0.35s var(--ease-premium), opacity 0.35s var(--ease-premium);
-        }
-        .category-ingredient.front {
-          z-index: 3;
-        }
-        .category-card:hover .category-ingredient {
-          opacity: 0.92;
-          filter: drop-shadow(0 6px 8px rgba(28,28,28,0.18));
-          transform:
-            translate(
-              calc(-50% + var(--ingredient-hover-x)),
-              calc(-50% + var(--ingredient-hover-y))
-            )
-            rotate(calc(var(--ingredient-rotate) + var(--ingredient-hover-rotate)))
-            scale(var(--ingredient-scale));
-        }
-        .category-card-img {
-          position: relative;
-          z-index: 2;
-          width: 96px;
-          height: 96px;
-          max-width: 96px;
-          object-fit: contain;
-          filter: drop-shadow(0 12px 16px rgba(28,28,28,0.24));
-          transform-origin: center center;
-          transition: transform 0.35s var(--ease-premium), filter 0.35s var(--ease-premium);
-        }
-        .category-card:hover .category-card-img {
-          transform: scale(1.08);
-          filter: drop-shadow(0 16px 22px rgba(28,28,28,0.30));
-        }
-        .category-card.active .circular-text-ring {
-          color: var(--category-accent, #f7374f);
-          filter: drop-shadow(0 0 8px rgba(247,55,79,0.5));
-        }
         .category-sheet-backdrop {
           position: fixed;
           inset: 0;
@@ -4020,76 +3139,16 @@ const Home = () => {
             transform: none;
             opacity: 1;
           }
-          .category-card-img,
-          .category-ingredient {
-            transition: none;
-          }
-          .category-card:hover .category-card-img {
-            transform: none;
-          }
-          .category-card:hover .category-ingredient {
-            transform: translate(-50%, -50%) rotate(var(--ingredient-rotate)) scale(var(--ingredient-scale));
-          }
-        }
-
-        @media (max-width: 1040px) {
-          .home-hero-rider {
-            right: -8%;
-            width: min(54vw, 520px);
-            opacity: 0.76;
-          }
-          .hero-content { max-width: 620px; }
-          .hero-title { max-width: 11ch; }
-          .hero-chips {
-            width: min(540px, 100%);
-            grid-template-columns: repeat(2, minmax(0, 1fr));
-          }
         }
 
         @media (max-width: 768px) {
-          body .home-hero {
-            min-height: max(720px, calc(100svh - 72px)) !important;
-            padding: 0 !important;
-          }
-          .home-hero-bg { background-position: 62% center; }
-          .home-hero::before {
-            background:
-              linear-gradient(90deg, rgba(17, 10, 11, 0.93), rgba(17, 10, 11, 0.58)),
-              linear-gradient(180deg, rgba(17, 10, 11, 0.12) 0%, rgba(17, 10, 11, 0.46) 58%, rgba(17, 10, 11, 0.94) 100%);
-          }
-          .home-hero-rider {
-            right: -20%;
-            bottom: 13%;
-            width: min(76vw, 420px);
-            max-height: 56%;
-            opacity: 0.34;
-          }
-          .hero-stage {
-            width: min(90%, 1400px);
-            gap: 42px;
-            padding: 64px 0 96px;
-          }
-          .hero-content { max-width: 100%; text-align: left; }
-          .hero-tag { margin-bottom: 18px; }
-          .hero-title {
-            max-width: 10ch;
-            font-size: clamp(3rem, 14vw, 4.25rem);
-          }
-          .hero-subtitle { max-width: 36ch; margin: 20px 0 0; }
-          .hero-actions { margin-top: 24px; }
-          .hero-chips {
-            width: 100%;
-            grid-template-columns: repeat(2, minmax(0, 1fr));
-            gap: 10px;
-          }
-          .hero-chip { min-height: 48px; padding: 9px 10px; font-size: 0.76rem; }
           .stats-bar { flex-direction: column; gap: 16px; margin-top: -24px; padding: 20px; }
           .stat-item { justify-content: center; }
           .restaurant-showcase-section { margin-top: 28px; }
           .restaurant-section-title { align-items: flex-start; flex-direction: column; gap: 8px; }
           .restaurant-rail-shell { width: 100%; margin-bottom: 32px; }
           .restaurant-grid { gap: 16px; padding: 6px 52px 28px; scroll-padding-left: 52px; }
-          .restaurant-rail-btn { width: 38px; height: 38px; box-shadow: 0 12px 24px rgba(28,28,28,0.16); }
+          .restaurant-rail-btn { width: 38px; height: 38px; }
           .restaurant-rail-btn.left { left: 8px; }
           .restaurant-rail-btn.right { right: 8px; }
           .rest-card,
@@ -4099,13 +3158,6 @@ const Home = () => {
           .restaurant-load-card { flex-basis: min(70vw, 250px); min-height: 300px; }
           .control-bar { flex-direction: column; align-items: stretch; gap: 12px; }
           .search-container { max-width: 100%; }
-          .category-rail-shell { width: 100%; margin-bottom: 24px; }
-          .category-rail-shell .cuisine-filters { padding: 8px 50px 12px; scroll-padding-left: 50px; }
-          .category-rail-btn { width: 38px; height: 38px; box-shadow: 0 12px 24px rgba(28,28,28,0.16); }
-          .category-rail-btn.left { left: 8px; }
-          .category-rail-btn.right { right: 8px; }
-          .category-card { --ingredient-scale: 0.84; width: 140px; min-width: 140px; height: 146px; }
-          .category-card-img { width: 72px; height: 72px; max-width: 72px; }
           .category-sheet-backdrop { padding: 12px 0 0; }
           .category-menu-sheet { width: 100%; max-height: 86vh; border-radius: 22px 22px 0 0; }
           .category-sheet-header { padding: 4px 18px 16px; }
@@ -4126,13 +3178,6 @@ const Home = () => {
           .vibe-card-stats { gap: 6px; flex-wrap: wrap; }
           .vibe-card-stats span { min-height: 32px; padding: 0 10px; font-size: 0.78rem; }
         }
-        @media (max-width: 430px) {
-          .hero-stage { padding-top: 52px; }
-          .hero-title { font-size: clamp(2.75rem, 14vw, 3.55rem); }
-          .hero-actions { align-items: stretch; flex-direction: column; }
-          .home-hero .hero-btn { width: 100%; }
-          .hero-chip { align-items: flex-start; line-height: 1.25; }
-        }
         @media (max-width: 460px) {
           .category-sheet-header { gap: 12px; }
           .category-sheet-close { width: 38px; height: 38px; }
@@ -4142,7 +3187,7 @@ const Home = () => {
 
       <div>
         {sortedSections.map(section => (
-          <div key={section.id}>
+          <div key={section.id} className={section.id === 'category_carousel' ? 'category-slot' : undefined}>
             {renderSection(section)}
           </div>
         ))}
@@ -4169,82 +3214,23 @@ const Home = () => {
 };
 
 function PromoDealsCarousel({ deals }) {
-  const morphImages = useMemo(() => {
-    const dealsList = (deals && deals.length > 0) ? deals : [
-      {
-        id: 1,
-        title: '50% OFF up to ₹100',
-        description: 'Use code ZING50 on your first 3 orders above ₹199',
-        badge: '50% OFF',
-        code: 'ZING50',
-        characterImage: PROMO_50_OFF_CHARACTER,
-      },
-      {
-        id: 2,
-        title: 'Free Delivery',
-        description: 'Zero delivery fee on all orders above ₹299 across the city',
-        badge: 'Free Delivery',
-        code: 'FREEDEL',
-        characterImage: PROMO_DELIVERY_RIDER,
-      },
-      {
-        id: 3,
-        title: 'Mega Food Fest',
-        description: 'Flat ₹120 off on biryanis, pizzas & burgers from top chefs',
-        badge: 'Special Drop',
-        code: 'FEST120',
-      },
-    ];
-
-    return dealsList.map((deal, idx) => {
-      const fallbackImg = PROMO_POSTER_IMAGES[idx % PROMO_POSTER_IMAGES.length];
-      const posterImage = deal.posterImage || deal.imageUrl || fallbackImg;
-      const promoText = `${deal?.title || ''} ${deal?.description || ''} ${deal?.code || ''}`.toLowerCase();
-      const isFiftyOff = /50|zing50/i.test(promoText);
-      const isDelivery = /delivery|deliver|rider|free/i.test(promoText);
-      const tintVariant = deal.tintVariant || (isFiftyOff ? 'discount' : isDelivery ? 'delivery' : (idx % 2 === 0 ? 'discount' : 'delivery'));
-      const characterImage = deal.characterImage || (isFiftyOff ? PROMO_50_OFF_CHARACTER : isDelivery ? PROMO_DELIVERY_RIDER : null);
-
-      return {
-        id: deal.id || idx,
-        src: posterImage,
-        title: deal.title || 'Special Offer',
-        subtitle: deal.description || 'Limited-time delicious savings on ZingBite',
-        badge: deal.badge || (isFiftyOff ? '50% OFF' : isDelivery ? 'Free Delivery' : 'Hot Deal'),
-        code: deal.code || (String(deal.description || '').match(/code:\s*([A-Z0-9]+)/i)?.[1]) || (isFiftyOff ? 'ZING50' : 'FREEDEL'),
-        tintVariant,
-        characterImage,
-      };
+  const { hash, key } = useLocation();
+  const offers = useRef(null);
+  useEffect(() => {
+    if (hash !== '#offers') return;
+    const section = offers.current;
+    const entrance = section.closest('.route-motion-frame')?.getAnimations?.() || [];
+    let cancelled = false;
+    Promise.allSettled(entrance.map(animation => animation.finished)).then(() => {
+      if (!cancelled) section.scrollIntoView({ behavior: 'instant' });
     });
-  }, [deals]);
+    return () => { cancelled = true; };
+  }, [hash, key]);
 
   return (
-    <section className="promo-cinema-section" aria-label="Hot Deals and Offers">
-      <div className="promo-cinema-header">
-        <div>
-          <span className="promo-cinema-eyebrow"><BadgePercent size={15} /> Limited-time drops</span>
-          <h3>Hot Deals & Offers</h3>
-        </div>
-        <span className="promo-cinema-live"><Sparkles size={14} /> Fresh deals live</span>
-      </div>
-
-      <div className="promo-cinema-viewport">
-        <MorphSlider
-          images={morphImages}
-          intensity={0.55}
-          aberration={0.35}
-          drift={0.4}
-          duration={1.7}
-          interval={3800}
-          autoplay={true}
-          onSlideClick={(slide) => {
-            if (slide.code) {
-              alert(`Use code during checkout to redeem: ${slide.code}`);
-            }
-          }}
-        />
-      </div>
-    </section>
+    <div ref={offers} id="offers">
+      <HotDeals deals={deals} />
+    </div>
   );
 }
 

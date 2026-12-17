@@ -1,27 +1,16 @@
+import { useEffect, useRef } from 'react';
 import {
   ChevronLeft,
   ChevronRight
 } from 'lucide-react';
-import CircularText from '../ui/CircularText';
+import './CategoryRail.css';
 
-const CATEGORY_ACCENTS = {
-  Biryani: '#c2410c',
-  Burger: '#dc2626',
-  Pizza: '#e5484d',
-  Chinese: '#c0262d',
-  Indian: '#d97706',
-  Desserts: '#db2777',
-  Healthy: '#16a34a',
-  Pasta: '#ca8a04',
-  Sandwich: '#0f766e',
-  Sushi: '#e76f51',
-  Cafe: '#8b5e3c',
-  Breakfast: '#d97706',
-  Mexican: '#ea580c',
-  Thai: '#15803d'
+// Balance the visible food area of the transparent mood-3d cutouts.
+const dishScale = {
+  Biryani: .78, Burger: .83, Pizza: .83, Chinese: .92, Indian: .88,
+  Desserts: 1.04, Healthy: .9, Pasta: .94, Sandwich: 1.06, Sushi: 1.06,
+  Cafe: .88, Breakfast: .89, Mexican: 1.08, Thai: .85
 };
-
-const DEFAULT_ACCENT = '#f7374f';
 
 export function CategoryRail({
   title = 'In the Mood for...',
@@ -31,84 +20,84 @@ export function CategoryRail({
   onScroll,
   onOpenCategory
 }) {
-  return (
-    <div style={{ marginTop: '32px' }}>
-      <div className="section-title-row page-enter" style={{ marginBottom: '16px' }}>
-        <h2 style={{ fontSize: '1.4rem' }}>{title}</h2>
-      </div>
-      <div className="category-rail-shell page-enter" style={{ animationDelay: '0.1s', marginBottom: '24px' }}>
-        <button
-          type="button"
-          className="category-rail-btn left"
-          onClick={() => onScroll('left')}
-          aria-label="Scroll food categories left"
-        >
-          <ChevronLeft size={20} />
-        </button>
-        <div ref={railRef} className="cuisine-filters" aria-label="Food category filters">
-          {categories.map((category, index) => {
-            const accent = CATEGORY_ACCENTS[category.name] || DEFAULT_ACCENT;
+  const section = useRef(null);
 
-            return (
-              <button
-                key={category.name}
-                type="button"
-                className={`category-card ${activeCategory === category.name ? 'active' : ''}`}
-                onClick={() => onOpenCategory(category.name)}
-                style={{
-                  '--category-accent': accent,
-                  animation: `premiumFadeIn 0.4s var(--ease-premium) ${index * 0.06}s both`,
-                  padding: 0
-                }}
-                aria-label={`Select ${category.name} category`}
-              >
-                <CircularText
-                  text={category.name}
-                  spinDuration={20}
-                  onHover="speedUp"
-                  radius={70}
-                  logoSize={15}
-                  logoColor={accent}
-                >
-                  <div className="category-image-wrapper">
-                    {category.ingredients?.length > 0 && (
-                      <span className="category-ingredient-layer" aria-hidden="true">
-                        {category.ingredients.map((ingredient) => (
-                          <img
-                            key={ingredient.image}
-                            src={ingredient.image}
-                            alt=""
-                            className={`category-ingredient ${ingredient.layer}`}
-                            loading="lazy"
-                            style={{
-                              '--ingredient-left': ingredient.left,
-                              '--ingredient-top': ingredient.top,
-                              '--ingredient-size': `${ingredient.size}px`,
-                              '--ingredient-rotate': `${ingredient.rotate}deg`,
-                              '--ingredient-hover-x': `${ingredient.hoverX}px`,
-                              '--ingredient-hover-y': `${ingredient.hoverY}px`,
-                              '--ingredient-hover-rotate': `${ingredient.hoverRotate}deg`
-                            }}
-                          />
-                        ))}
-                      </span>
-                    )}
-                    <img src={category.image} alt="" className="category-card-img" loading="lazy" />
-                  </div>
-                </CircularText>
-              </button>
-            );
-          })}
+  useEffect(() => {
+    const rail = section.current;
+    const mobile = window.matchMedia?.('(max-width: 767px)');
+    if (!mobile) return;
+    const position = () => Math.max(0, Math.min(window.scrollY,
+      document.documentElement.scrollHeight - window.innerHeight));
+    let lastY;
+
+    function updatePinnedRail() {
+      const y = position();
+      if (y === lastY) return;
+      // Swiping up increases scrollY. The sticky box stays in flow in both directions.
+      const atTop = y > 0 && rail.getBoundingClientRect().top <= parseFloat(getComputedStyle(rail).top) + 0.5;
+      rail.classList.toggle('is-pinned', atTop && y > lastY);
+      rail.classList.toggle('is-covered', atTop && y < lastY);
+      lastY = y;
+    }
+
+    function syncViewport() {
+      lastY = position();
+      rail.classList.remove('is-pinned', 'is-covered');
+      window.removeEventListener('scroll', updatePinnedRail);
+      if (mobile.matches) window.addEventListener('scroll', updatePinnedRail, { passive: true });
+    }
+
+    syncViewport();
+    mobile.addEventListener?.('change', syncViewport);
+    return () => {
+      window.removeEventListener('scroll', updatePinnedRail);
+      mobile.removeEventListener?.('change', syncViewport);
+    };
+  }, []);
+
+  return (
+    <section ref={section} id="categories" className="category-rail" aria-label={title}>
+      <div className="category-heading">
+        <h2>{title}</h2>
+        <div className="chevron-pair">
+          {['left', 'right'].map(direction => (
+            <button
+              key={direction}
+              type="button"
+              onClick={() => onScroll(direction)}
+              aria-label={`Scroll food categories ${direction}`}
+            >
+              {direction === 'left' ? <ChevronLeft size={19} /> : <ChevronRight size={19} />}
+            </button>
+          ))}
         </div>
-        <button
-          type="button"
-          className="category-rail-btn right"
-          onClick={() => onScroll('right')}
-          aria-label="Scroll food categories right"
-        >
-          <ChevronRight size={20} />
-        </button>
       </div>
-    </div>
+      <div ref={railRef} className="category-track">
+        {categories.map(category => {
+          const active = activeCategory === category.name;
+          return (
+            <button
+              key={category.name}
+              type="button"
+              className={active ? 'category-choice active' : 'category-choice'}
+              onClick={() => onOpenCategory(category.name)}
+              aria-label={`Select ${category.name} category`}
+              aria-haspopup="dialog"
+            >
+              <span className="category-frame">
+                <img
+                  src={category.image}
+                  alt=""
+                  className="category-dish"
+                  style={{ scale: dishScale[category.name] ?? 1 }}
+                  loading="lazy"
+                />
+              </span>
+              {category.name}
+            </button>
+          );
+        })}
+      </div>
+    </section>
   );
 }

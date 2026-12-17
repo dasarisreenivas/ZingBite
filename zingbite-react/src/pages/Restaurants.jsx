@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import axios from 'axios';
 import {
@@ -53,6 +53,7 @@ export default function Restaurants() {
   const [coords, setCoords] = useState(null);
   const [homeCustomerCoords, setHomeCustomerCoords] = useState(null);
   const [appliedPopoverFilters, setAppliedPopoverFilters] = useState([]);
+  const requestSeqRef = useRef(0);
 
   useEffect(() => {
     if (!navigator.geolocation) return undefined;
@@ -70,6 +71,7 @@ export default function Restaurants() {
   }, [searchQuery]);
 
   const fetchRestaurants = useCallback(async () => {
+    const requestSeq = ++requestSeqRef.current;
     setLoading(true);
     setError('');
     try {
@@ -81,15 +83,19 @@ export default function Restaurants() {
       }
       const queryString = params.toString();
       const response = await axios.get(queryString ? `/api/home?${queryString}` : '/api/home');
+      if (requestSeq !== requestSeqRef.current) return;
       const normalized = normalizeRestaurants(response.data);
       setRestaurants(normalized.restaurants);
       setSuggestion(normalized.suggestion);
       setHomeCustomerCoords(getHomeCustomerCoordinates(response.data, coords));
     } catch (fetchError) {
+      if (requestSeq !== requestSeqRef.current) return;
       console.error(fetchError);
       setError('We could not load restaurants right now. Please try again.');
     } finally {
-      setLoading(false);
+      if (requestSeq === requestSeqRef.current) {
+        setLoading(false);
+      }
     }
   }, [coords, debouncedSearchQuery]);
 
@@ -101,7 +107,7 @@ export default function Restaurants() {
     const query = debouncedSearchQuery.trim().toLowerCase();
     return restaurants
       .filter((restaurant) => {
-        const cuisine = (restaurant.cusineType || '').toLowerCase();
+        const cuisine = (restaurant.cusineType || restaurant.cuisineType || restaurant.cuisine || '').toLowerCase();
         const name = (restaurant.restaurantName || '').toLowerCase();
         const matchesCuisine = selectedCuisine === 'All' || cuisine.includes(selectedCuisine.toLowerCase());
         const matchesQuery = !query || cuisine.includes(query) || name.includes(query);

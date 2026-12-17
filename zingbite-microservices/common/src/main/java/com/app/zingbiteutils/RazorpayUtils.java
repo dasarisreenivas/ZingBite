@@ -104,4 +104,20 @@ public class RazorpayUtils {
         captureRequest.put("currency", "INR");
         return getClient().payments.capture(razorpayPaymentId, captureRequest);
     }
+    public static java.util.List<com.razorpay.Payment> fetchOrderPayments(String orderId) throws Exception {
+        return getClient().orders.fetchPayments(orderId);
+    }
+
+    public static String refundPayment(String paymentId, int amount, String receipt) throws Exception {
+        for (com.razorpay.Refund refund : getClient().payments.fetchAllRefunds(paymentId)) {
+            if (receipt.equals(String.valueOf(refund.get("receipt"))) && !"failed".equals(String.valueOf(refund.get("status")))) {
+                return "processed".equals(String.valueOf(refund.get("status"))) ? "REFUNDED" : "REFUND_PENDING";
+            }
+        }
+        JSONObject body = new JSONObject();
+        body.put("amount", amount);
+        body.put("receipt", receipt);
+        com.razorpay.Refund refund = getClient().payments.refund(paymentId, body);
+        return "processed".equals(String.valueOf(refund.get("status"))) ? "REFUNDED" : "REFUND_PENDING";
+    }
 }

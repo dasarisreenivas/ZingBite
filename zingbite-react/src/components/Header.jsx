@@ -15,7 +15,6 @@ import {
   Shield,
   ShoppingCart,
   Sparkles,
-  Store,
   Sun,
   User,
   Utensils,
@@ -25,6 +24,7 @@ import {
 import { AuthContext } from '../context/AuthContext';
 import { useCart } from '../context/CartContext';
 import { useTheme } from '../context/ThemeContext';
+import CustomerNav from './CustomerNav';
 
 const Header = () => {
   const { user, logout } = useContext(AuthContext);
@@ -36,19 +36,21 @@ const Header = () => {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [scrollProgress, setScrollProgress] = useState(0);
   const headerRef = useRef(null);
+  const customerNav = !user || user.role === 'customer';
 
   useEffect(() => {
     if (typeof window === 'undefined' || typeof document === 'undefined') return undefined;
 
     const handleScroll = () => {
       setScrolled(window.scrollY > 10);
+      if (customerNav) return;
       const scrollTop = window.scrollY;
       const docHeight = document.documentElement.scrollHeight - window.innerHeight;
       setScrollProgress(docHeight > 0 ? Math.min((scrollTop / docHeight) * 100, 100) : 0);
     };
     window.addEventListener('scroll', handleScroll, { passive: true });
     return () => window.removeEventListener('scroll', handleScroll);
-  }, []);
+  }, [customerNav]);
 
   useEffect(() => {
     if (!mobileMenuOpen) return undefined;
@@ -121,6 +123,11 @@ const Header = () => {
     }
     return tab === tabId;
   };
+
+  if (customerNav) {
+    return <CustomerNav user={user} count={cart?.itemCount || 0} onLogout={handleLogout}
+      darkMode={darkMode} toggleTheme={toggleTheme} scrolled={scrolled} />;
+  }
 
   return (
     <>

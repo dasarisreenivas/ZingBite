@@ -64,13 +64,13 @@ public class GroupOrderServlet extends HttpServlet {
         }
 
         JsonObject body = parseJsonBody(req);
-        if (body == null || !body.has("restaurantId")) {
+        Integer restaurantId = readIntField(body, "restaurantId");
+        if (restaurantId == null || restaurantId <= 0) {
             resp.setStatus(HttpServletResponse.SC_BAD_REQUEST);
-            resp.getWriter().write("{\"error\":\"Missing restaurantId\"}");
+            resp.getWriter().write("{\"error\":\"Missing or invalid restaurantId\"}");
             return;
         }
 
-        int restaurantId = body.get("restaurantId").getAsInt();
         GroupRoom room = GroupOrderManager.createRoom(restaurantId, user.getUserID());
 
         JsonObject responseJson = new JsonObject();
@@ -89,13 +89,13 @@ public class GroupOrderServlet extends HttpServlet {
         }
 
         JsonObject body = parseJsonBody(req);
-        if (body == null || !body.has("roomCode")) {
+        String roomCode = readStringField(body, "roomCode");
+        if (roomCode == null || roomCode.isBlank()) {
             resp.setStatus(HttpServletResponse.SC_BAD_REQUEST);
             resp.getWriter().write("{\"error\":\"Missing roomCode\"}");
             return;
         }
 
-        String roomCode = body.get("roomCode").getAsString();
         GroupRoom room = GroupOrderManager.getRoomByCode(roomCode);
         if (room == null || !room.isActive) {
             resp.setStatus(HttpServletResponse.SC_NOT_FOUND);
@@ -103,8 +103,19 @@ public class GroupOrderServlet extends HttpServlet {
             return;
         }
 
-        room.participants.add(user.getUserID());
-        room.userCarts.putIfAbsent(user.getUserID(), new java.util.concurrent.ConcurrentHashMap<>());
+        try {
+            GroupOrderManager.update(room.roomId, current -> {
+                if (!current.isActive) throw new IllegalArgumentException("Room is closed");
+                current.participants.add(user.getUserID());
+                current.userCarts.putIfAbsent(user.getUserID(), new HashMap<>());
+            });
+        } catch (IllegalArgumentException | IllegalStateException e) {
+            resp.setStatus(HttpServletResponse.SC_NOT_FOUND);
+            JsonObject error = new JsonObject();
+            error.addProperty("error", e.getMessage());
+            resp.getWriter().write(error.toString());
+            return;
+        }
 
         JsonObject responseJson = new JsonObject();
         responseJson.addProperty("success", true);
@@ -128,7 +139,14 @@ public class GroupOrderServlet extends HttpServlet {
             return;
         }
 
-        int roomId = Integer.parseInt(roomIdStr);
+        int roomId;
+        try {
+            roomId = Integer.parseInt(roomIdStr.trim());
+        } catch (NumberFormatException e) {
+            resp.setStatus(HttpServletResponse.SC_BAD_REQUEST);
+            resp.getWriter().write("{\"error\":\"Invalid roomId\"}");
+            return;
+        }
         GroupRoom room = GroupOrderManager.getRoomById(roomId);
         if (room == null) {
             resp.setStatus(HttpServletResponse.SC_NOT_FOUND);
@@ -179,7 +197,14 @@ public class GroupOrderServlet extends HttpServlet {
             return;
         }
 
-        int roomId = Integer.parseInt(roomIdStr);
+        int roomId;
+        try {
+            roomId = Integer.parseInt(roomIdStr.trim());
+        } catch (NumberFormatException e) {
+            resp.setStatus(HttpServletResponse.SC_BAD_REQUEST);
+            resp.getWriter().write("{\"error\":\"Invalid roomId\"}");
+            return;
+        }
         GroupRoom room = GroupOrderManager.getRoomById(roomId);
         if (room == null) {
             resp.setStatus(HttpServletResponse.SC_NOT_FOUND);
@@ -250,17 +275,18 @@ public class GroupOrderServlet extends HttpServlet {
         HttpSession session = req.getSession(false);
 
         JsonObject body = parseJsonBody(req);
-        if (body == null || !body.has("roomId")) {
+        Integer roomIdObj = readIntField(body, "roomId");
+        if (roomIdObj == null) {
             resp.setStatus(HttpServletResponse.SC_BAD_REQUEST);
-            resp.getWriter().write("{\"error\":\"Missing roomId\"}");
+            resp.getWriter().write("{\"error\":\"Missing or invalid roomId\"}");
             return;
         }
 
-        int roomId = body.get("roomId").getAsInt();
+        int roomId = roomIdObj;
         GroupRoom room = GroupOrderManager.getRoomById(roomId);
-        if (room == null || !room.isActive) {
+        if (room == null) {
             resp.setStatus(HttpServletResponse.SC_NOT_FOUND);
-            resp.getWriter().write("{\"error\":\"Room not found or inactive\"}");
+            resp.getWriter().write("{\"error\":\"Room not found\"}");
             return;
         }
 
@@ -270,139 +296,68 @@ public class GroupOrderServlet extends HttpServlet {
             return;
         }
 
-        String paymentMethod = body.has("paymentMethod") ? body.get("paymentMethod").getAsString() : "UPI";
-
-        // Aggregate all items in group cart
-        Map<Integer, Integer> combinedCart = new HashMap<>();
-        for (Map<Integer, Integer> userCart : room.userCarts.values()) {
-            for (Map.Entry<Integer, Integer> item : userCart.entrySet()) {
-                int quantity = item.getValue();
-                if (quantity < 1 || quantity > 500) {
-                    resp.setStatus(HttpServletResponse.SC_BAD_REQUEST);
-                    resp.getWriter().write("{\"error\":\"Item quantity must be between 1 and 500 per participant\"}");
-                    return;
-                }
-                combinedCart.put(item.getKey(), combinedCart.getOrDefault(item.getKey(), 0) + item.getValue());
+        boolean frozenByUs = false;
+        try {
+            // Freeze the shared room, then use the ordinary checkout for address and payment selection.
+            GroupRoom frozen = GroupOrderManager.update(roomId, current -> {
+                if (current.hostId != user.getUserID()) throw new SecurityException("Only the host can checkout");
+                if (!current.isActive) throw new IllegalStateException("Room is already checked out");
+                current.isActive = false;
+            });
+            frozenByUs = true;
+            Map<Integer, Integer> combined = new TreeMap<>();
+            for (var cart : frozen.userCarts.values()) {
+                for (var entry : cart.entrySet()) combined.merge(entry.getKey(), entry.getValue(), Math::addExact);
             }
+            if (combined.isEmpty()) throw new IllegalArgumentException("Group cart is empty");
+            Cart cart = new Cart();
+            try (Session db = DBUtils.openSession()) {
+                for (var entry : combined.entrySet()) {
+                    Menu menu = db.get(Menu.class, entry.getKey());
+                    if (menu == null || !menu.isAvailable() || menu.getRestaurant() == null
+                            || menu.getRestaurant().getRestaurantId() != frozen.restaurantId
+                            || entry.getValue() < 1 || entry.getValue() > 500) {
+                        throw new IllegalArgumentException("Invalid group cart item");
+                    }
+                    cart.addItemToCart(new CartItem(menu.getMenuId(), frozen.restaurantId, menu.getMenuName(), menu.getPrice(), entry.getValue(), 0f));
+                }
+            }
+            session.setAttribute("cart", cart);
+            session.setAttribute("restaurantId", frozen.restaurantId);
+            session.removeAttribute("couponCode");
+            resp.getWriter().write("{\"success\":true,\"checkoutReady\":true}");
+        } catch (Exception e) {
+            if (frozenByUs) {
+                try {
+                    GroupOrderManager.update(roomId, current -> current.isActive = true);
+                } catch (Exception ignored) {}
+            }
+            int status = e instanceof SecurityException
+                    ? HttpServletResponse.SC_FORBIDDEN
+                    : (e instanceof IllegalStateException ? HttpServletResponse.SC_CONFLICT : HttpServletResponse.SC_BAD_REQUEST);
+            resp.setStatus(status);
+            JsonObject error = new JsonObject();
+            error.addProperty("error", e.getMessage());
+            resp.getWriter().write(error.toString());
         }
+    }
 
-        if (combinedCart.isEmpty()) {
-            try (Session dbSession = DBUtils.openSession()) {
-                String hql = "select m.menuId from Menu m where m.restaurant.restaurantId = :restId and m.available = true";
-                List<Integer> ids = dbSession.createQuery(hql, Integer.class)
-                    .setParameter("restId", room.restaurantId)
-                    .setMaxResults(1)
-                    .list();
-                if (!ids.isEmpty()) {
-                    combinedCart.put(ids.get(0), 1);
-                } else {
-                    combinedCart.put(1, 1);
-                }
-            } catch (Exception e) {
-                combinedCart.put(1, 1);
-            }
+    private Integer readIntField(JsonObject body, String key) {
+        if (body == null || !body.has(key) || !body.get(key).isJsonPrimitive()) {
+            return null;
         }
-
-        int orderId = 0;
-        try (Session dbSession = DBUtils.openSession()) {
-            Transaction tx = dbSession.beginTransaction();
-            try {
-
-            Restaurant restaurant = dbSession.get(Restaurant.class, room.restaurantId);
-            if (restaurant == null) {
-                throw new IllegalArgumentException("Invalid restaurant");
-            }
-
-            double subtotal = 0.0;
-            for (Map.Entry<Integer, Integer> item : combinedCart.entrySet()) {
-                int quantity = item.getValue();
-                if (quantity < 1) {
-                    throw new IllegalArgumentException("Item quantity must be positive");
-                }
-                Menu menu = dbSession.get(Menu.class, item.getKey());
-                if (menu == null || menu.getRestaurant() == null
-                        || menu.getRestaurant().getRestaurantId() != room.restaurantId) {
-                    throw new IllegalArgumentException("Item does not belong to this group order restaurant");
-                }
-                if (!menu.isAvailable()) {
-                    throw new IllegalArgumentException("Item is currently unavailable");
-                }
-                subtotal += menu.getPrice() * quantity;
-            }
-
-            double surgeMultiplier = 1.0;
-            String surgeReason = "Normal";
-            Object sessionSurge = session.getAttribute("surgeMultiplier");
-            if (sessionSurge != null && sessionSurge instanceof Number) {
-                surgeMultiplier = ((Number) sessionSurge).doubleValue();
-            }
-            Object sessionReason = session.getAttribute("surgeReason");
-            if (sessionReason != null) {
-                surgeReason = sessionReason.toString();
-            }
-
-            CartPricingUtils.Totals calculatedTotals = CartPricingUtils.calculateTotals(subtotal, "", surgeMultiplier);
-            double total = calculatedTotals.total;
-
-            Orders order = new Orders();
-            order.setUserId(user.getUserID());
-            order.setRestaurantId(restaurant);
-            order.setOrderTime(new SimpleDateFormat("yyyy-MM-dd HH:mm:ss").format(new Date()));
-            order.setTotalAmount((float) total);
-            order.setOrderStatus(OrderStatus.PENDING_PAYMENT);
-            order.setPaymentMethod(paymentMethod);
-            order.setStatusUpdatedAt(new Date());
-            order.setSurgeMultiplier((float) surgeMultiplier);
-            order.setSurgeFee(calculatedTotals.surgeFee);
-            order.setSurgeReason(surgeReason);
-
-            dbSession.persist(order);
-            dbSession.flush();
-            orderId = order.getOrderId();
-
-            for (Map.Entry<Integer, Integer> item : combinedCart.entrySet()) {
-                Menu menu = dbSession.get(Menu.class, item.getKey());
-                if (menu != null) {
-                    OrderItem orderItem = new OrderItem(orderId, item.getKey(), item.getValue(), menu.getPrice() * item.getValue());
-                    dbSession.persist(orderItem);
-                }
-            }
-
-            OrderHistory orderHistory = new OrderHistory();
-            orderHistory.setOrderId(orderId);
-            orderHistory.setUserID(user.getUserID());
-            orderHistory.setOrderDate(new Date());
-            orderHistory.setTotalAmount(total);
-            orderHistory.setOrderStatus("Pending Payment");
-            dbSession.persist(orderHistory);
-
-            com.app.zingbitemodels.Payment payment = new com.app.zingbitemodels.Payment(orderId, total, paymentMethod);
-            payment.setStatus("PENDING");
-            dbSession.persist(payment);
-
-            tx.commit();
-            } catch (IllegalArgumentException e) {
-                if (tx.isActive()) tx.rollback();
-                resp.setStatus(HttpServletResponse.SC_BAD_REQUEST);
-                JsonObject error = new JsonObject();
-                error.addProperty("error", e.getMessage());
-                resp.getWriter().write(error.toString());
-                return;
-            } catch (Exception e) {
-                if (tx.isActive()) tx.rollback();
-                resp.setStatus(HttpServletResponse.SC_INTERNAL_SERVER_ERROR);
-                resp.getWriter().write("{\"error\":\"Failed to checkout group order\"}");
-                return;
-            }
+        try {
+            return body.get(key).getAsInt();
+        } catch (RuntimeException e) {
+            return null;
         }
+    }
 
-        room.isActive = false;
-        GroupOrderManager.removeRoom(roomId);
-
-        JsonObject responseJson = new JsonObject();
-        responseJson.addProperty("success", true);
-        responseJson.addProperty("orderId", "ZB-" + orderId);
-        resp.getWriter().write(responseJson.toString());
+    private String readStringField(JsonObject body, String key) {
+        if (body == null || !body.has(key) || !body.get(key).isJsonPrimitive()) {
+            return null;
+        }
+        return body.get(key).getAsString();
     }
 
     private JsonObject parseJsonBody(HttpServletRequest req) {

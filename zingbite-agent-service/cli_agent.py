@@ -43,19 +43,28 @@ def run_cli_agent():
         print(json.dumps({"status": "error", "message": f"Invalid JSON input: {str(e)}"}))
         return
 
-    message = data.get("message", "").strip()
-    session_id = data.get("sessionId") or "default_session"
+    if not isinstance(data, dict):
+        print(json.dumps({"status": "error", "message": "Invalid JSON input: expected object"}))
+        return
+
+    raw_message = data.get("message")
+    message = raw_message.strip() if isinstance(raw_message, str) else ""
+    session_id = str(data.get("sessionId") or "default_session")
     
     if not message:
         print(json.dumps({"status": "error", "message": "Missing 'message' parameter"}))
         return
 
     # Parse context
-    context_data = data.get("context") or {}
+    context_data = data.get("context")
+    if not isinstance(context_data, dict):
+        context_data = {}
     user_id = context_data.get("userId")
     role = context_data.get("role", "customer")
     active_page = context_data.get("activePage")
-    cart_items = context_data.get("cartItems") or []
+    cart_items = context_data.get("cartItems")
+    if not isinstance(cart_items, list):
+        cart_items = []
 
     config = AgentConfig()
     

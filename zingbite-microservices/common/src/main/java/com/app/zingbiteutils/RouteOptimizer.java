@@ -126,7 +126,8 @@ public class RouteOptimizer {
         List<GraphNode> nodesList = getNodes(latOffset, lonOffset);
         GraphNode startNode = findClosestNode(startLat, startLon, nodesList);
         GraphNode endNode = findClosestNode(endLat, endLon, nodesList);
-        return findShortestPath(startNode, endNode, nodesList);
+        RouteResult result = findShortestPath(startNode, endNode, nodesList, endLat, endLon);
+        return result;
     }
 
     // Overload used by the servlet (String identifiers).
@@ -134,16 +135,25 @@ public class RouteOptimizer {
         // Resolve nodes by name (fallback to first if not found)
         GraphNode start = NODES.stream().filter(n -> n.name.equalsIgnoreCase(startNodeName)).findFirst().orElse(NODES.get(0));
         GraphNode end = NODES.stream().filter(n -> n.name.equalsIgnoreCase(endNodeName)).findFirst().orElse(NODES.get(NODES.size() - 1));
-        RouteResult result = findShortestPath(start, end, NODES);
+        RouteResult result = findShortestPath(start, end, NODES, end.latitude, end.longitude);
         List<String> names = new ArrayList<>();
         for (int nodeId : result.pathNodeIds) {
-            GraphNode node = NODES.get(nodeId);
-            names.add(node.name);
+            GraphNode node = getNodeById(nodeId, NODES);
+            if (node != null) {
+                names.add(node.name);
+            }
         }
         return names;
     }
 
-    private static RouteResult findShortestPath(GraphNode startNode, GraphNode endNode, List<GraphNode> nodesList) {
+    private static RouteResult findShortestPath(GraphNode startNode, GraphNode endNode, List<GraphNode> nodesList, double targetLat, double targetLon) {
+        if (startNode == null || endNode == null) {
+            RouteResult empty = new RouteResult();
+            empty.pathNodeIds = Collections.emptyList();
+            empty.directions = Collections.emptyList();
+            empty.fallbackUsed = true;
+            return empty;
+        }
         Map<Integer, Double> dists = new HashMap<>();
         Map<Integer, GraphEdge> prevEdge = new HashMap<>();
         PriorityQueue<int[]> pq = new PriorityQueue<>(Comparator.comparingDouble(a -> dists.getOrDefault(a[0], Double.MAX_VALUE)));
@@ -154,7 +164,8 @@ public class RouteOptimizer {
         pq.add(new int[]{startNode.id});
         while (!pq.isEmpty()) {
             int currentId = pq.poll()[0];
-            GraphNode current = nodesList.get(currentId);
+            GraphNode current = getNodeById(currentId, nodesList);
+            if (current == null) continue;
             if (current.id == endNode.id) break;
             for (GraphEdge edge : EDGES.values()) {
                 GraphNode neighbor = edge.nodeAId == current.id ? getNodeById(edge.nodeBId, nodesList) : (edge.nodeBId == current.id ? getNodeById(edge.nodeAId, nodesList) : null);
@@ -211,7 +222,7 @@ public class RouteOptimizer {
             prev = node;
         }
         // final leg to destination
-        double endLegDist = GeoUtils.haversine(endNode.latitude, endNode.longitude, endNode.latitude, endNode.longitude);
+        double endLegDist = GeoUtils.haversine(endNode.latitude, endNode.longitude, targetLat, targetLon);
         result.directions.add("Turn off near " + endNode.name + " and arrive at destination (" + String.format("%.2f", endLegDist) + " km)");
         totalD += endLegDist;
         totalTime += (endLegDist / 25.0) * 60.0;

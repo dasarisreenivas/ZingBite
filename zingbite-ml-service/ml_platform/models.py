@@ -245,11 +245,10 @@ class MlPredictor:
             candidates = [item for item in candidates if _optional_int(item.get('restaurantId')) == restaurant_id]
         candidates = candidates or artifact['menuRecords']
 
-        cart_ids = {
-            str(_optional_int(item.get('menuId') or item.get('id')))
-            for item in payload.get('cartItems', [])
-            if _optional_int(item.get('menuId') or item.get('id')) is not None
-        }
+        cart_items = payload.get('cartItems')
+        if not isinstance(cart_items, list):
+            cart_items = []
+        cart_ids = _cart_item_ids(cart_items)
         popularity = artifact.get('popularity', {})
         cooccurrence = artifact.get('cooccurrence', {})
         max_pop = max(popularity.values(), default=1)
@@ -275,27 +274,34 @@ class MlPredictor:
 
     def _predict_search_rank(self, artifact: dict[str, Any], payload: dict[str, Any]) -> dict[str, Any]:
         query = str(payload.get('query', '')).strip()
-        candidates = _candidate_records(payload, artifact['menuRecords'])
+        payload_candidates = payload.get('candidateItems') or payload.get('items') or payload.get('menuItems')
+        using_payload_candidates = isinstance(payload_candidates, list) and len(payload_candidates) > 0
+        candidates = [c for c in payload_candidates if isinstance(c, dict)] if using_payload_candidates else list(artifact['menuRecords'])
         if not candidates:
-            candidates = artifact['menuRecords']
+            candidates = list(artifact['menuRecords'])
 
         vectorizer = artifact['vectorizer']
-        matrix = artifact['contentMatrix']
-        candidate_ids = {str(_optional_int(item.get('menuId') or item.get('menu_id'))) for item in candidates}
-        indexed = [
-            idx for idx, item in enumerate(artifact['menuRecords'])
-            if str(_optional_int(item.get('menuId') or item.get('menu_id'))) in candidate_ids
-        ]
-        if query and indexed:
-            similarities = cosine_similarity(vectorizer.transform([query]), matrix[indexed]).ravel()
+        if query and candidates:
+            if using_payload_candidates:
+                candidate_texts = [
+                    ' '.join([
+                        str(item.get('menuName') or item.get('menu_name') or item.get('name') or ''),
+                        str(item.get('description') or ''),
+                        str(item.get('cuisineType') or item.get('cuisine_type') or ''),
+                    ])
+                    for item in candidates
+                ]
+                candidate_matrix = vectorizer.transform(candidate_texts)
+            else:
+                candidate_matrix = artifact['contentMatrix']
+            similarities = cosine_similarity(vectorizer.transform([query]), candidate_matrix).ravel()
         else:
-            similarities = np.zeros(len(indexed))
+            similarities = np.zeros(len(candidates))
 
         popularity = artifact.get('popularity', {})
         max_pop = max(popularity.values(), default=1)
         results = []
-        for local_idx, score in zip(indexed, similarities):
-            item = artifact['menuRecords'][local_idx]
+        for item, score in zip(candidates, similarities):
             normalized = _normalize_menu_record(item)
             item_id = str(normalized['menuId'])
             lexical = _lexical_score(query, normalized.get('menuName', ''), normalized.get('description', ''))
@@ -307,12 +313,9 @@ class MlPredictor:
         return {'items': results[:_limit(payload, 12)], 'query': query}
 
     def _predict_cart_optimizer(self, artifact: dict[str, Any], payload: dict[str, Any]) -> dict[str, Any]:
-        cart_items = payload.get('cartItems', [])
-        cart_ids = {
-            str(_optional_int(item.get('menuId') or item.get('id')))
-            for item in cart_items
-            if _optional_int(item.get('menuId') or item.get('id')) is not None
-        }
+        raw_cart_items = payload.get('cartItems')
+        cart_items = [item for item in raw_cart_items if isinstance(item, dict)] if isinstance(raw_cart_items, list) else []
+        cart_ids = _cart_item_ids(raw_cart_items if isinstance(raw_cart_items, list) else [])
         suggestion_scores: Counter[str] = Counter()
         for cart_id in cart_ids:
             for item_id, count in artifact.get('cooccurrence', {}).get(cart_id, []):
@@ -321,7 +324,9 @@ class MlPredictor:
 
         suggestions = []
         for item_id, score in suggestion_scores.most_common(5):
-            record = artifact.get('menuLookup', {}).get(str(item_id), {})
+            record = artifact.get('menuLookup', {}).get(str(item_id))
+            if not record:
+                continue
             normalized = _normalize_menu_record(record)
             normalized['score'] = int(score)
             normalized['reason'] = 'frequently bought with items already in the cart'
@@ -346,12 +351,12 @@ class MlPredictor:
         rows = []
         for item in candidates:
             rows.append({
-                'restaurant_id': _optional_int(item.get('restaurantId')) or restaurant_id,
-                'menu_id': _optional_int(item.get('menuId')) or 0,
+                'restaurant_id': _optional_int(item.get('restaurantId') or item.get('restaurant_id')) or restaurant_id,
+                'menu_id': _optional_int(item.get('menuId') or item.get('menu_id')) or 0,
                 'day_of_week': now.weekday(),
-                'hour': int(payload.get('hour', 19)),
+                'hour': _optional_int(payload.get('hour')) if _optional_int(payload.get('hour')) is not None else 19,
                 'is_weekend': 1 if now.weekday() >= 5 else 0,
-                'surge_multiplier': float(payload.get('surgeMultiplier', 1.0)),
+                'surge_multiplier': _finite_float(payload.get('surgeMultiplier'), 1.0),
             })
         if not rows:
             rows.append({'restaurant_id': restaurant_id, 'menu_id': 0, 'day_of_week': now.weekday(), 'hour': 19, 'is_weekend': 0, 'surge_multiplier': 1.0})
@@ -371,11 +376,13 @@ class MlPredictor:
         return {'forecasts': forecasts}
 
     def _predict_eta(self, artifact: dict[str, Any], payload: dict[str, Any]) -> dict[str, Any]:
+        raw_distance = payload.get('distance', payload.get('distanceKm'))
+        raw_prep_time = payload.get('prepTime', payload.get('prep_time'))
         row = {
-            'distance': float(payload.get('distance', payload.get('distanceKm', 4.0))),
-            'traffic_level': str(payload.get('trafficLevel', payload.get('traffic_level', 'Moderate'))),
-            'weather': str(payload.get('weather', 'Sunny')),
-            'prep_time': float(payload.get('prepTime', payload.get('prep_time', 15))),
+            'distance': max(0.0, _finite_float(raw_distance, 4.0)),
+            'traffic_level': str(payload.get('trafficLevel') or payload.get('traffic_level') or 'Moderate'),
+            'weather': str(payload.get('weather') or 'Sunny'),
+            'prep_time': max(0.0, _finite_float(raw_prep_time, 15.0)),
             'is_high_rise': int(bool(payload.get('isHighRise', payload.get('is_high_rise', False)))),
         }
         frame = pd.DataFrame([row])
@@ -575,7 +582,8 @@ def _demand_training_frame(frames: dict[str, Any]) -> pd.DataFrame:
     orders = orders.rename(columns={'orderId': 'order_id', 'restaurantId': 'restaurant_id'})
     items = items.rename(columns={'orderId': 'order_id', 'menuId': 'menu_id'})
     merged = items.merge(orders, on='order_id', how='left')
-    order_time = pd.to_datetime(merged.get('order_time'), errors='coerce')
+    order_time_col = merged['order_time'] if 'order_time' in merged.columns else pd.Series([None] * len(merged), index=merged.index)
+    order_time = pd.to_datetime(order_time_col, errors='coerce')
     merged['day_of_week'] = order_time.dt.dayofweek.fillna(2).astype(int)
     merged['hour'] = order_time.dt.hour.fillna(19).astype(int)
     merged['is_weekend'] = (merged['day_of_week'] >= 5).astype(int)
@@ -599,15 +607,21 @@ def _fraud_features(frames: dict[str, Any]) -> pd.DataFrame:
 
     users = users.rename(columns={'userid': 'user_id'})
     now = pd.Timestamp.now(tz='UTC').tz_localize(None)
-    created = pd.to_datetime(users.get('created_on'), errors='coerce').dt.tz_localize(None)
+    created_col = users['created_on'] if 'created_on' in users.columns else pd.Series([None] * len(users), index=users.index)
+    created = pd.to_datetime(created_col, errors='coerce').dt.tz_localize(None)
     account_age = (now - created.fillna(now)).dt.days.clip(lower=0)
-    address_counts = users.get('address', pd.Series([''] * len(users))).fillna('').map(users.get('address', pd.Series()).fillna('').value_counts()).fillna(1)
-    coords = (
-        users.get('latitude', pd.Series([0] * len(users))).round(3).astype(str)
-        + ','
-        + users.get('longitude', pd.Series([0] * len(users))).round(3).astype(str)
-    )
-    coord_counts = coords.map(coords.value_counts()).fillna(1)
+    raw_addresses = (users['address'] if 'address' in users.columns else pd.Series([''] * len(users), index=users.index)).fillna('').astype(str).str.strip()
+    non_empty_addr = raw_addresses[raw_addresses != '']
+    addr_freq = non_empty_addr.value_counts()
+    address_counts = raw_addresses.map(addr_freq).fillna(1)
+
+    lat_series = pd.to_numeric(users['latitude'], errors='coerce') if 'latitude' in users.columns else pd.Series([np.nan] * len(users), index=users.index)
+    lon_series = pd.to_numeric(users['longitude'], errors='coerce') if 'longitude' in users.columns else pd.Series([np.nan] * len(users), index=users.index)
+    valid_coords = lat_series.notna() & lon_series.notna()
+    coords = pd.Series([''] * len(users), index=users.index)
+    coords.loc[valid_coords] = lat_series.loc[valid_coords].round(3).astype(str) + ',' + lon_series.loc[valid_coords].round(3).astype(str)
+    coord_freq = coords[valid_coords].value_counts()
+    coord_counts = coords.map(coord_freq).fillna(1)
     order_counts = orders.groupby('user_id').size() if not orders.empty and 'user_id' in orders.columns else pd.Series(dtype=int)
     review_counts = reviews.groupby('user_id').size() if not reviews.empty and 'user_id' in reviews.columns else pd.Series(dtype=int)
     ip_counts = analytics.groupby('user_id')['ip_address'].nunique() if not analytics.empty and {'user_id', 'ip_address'}.issubset(analytics.columns) else pd.Series(dtype=int)
@@ -649,7 +663,8 @@ def _nlp_training_rows(frames: dict[str, Any]) -> list[dict[str, str]]:
     reviews = _frame(frames, 'reviews')
     if not reviews.empty and 'review_text' in reviews.columns:
         for _, review in reviews.head(500).iterrows():
-            rating = int(review.get('rating') or 3)
+            raw_rating = review.get('rating')
+            rating = int(raw_rating) if pd.notna(raw_rating) else 3
             rows.append({
                 'text': str(review.get('review_text') or ''),
                 'intent': 'review_praise' if rating >= 4 else 'support_ticket',
@@ -690,11 +705,33 @@ def _limit(payload: dict[str, Any], default: int) -> int:
 
 def _optional_int(value: Any) -> int | None:
     try:
-        if value is None or value == '':
+        if value is None or value == '' or isinstance(value, bool):
             return None
         return int(value)
     except (TypeError, ValueError):
         return None
+
+
+def _finite_float(value: Any, default: float) -> float:
+    try:
+        if value is None or isinstance(value, bool):
+            return default
+        number = float(value)
+        return number if math.isfinite(number) else default
+    except (TypeError, ValueError):
+        return default
+
+
+def _cart_item_ids(cart_items: list[Any]) -> set[str]:
+    ids: set[str] = set()
+    for item in cart_items:
+        if isinstance(item, dict):
+            item_id = _optional_int(item.get('menuId') or item.get('id'))
+        else:
+            item_id = _optional_int(item)
+        if item_id is not None:
+            ids.add(str(item_id))
+    return ids
 
 
 def _tokens(text: str) -> list[str]:
@@ -714,9 +751,11 @@ def _combo_rule(cart_items: list[dict[str, Any]]) -> tuple[str | None, float]:
     fries = drinks = 0
     fries_price = drinks_price = 0.0
     for item in cart_items:
+        if not isinstance(item, dict):
+            continue
         name = str(item.get('name') or item.get('menuName') or '').lower()
-        qty = int(item.get('quantity') or 1)
-        price = float(item.get('price') or 0)
+        qty = max(1, _optional_int(item.get('quantity')) or 1)
+        price = max(0.0, _finite_float(item.get('price'), 0.0))
         if 'fries' in name:
             fries += qty
             fries_price = price

@@ -1,6 +1,7 @@
 from tools.base import AgentTool, ToolResult
 from agent.context import AgentContext
 from sqlalchemy import create_engine, text
+import math
 import pandas as pd
 import os
 
@@ -43,15 +44,21 @@ class FraudScanTool(AgentTool):
         for u in users:
             lat = u.get("latitude")
             lng = u.get("longitude")
-            addr = u.get("ADDRESS")
-            if lat and lng:
-                key = f"{round(lat, 3)},{round(lng, 3)}"
+            if (
+                lat is not None
+                and lng is not None
+                and pd.notna(lat)
+                and pd.notna(lng)
+                and math.isfinite(float(lat))
+                and math.isfinite(float(lng))
+            ):
+                key = f"{round(float(lat), 3)},{round(float(lng), 3)}"
                 coords_map.setdefault(key, []).append(u)
 
         for coord, matched_users in coords_map.items():
             if len(matched_users) >= 2:
-                user_ids = [mu["userid"] for mu in matched_users]
-                names = [mu["USERNAME"] for mu in matched_users]
+                user_ids = [mu.get("userid") if mu.get("userid") is not None else mu.get("USERID") for mu in matched_users]
+                names = [str(mu.get("USERNAME") or mu.get("username") or f"User#{uid}") for mu, uid in zip(matched_users, user_ids)]
                 threat = "CRITICAL" if len(matched_users) >= 4 else "SUSPICIOUS"
                 clusters.append({
                     "threatLevel": threat,

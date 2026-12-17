@@ -1,0 +1,199 @@
+.zb-header, .zb-dock {
+  --nav-red: #bc1936;
+  background: var(--bg-card);
+  color: var(--text-primary);
+  z-index: 1000;
+  font: 400 14px/1.3 'Inter', sans-serif;
+}
+:is([data-theme="dark"], .dark) :is(.zb-header, .zb-dock) { --nav-red: #ff8093; }
+.zb-header {
+  position: sticky;
+  top: 0;
+  padding-top: env(safe-area-inset-top);
+  border-bottom: 1px solid var(--border-light);
+}
+.zb-header.is-scrolled { box-shadow: 0 5px 20px #170e1510; }
+.zb-top {
+  width: min(100%, 1440px);
+  padding: 0 clamp(16px, 3vw, 48px);
+  min-height: 80px;
+  margin: auto;
+  display: flex;
+  align-items: center;
+  gap: 20px;
+}
+:is(.zb-top, .zb-dock) :is(a, button, summary) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  gap: 7px;
+  color: inherit;
+  font: inherit;
+  border: none;
+  background: transparent;
+  padding: 0;
+  cursor: pointer;
+  transition: none;
+  text-decoration: none;
+  white-space: nowrap;
+}
+:is(.zb-top, .zb-dock) svg { width: 20px; height: 20px; flex-shrink: 0; stroke-width: 1.9; }
+:is(.zb-top, .zb-dock) :is(a, button, summary):is(:hover, [aria-current]) { color: var(--nav-red); }
+:is(.zb-top, .zb-dock) :is(a, button, summary):focus-visible { outline: 2px solid var(--nav-red); outline-offset: 2px; }
+.zb-top .zb-brand { min-width: 44px; }
+.zb-top .zb-brand svg { width: 40px; height: 40px; padding: 8px; border-radius: 50%; background: #cb1939; color: white; }
+.zb-place svg:first-child, .zb-search svg { color: var(--nav-red); }
+.zb-top .zb-place { min-width: 0; max-width: 17%; justify-content: flex-start; }
+.zb-place span { min-width: 0; }
+.zb-place small { display: block; font-size: 11px; color: var(--text-secondary); }
+.zb-place span span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.zb-place svg:last-child, .zb-account summary svg:last-child { width: 14px; }
+.zb-search {
+  overflow: hidden;
+  flex: 1 1 0;
+  max-width: 620px;
+  margin-inline: auto;
+  display: flex;
+  align-items: center;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-medium);
+  border-radius: 24px;
+  min-width: 0;
+}
+.zb-search label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding-left: 16px;
+  min-width: 0;
+  flex: 1;
+  cursor: text;
+}
+.zb-search label svg { color: var(--text-secondary); }
+.zb-search:focus-within label svg { color: var(--nav-red); }
+.zb-search:focus-within { border-color: var(--nav-red); box-shadow: 0 0 0 3px var(--brand-tint-soft); }
+.zb-top .zb-search input:focus { box-shadow: none !important; }
+.zb-search button { width: 44px; flex: none; }
+.zb-search button svg { width: 34px; height: 34px; padding: 7px; border-radius: 50%; color: white; background: #bc1936; }
+.zb-search button:focus-visible { outline-offset: -4px; border-radius: 50%; }
+.zb-search:has(input:placeholder-shown) button { display: none; }
+.zb-search input {
+  appearance: none;
+  border-radius: 0;
+  background: transparent;
+  color: inherit;
+  flex: 1;
+  min-width: 0;
+  height: 44px;
+  border: none;
+  padding: 0 12px 0 0;
+  font: 400 clamp(14px, 1.15vw, 16px) 'Inter', sans-serif;
+  outline: none;
+  box-shadow: none;
+}
+.zb-search input::placeholder { color: var(--text-secondary); }
+.zb-links { display: flex; gap: 22px; }
+.zb-account { position: relative; }
+.zb-account summary { list-style: none; min-width: 44px; }
+.zb-account summary svg:first-child { width: 34px; height: 34px; padding: 7px; background: var(--brand-tint-soft); color: var(--nav-red); border-radius: 50%; }
+.zb-account summary::-webkit-details-marker { display: none; }
+.zb-popover {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  z-index: 1;
+  padding: 8px;
+  min-width: 212px;
+  max-height: 70vh;
+  max-height: min(70dvh, calc(100dvh - 76px - env(safe-area-inset-top)));
+  overflow: auto;
+  background: var(--bg-card);
+  border: 1px solid var(--border-light);
+  box-shadow: 0 12px 40px #14081825;
+  border-radius: 16px;
+}
+.zb-popover :is(a, button) { width: 100%; justify-content: start; padding: 0 12px; gap: 12px; border-radius: 10px; }
+.zb-count {
+  border-radius: 18px;
+  background: #bc1936;
+  padding: 3px 6px;
+  font-size: 11px;
+  color: white;
+}
+.zb-top .zb-back { margin-left: auto; }
+.zb-dock { display: none; }
+#offers { scroll-margin-top: 96px; }
+@media (max-width: 1199.98px) {
+  .zb-top { min-height: 72px; gap: 14px; padding: 0 20px; }
+  .zb-links a[href$="/help-faq"] { display: none; }
+}
+@media (max-width: 991.98px) {
+  .zb-top { min-height: 64px; gap: 6px 16px; padding-block: 8px; }
+  .zb-browse {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto auto;
+    grid-template-areas: "brand place links account" "search search search search";
+  }
+  .zb-brand { grid-area: brand; }
+  .zb-top .zb-place { grid-area: place; max-width: 100%; justify-self: start; }
+  .zb-links { grid-area: links; }
+  .zb-links a[href$="/help-faq"] { display: inline-flex; }
+  .zb-account { grid-area: account; }
+  .zb-search { grid-area: search; width: 100%; max-width: none; }
+  .zb-account summary span { display: none; }
+  .zb-search input { font-size: 16px; }
+  #offers { scroll-margin-top: 126px; }
+}
+@media (max-width: 767.98px) {
+  .zb-top { gap: 4px 10px; padding-inline: 14px; }
+  .zb-browse {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-areas: "brand place account" "search search search";
+  }
+  .zb-links, .zb-account summary svg:last-child { display: none; }
+  .zb-dock {
+    position: fixed;
+    inset: auto 0 0;
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    padding: 6px 4px calc(6px + env(safe-area-inset-bottom));
+    border-top: 1px solid var(--border-light);
+    box-shadow: 0 -6px 20px #10091208;
+  }
+  .zb-dock a { position: relative; min-height: 52px; flex-direction: column; gap: 4px; font-size: 11px; }
+  .zb-dock .zb-count { position: absolute; top: 0; left: 54%; padding: 1px 4px; }
+  .zb-dock ~ footer { margin-bottom: calc(65px + env(safe-area-inset-bottom)); }
+  .zb-dock ~ .zingbot-root {
+    bottom: calc(80px + env(safe-area-inset-bottom));
+    pointer-events: none;
+  }
+  .zb-dock ~ .zingbot-root :is(.zingbot-panel, .zingbot-fab) {
+    pointer-events: auto;
+    max-height: calc(100dvh - 100px - env(safe-area-inset-bottom));
+  }
+  .zb-dock ~ .app-main .cart-bar-popup { bottom: calc(65px + env(safe-area-inset-bottom)); }
+}
+@media (max-width: 991.98px) and (max-height: 500px) and (min-width: 600px) {
+  .zb-top { padding-block: 4px; gap: 10px; min-height: 56px; }
+  .zb-browse {
+    grid-template-columns: auto minmax(0, 1fr) minmax(240px, 2fr) auto auto;
+    grid-template-areas: "brand place search links account";
+  }
+  .zb-links a[href$="/help-faq"] { display: none; }
+  .zb-links { gap: 12px; }
+  .zb-search input::placeholder { font-size: 13px; }
+  #offers { scroll-margin-top: 68px; }
+}
+@media (max-height: 500px) {
+  .zb-popover { max-height: calc(100dvh - 145px - env(safe-area-inset-bottom)); }
+  .zb-header:has(.zb-account[open]) ~ .zingbot-root { display: none; }
+}
+@media (pointer: coarse) {
+  .zb-search input { font-size: 16px; }
+}
+@media (max-width: 359px) {
+  .zb-search label { gap: 6px; padding-left: 10px; }
+  .zb-search input::placeholder { font-size: 14px; }
+}
+

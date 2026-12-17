@@ -23,7 +23,9 @@ import com.app.zingbiteutils.AnalyticsQueueManager;
 import com.app.zingbiteutils.AuthorizationUtils;
 import com.app.zingbiteutils.ClientIpUtils;
 import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
+import com.google.gson.JsonParseException;
 import com.google.gson.JsonParser;
 
 @WebServlet("/api/analytics")
@@ -51,10 +53,10 @@ public class AnalyticsServlet extends HttpServlet {
 
         try (Session hibernateSession = DBUtils.openSession()) {
             // Retrieve counts for each event type using aggregate HQL
-            long pageViews = hibernateSession.createQuery("select count(e) from AnalyticsEvent e where e.eventType = 'PAGE_VIEW'", Long.class).uniqueResult();
-            long searches = hibernateSession.createQuery("select count(e) from AnalyticsEvent e where e.eventType = 'SEARCH'", Long.class).uniqueResult();
-            long cartAdditions = hibernateSession.createQuery("select count(e) from AnalyticsEvent e where e.eventType = 'ADD_TO_CART'", Long.class).uniqueResult();
-            long ordersPlaced = hibernateSession.createQuery("select count(e) from AnalyticsEvent e where e.eventType = 'ORDER_PLACED'", Long.class).uniqueResult();
+            long pageViews = safeLong(hibernateSession.createQuery("select count(e) from AnalyticsEvent e where e.eventType = 'PAGE_VIEW'", Long.class).uniqueResult());
+            long searches = safeLong(hibernateSession.createQuery("select count(e) from AnalyticsEvent e where e.eventType = 'SEARCH'", Long.class).uniqueResult());
+            long cartAdditions = safeLong(hibernateSession.createQuery("select count(e) from AnalyticsEvent e where e.eventType = 'ADD_TO_CART'", Long.class).uniqueResult());
+            long ordersPlaced = safeLong(hibernateSession.createQuery("select count(e) from AnalyticsEvent e where e.eventType = 'ORDER_PLACED'", Long.class).uniqueResult());
 
             // Run database-level grouped aggregation to fetch popular search keywords (limited to top 10)
             List<Object[]> searchAgg = hibernateSession.createQuery(
@@ -192,24 +194,43 @@ public class AnalyticsServlet extends HttpServlet {
 
         try {
             BufferedReader reader = req.getReader();
-            JsonObject requestBody = JsonParser.parseReader(reader).getAsJsonObject();
+            JsonElement parsed = JsonParser.parseReader(reader);
+            if (parsed == null || !parsed.isJsonObject()) {
+                resp.setStatus(HttpServletResponse.SC_BAD_REQUEST);
+                resp.getWriter().write("{\"success\":false,\"error\":\"Invalid JSON payload\"}");
+                return;
+            }
+            JsonObject requestBody = parsed.getAsJsonObject();
 
-            if (requestBody == null || !requestBody.has("eventType")) {
+            if (!requestBody.has("eventType") || requestBody.get("eventType").isJsonNull()
+                    || !requestBody.get("eventType").isJsonPrimitive()) {
                 resp.setStatus(HttpServletResponse.SC_BAD_REQUEST);
                 resp.getWriter().write("{\"success\":false,\"error\":\"Missing eventType\"}");
                 return;
             }
 
-            String eventType = requestBody.get("eventType").getAsString();
-            String eventData = requestBody.has("eventData") ? requestBody.get("eventData").getAsString() : "{}";
+            String eventType = requestBody.get("eventType").getAsString().trim();
+            if (eventType.isEmpty() || eventType.length() > 100) {
+                resp.setStatus(HttpServletResponse.SC_BAD_REQUEST);
+                resp.getWriter().write("{\"success\":false,\"error\":\"Invalid eventType\"}");
+                return;
+            }
+            JsonElement eventDataEl = requestBody.get("eventData");
+            String eventData = "{}";
+            if (eventDataEl != null && !eventDataEl.isJsonNull()) {
+                eventData = eventDataEl.isJsonPrimitive() ? eventDataEl.getAsString() : eventDataEl.toString();
+            }
 
             // Extract searchQuery column if this is a SEARCH type event
             String searchQuery = null;
             if ("SEARCH".equalsIgnoreCase(eventType) && eventData != null && !eventData.trim().isEmpty()) {
                 try {
                     JsonObject dataObj = JsonParser.parseString(eventData).getAsJsonObject();
-                    if (dataObj.has("query")) {
+                    if (dataObj.has("query") && !dataObj.get("query").isJsonNull()) {
                         searchQuery = dataObj.get("query").getAsString().trim().toLowerCase();
+                        if (searchQuery.length() > 255) {
+                            searchQuery = searchQuery.substring(0, 255);
+                        }
                     }
                 } catch (Exception ignored) {}
             }
@@ -217,11 +238,8 @@ public class AnalyticsServlet extends HttpServlet {
             // Resolve userId from session if logged in
             Integer userId = null;
             HttpSession session = req.getSession(false);
-            if (session != null) {
-                User user = (User) session.getAttribute("loggedInUser");
-                if (user != null) {
-                    userId = user.getUserID();
-                }
+            if (session != null && session.getAttribute("loggedInUser") instanceof User user) {
+                userId = user.getUserID();
             }
 
             String ipAddress = ClientIpUtils.resolve(req);
@@ -238,10 +256,17 @@ public class AnalyticsServlet extends HttpServlet {
 
             resp.getWriter().write("{\"success\":true}");
 
+        } catch (JsonParseException | IllegalStateException | UnsupportedOperationException e) {
+            resp.setStatus(HttpServletResponse.SC_BAD_REQUEST);
+            resp.getWriter().write("{\"success\":false,\"error\":\"Invalid telemetry payload\"}");
         } catch (Exception e) {
             LOGGER.error("Unexpected servlet error", e);
             resp.setStatus(HttpServletResponse.SC_INTERNAL_SERVER_ERROR);
             resp.getWriter().write("{\"success\":false,\"error\":\"Failed to process telemetry event\"}");
         }
+    }
+
+    private static long safeLong(Long value) {
+        return value != null ? value : 0L;
     }
 }

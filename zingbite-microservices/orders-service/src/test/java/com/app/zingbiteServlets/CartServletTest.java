@@ -1,5 +1,6 @@
 package com.app.zingbiteServlets;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 
 import org.junit.jupiter.api.Test;
@@ -31,5 +32,18 @@ class CartServletTest {
 
         assertNull(session.getAttribute("restaurantId"));
         assertNull(session.getAttribute("restaurantName"));
+    }
+
+    @Test
+    void unknownActionReturnsBadRequest() throws Exception {
+        MockHttpServletRequest request = new MockHttpServletRequest();
+        request.setSession(new MockHttpSession());
+        request.setContentType("application/json");
+        request.setContent("{\"action\":\"unknownAction\"}".getBytes());
+        MockHttpServletResponse response = new MockHttpServletResponse();
+
+        new CartServlet().doPost(request, response);
+
+        assertEquals(400, response.getStatus());
     }
 }

@@ -26,18 +26,22 @@ export default function OrderList({
   onUpdateStatus,
   actionLoading = null,
   title = 'Orders Manager',
-  subtitle = 'Active and historical restaurant customer orders'
+  subtitle = 'Active and historical restaurant customer orders',
+  useSampleFallback = false
 }) {
   const [selectedFilter, setSelectedFilter] = useState('All');
   const [searchQuery, setSearchQuery] = useState('');
 
-  // Prepare source orders: use real live orders if present, or rich default sample orders
+  // Source orders: strictly use real live orders from database (no sample data fallback by default)
   const sourceOrders = useMemo(() => {
-    if (Array.isArray(orders) && orders.length > 0) {
-      return orders;
+    if (Array.isArray(orders)) {
+      if (orders.length > 0) {
+        return orders;
+      }
+      return useSampleFallback ? DEFAULT_SAMPLE_ORDERS : [];
     }
-    return DEFAULT_SAMPLE_ORDERS;
-  }, [orders]);
+    return useSampleFallback ? DEFAULT_SAMPLE_ORDERS : [];
+  }, [orders, useSampleFallback]);
 
   // Normalized order list
   const normalizedList = useMemo(() => {
@@ -49,10 +53,11 @@ export default function OrderList({
   // Consistent key generator for state tracking
   const getOrderKey = (ord, idx) => String(ord.orderId ?? ord.id ?? idx);
 
-  // Manage independent expanded state for every order card (default: first card expanded)
+  // Manage independent expanded state for every order card (default: first card expanded if available)
   const [expandedOrders, setExpandedOrders] = useState(() => {
-    const firstKey = DEFAULT_SAMPLE_ORDERS[0]?.orderId || '375';
-    return new Set([String(firstKey)]);
+    const firstOrder = (Array.isArray(orders) && orders.length > 0) ? orders[0] : null;
+    const firstKey = firstOrder ? String(firstOrder.orderId ?? firstOrder.id ?? 0) : null;
+    return firstKey ? new Set([firstKey]) : new Set();
   });
 
   // Filtered orders based on status and search query
@@ -170,8 +175,12 @@ export default function OrderList({
       {filteredList.length === 0 ? (
         <div className="zb-orders-empty-card">
           <AlertCircle size={28} className="zb-empty-icon" />
-          <h3>No matching orders found</h3>
-          <p>Try adjusting your search terms or status filter tab.</p>
+          <h3>{sourceOrders.length === 0 ? 'No customer orders yet' : 'No matching orders found'}</h3>
+          <p>
+            {sourceOrders.length === 0
+              ? 'Customer orders placed for this restaurant will appear here dynamically from the database.'
+              : 'Try adjusting your search terms or status filter tab.'}
+          </p>
         </div>
       ) : (
         <main className="zb-order-list-container">

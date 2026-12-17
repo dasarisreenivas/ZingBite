@@ -17,7 +17,10 @@ const ChatWindow = ({ type, targetId, peerLabel, onClose }) => {
   const socketRef = useRef(null);
   const messageEndRef = useRef(null);
   const pollTimerRef = useRef(null);
+  const reconnectTimerRef = useRef(null);
   const reconnectAttemptsRef = useRef(0);
+  const isMountedRef = useRef(true);
+  const closingRef = useRef(false);
   const currentUserId = user?.userID ?? user?.userId ?? user?.id;
 
   // Format timestamp to localized time
@@ -45,7 +48,7 @@ const ChatWindow = ({ type, targetId, peerLabel, onClose }) => {
 
   // Setup WebSocket connection
   const connectWebSocket = () => {
-    if (!currentUserId) return;
+    if (!currentUserId || !isMountedRef.current) return;
 
     try {
       const wsProtocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
@@ -57,6 +60,7 @@ const ChatWindow = ({ type, targetId, peerLabel, onClose }) => {
       socketRef.current = socket;
 
       socket.onopen = () => {
+        if (!isMountedRef.current) return;
         console.log('[ChatWindow] WebSocket connected.');
         setWsStatus('open');
         setIsPollFallback(false);
@@ -69,11 +73,12 @@ const ChatWindow = ({ type, targetId, peerLabel, onClose }) => {
       };
 
       socket.onmessage = (event) => {
+        if (!isMountedRef.current) return;
         try {
           const chatMsg = JSON.parse(event.data);
           setMessages((prev) => {
-            // Deduplicate by id
-            if (prev.some(m => m.id === chatMsg.id)) return prev;
+            // Deduplicate only when a non-null server message id is present
+            if (chatMsg?.id != null && prev.some(m => m.id === chatMsg.id)) return prev;
             return [...prev, chatMsg];
           });
         } catch (err) {
@@ -82,13 +87,17 @@ const ChatWindow = ({ type, targetId, peerLabel, onClose }) => {
       };
 
       socket.onclose = (event) => {
+        if (!isMountedRef.current || closingRef.current) return;
         console.log('[ChatWindow] WebSocket closed:', event.code, event.reason);
         setWsStatus('closed');
         // Attempt reconnect up to 3 times
         if (reconnectAttemptsRef.current < 3) {
           reconnectAttemptsRef.current += 1;
           console.log(`[ChatWindow] Reconnect attempt ${reconnectAttemptsRef.current}/3 in 3s...`);
-          setTimeout(connectWebSocket, 3000);
+          reconnectTimerRef.current = setTimeout(() => {
+            reconnectTimerRef.current = null;
+            connectWebSocket();
+          }, 3000);
         } else {
           console.log('[ChatWindow] Max reconnect attempts reached. Falling back to polling.');
           startPollingFallback();
@@ -96,6 +105,7 @@ const ChatWindow = ({ type, targetId, peerLabel, onClose }) => {
       };
 
       socket.onerror = (err) => {
+        if (!isMountedRef.current) return;
         console.error('[ChatWindow] WebSocket error:', err);
         setWsStatus('error');
       };
@@ -134,7 +144,7 @@ const ChatWindow = ({ type, targetId, peerLabel, onClose }) => {
     try {
       const res = await axios.post('/api/chat', msgPayload);
       setMessages((prev) => (
-        prev.some(m => m.id === res.data?.id) ? prev : [...prev, res.data]
+        res.data?.id != null && prev.some(m => m.id === res.data.id) ? prev : [...prev, res.data]
       ));
       setNewMessage('');
       setError('');
@@ -146,10 +156,19 @@ const ChatWindow = ({ type, targetId, peerLabel, onClose }) => {
 
   // Initialize on mount
   useEffect(() => {
+    isMountedRef.current = true;
+    closingRef.current = false;
+    reconnectAttemptsRef.current = 0;
     fetchHistory();
     connectWebSocket();
 
     return () => {
+      isMountedRef.current = false;
+      closingRef.current = true;
+      if (reconnectTimerRef.current) {
+        clearTimeout(reconnectTimerRef.current);
+        reconnectTimerRef.current = null;
+      }
       if (socketRef.current) {
         socketRef.current.close();
         socketRef.current = null;

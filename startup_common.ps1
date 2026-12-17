@@ -25,6 +25,9 @@ function Import-ZingBiteEnv {
 
         $name = $trimmed.Substring(0, $separator).Trim()
         $value = $trimmed.Substring($separator + 1).Trim()
+        if ($value.Length -ge 2 -and (($value.StartsWith('"') -and $value.EndsWith('"')) -or ($value.StartsWith("'") -and $value.EndsWith("'")))) {
+            $value = $value.Substring(1, $value.Length - 2)
+        }
         [Environment]::SetEnvironmentVariable($name, $value, "Process")
     }
 
@@ -34,7 +37,21 @@ function Import-ZingBiteEnv {
 function Get-ZingBiteMaven {
     $mvn = (Get-Command mvn.cmd -ErrorAction SilentlyContinue).Source
     if (-not $mvn) {
+        $mvn = (Get-Command mvn -ErrorAction SilentlyContinue).Source
+    }
+    if (-not $mvn) {
+        $wrapperMvn = Join-Path $PSScriptRoot "zingbite-microservices\mvnw.cmd"
+        if (Test-Path $wrapperMvn) {
+            $mvn = $wrapperMvn
+        }
+    }
+    if (-not $mvn) {
         $mvn = Get-ChildItem "$HOME\.m2\wrapper\dists\apache-maven-*\*\apache-maven-*\bin\mvn.cmd" -ErrorAction SilentlyContinue |
+            Sort-Object LastWriteTime -Descending |
+            Select-Object -First 1 -ExpandProperty FullName
+    }
+    if (-not $mvn) {
+        $mvn = Get-ChildItem "D:\apache-maven-*\bin\mvn.cmd" -ErrorAction SilentlyContinue |
             Sort-Object LastWriteTime -Descending |
             Select-Object -First 1 -ExpandProperty FullName
     }
@@ -86,7 +103,7 @@ function New-ZingBiteServiceCatalog {
         # Route planning and collaboration
         [pscustomobject]@{ Name = "routing-service"; EnvUrl = "ZINGBITE_ROUTING_SERVICE_URL"; DefaultUrl = "http://localhost:8097"; RequiredForGateway = $true; ProbePath = "/actuator/health"; RouteHint = "/zingbite/api/delivery/route" },
         [pscustomobject]@{ Name = "group-order-service"; EnvUrl = "ZINGBITE_GROUP_ORDER_SERVICE_URL"; DefaultUrl = "http://localhost:8098"; RequiredForGateway = $true; ProbePath = "/actuator/health"; RouteHint = "/zingbite/api/group-order/**" },
-        [pscustomobject]@{ Name = "agent-service"; EnvUrl = $null; DefaultUrl = "http://localhost:8099"; RequiredForGateway = $false; ProbePath = "/health"; RouteHint = "not routed by gateway" }
+        [pscustomobject]@{ Name = "agent-service"; EnvUrl = "ZINGBITE_AGENT_SERVICE_URL"; DefaultUrl = "http://localhost:8099"; RequiredForGateway = $false; ProbePath = "/health"; RouteHint = "not routed by gateway" }
     )
 }
 

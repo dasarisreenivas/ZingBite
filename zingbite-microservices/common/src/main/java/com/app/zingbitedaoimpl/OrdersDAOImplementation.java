@@ -52,7 +52,7 @@ public class OrdersDAOImplementation implements OrdersDAo {
 			return orders.getOrderId();
 
 		} catch (Exception e) {
-			if (tx != null)
+			if (tx != null && tx.isActive())
 				tx.rollback();
 			LOGGER.error("Unexpected error", e);
 		}
@@ -72,7 +72,7 @@ public class OrdersDAOImplementation implements OrdersDAo {
 			tx.commit();
 
 		} catch (Exception e) {
-			if (tx != null)
+			if (tx != null && tx.isActive())
 				tx.rollback();
 			LOGGER.error("Unexpected error", e);
 		}
@@ -92,7 +92,7 @@ public class OrdersDAOImplementation implements OrdersDAo {
 			ordersList = query.list();
 			tx.commit();
 		} catch (Exception e) {
-			if (tx != null) tx.rollback();
+			if (tx != null && tx.isActive()) tx.rollback();
 			LOGGER.error("Unexpected error", e);
 		}
 		return ordersList;
@@ -103,7 +103,8 @@ public class OrdersDAOImplementation implements OrdersDAo {
 		try (Session session = DBUtils.openSession()) {
 			String hql = "select count(o) from Orders o";
 			Query<Long> query = session.createQuery(hql, Long.class);
-			return query.uniqueResult();
+			Long count = query.uniqueResult();
+			return count != null ? count : 0L;
 		} catch (Exception e) {
 			LOGGER.error("Unexpected error", e);
 			return 0;
@@ -119,7 +120,7 @@ public class OrdersDAOImplementation implements OrdersDAo {
 			orders = session.get(Orders.class, orderId);
 			tx.commit();
 		} catch (Exception e) {
-			if (tx != null)
+			if (tx != null && tx.isActive())
 				tx.rollback();
 			LOGGER.error("Unexpected error", e);
 		}
@@ -137,7 +138,7 @@ public class OrdersDAOImplementation implements OrdersDAo {
 			result = 1;
 
 		} catch (Exception e) {
-			if (tx != null)
+			if (tx != null && tx.isActive())
 				tx.rollback();
 			LOGGER.error("Unexpected error", e);
 		}
@@ -152,13 +153,13 @@ public class OrdersDAOImplementation implements OrdersDAo {
 			tx = session.beginTransaction();
 			Orders orders = session.get(Orders.class, orderId);
 			if (orders != null) {
-				session.delete(orders);
-				tx.commit();
+				session.remove(orders);
 				result = 1;
 			}
+			tx.commit();
 
 		} catch (Exception e) {
-			if (tx != null)
+			if (tx != null && tx.isActive())
 				tx.rollback();
 			LOGGER.error("Unexpected error", e);
 		}

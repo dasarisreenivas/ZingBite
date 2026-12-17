@@ -109,3 +109,7 @@ zingbite-ml-service/scratch/
 .opencode/
 docs/superpowers/
 .superdesign/
+
+# Public configuration template
+!.env.example
+.git-rewrite/

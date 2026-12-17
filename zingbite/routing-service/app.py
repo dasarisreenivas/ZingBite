@@ -51,7 +51,7 @@ def haversine(lat1, lon1, lat2, lon2):
     rLat2 = math.radians(lat2)
     a = math.sin(dLat / 2) * math.sin(dLat / 2) + \
         math.sin(dLon / 2) * math.sin(dLon / 2) * math.cos(rLat1) * math.cos(rLat2)
-    c = 2 * math.asin(math.sqrt(a))
+    c = 2 * math.asin(math.sqrt(min(1.0, max(0.0, a))))
     return EARTH_RADIUS * c
 
 class Node:
@@ -483,8 +483,8 @@ def predict_eta_ml(distance, traffic_factor, weather, prep_time, is_high_rise):
 @app.route("/api/predict-route", methods=["POST"])
 def predict_route():
     data = request.get_json(silent=True)
-    if data is None:
-        return jsonify({"error": "Request body must be valid JSON"}), 400
+    if not isinstance(data, dict):
+        return jsonify({"error": "Request body must be a valid JSON object"}), 400
 
     # --- Parse and validate coordinates ---
     coord_fields = {
@@ -496,8 +496,8 @@ def predict_route():
     coords = {}
     for field, default in coord_fields.items():
         val = data.get(field, default)
-        if not isinstance(val, (int, float)):
-            return jsonify({"error": f"{field} must be a number"}), 400
+        if isinstance(val, bool) or not isinstance(val, (int, float)) or not math.isfinite(val):
+            return jsonify({"error": f"{field} must be a finite number"}), 400
         coords[field] = float(val)
 
     lat_fields = [f for f in coord_fields if "Lat" in f]
@@ -520,15 +520,29 @@ def predict_route():
 
     prep_time_a = data.get("prepTimeA", 10)
     prep_time_b = data.get("prepTimeB", 15)
+    for prep_field, prep_val in (("prepTimeA", prep_time_a), ("prepTimeB", prep_time_b)):
+        if isinstance(prep_val, bool) or not isinstance(prep_val, (int, float)) or not math.isfinite(prep_val) or prep_val < 0:
+            return jsonify({"error": f"{prep_field} must be a non-negative finite number"}), 400
+    prep_time_a = float(prep_time_a)
+    prep_time_b = float(prep_time_b)
+
     weather = data.get("weather", "Sunny")
     if weather not in ("Sunny", "Rainy", "Stormy"):
         return jsonify({"error": "weather must be one of: Sunny, Rainy, Stormy"}), 400
-    perishable_lifo = data.get("perishableLifo", False)
-    use_a_star = data.get("useAStar", True)
-    is_high_rise_a = data.get("isHighRiseA", False)
-    is_high_rise_b = data.get("isHighRiseB", True)
-    road_traffic = data.get("roadTraffic", {})
-    road_blockages = data.get("roadBlockages", {})
+    perishable_lifo = bool(data.get("perishableLifo", False))
+    use_a_star = bool(data.get("useAStar", True))
+    is_high_rise_a = bool(data.get("isHighRiseA", False))
+    is_high_rise_b = bool(data.get("isHighRiseB", True))
+    road_traffic = data.get("roadTraffic")
+    if road_traffic is None:
+        road_traffic = {}
+    elif not isinstance(road_traffic, dict):
+        return jsonify({"error": "roadTraffic must be an object"}), 400
+    road_blockages = data.get("roadBlockages")
+    if road_blockages is None:
+        road_blockages = {}
+    elif not isinstance(road_blockages, dict):
+        return jsonify({"error": "roadBlockages must be an object"}), 400
 
     optimizer = VRPRouteOptimizer(
         rider_lat, rider_lon,

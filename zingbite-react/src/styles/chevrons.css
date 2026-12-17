@@ -1,0 +1,78 @@
+/* Keep dropdown rotation on the SVG independent of the chevron shape. */
+.lucide:is(.lucide-chevron-right, .lucide-chevron-left, .lucide-chevron-up, .lucide-chevron-down) > path {
+  stroke-width: 2.35;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.lucide-chevron-right > path { d: path("M8.75 5.5 15.25 12 8.75 18.5"); }
+.lucide-chevron-left > path { d: path("M15.25 5.5 8.75 12 15.25 18.5"); }
+.lucide-chevron-down > path { d: path("M5.5 8.75 12 15.25 18.5 8.75"); }
+.lucide-chevron-up > path { d: path("M5.5 15.25 12 8.75 18.5 15.25"); }
+
+.chevron-pair, .restaurant-rail-btn {
+  --nav-face: #fff;
+  --nav-ink: #52172e;
+  --nav-line: #52172e24;
+  --nav-pressed: #fbe4eb;
+  --nav-inset: 1px;
+  isolation: isolate;
+  color: var(--nav-ink);
+  border-radius: 999px;
+}
+:is([data-theme="dark"], .dark) :is(.chevron-pair, .restaurant-rail-btn) {
+  --nav-face: #272325;
+  --nav-ink: #ffe4eb;
+  --nav-line: #ffe4eb33;
+  --nav-pressed: #683048;
+}
+div.chevron-pair {
+  display: inline-flex;
+  align-items: center;
+  gap: 0;
+  position: relative;
+}
+.chevron-pair::before, .restaurant-rail-btn::before {
+  content: '';
+  position: absolute;
+  inset: var(--nav-inset) 0;
+  z-index: -1;
+  border: 1px solid var(--nav-line);
+  border-radius: inherit;
+  background: var(--nav-face);
+  box-shadow: 0 2px 5px #3711220c, 0 5px 14px #37112208;
+}
+.chevron-pair::after {
+  content: '';
+  position: absolute;
+  inset: 30% auto 30% 50%;
+  width: 1px;
+  background: var(--nav-line);
+  pointer-events: none;
+}
+.chevron-pair > button, button.restaurant-rail-btn {
+  display: inline-grid;
+  place-items: center;
+  flex-shrink: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+.chevron-pair > button {
+  color: inherit;
+  border-radius: 999px;
+}
+.chevron-pair > button:active, .restaurant-rail-btn:active { --nav-face: var(--nav-pressed); }
+.chevron-pair > button:active { color: var(--brand-red); }
+.chevron-pair > button:focus-visible, .restaurant-rail-btn:focus-visible {
+  outline: 2px solid var(--text-primary);
+  outline-offset: 2px;
+}
+@media (max-width: 767px) {
+  .chevron-pair, .restaurant-rail-btn { --nav-inset: 5px; }
+  .restaurant-rail-btn::before { inset: var(--nav-inset); }
+  .chevron-pair > button > svg, .restaurant-rail-btn > svg {
+    width: 15px;
+    height: 15px;
+  }
+}

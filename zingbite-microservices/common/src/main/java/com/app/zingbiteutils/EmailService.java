@@ -33,11 +33,11 @@ public class EmailService {
         new ThreadPoolExecutor.CallerRunsPolicy()
     );
 
-    private static final String SMTP_HOST = System.getenv().getOrDefault("ZINGBITE_SMTP_HOST", "smtp.gmail.com");
-    private static final String SMTP_PORT = System.getenv().getOrDefault("ZINGBITE_SMTP_PORT", "587");
-    private static final String SMTP_USER = System.getenv().getOrDefault("ZINGBITE_SMTP_USER", "test.zingbite@gmail.com");
-    private static final String SMTP_PASS = System.getenv().getOrDefault("ZINGBITE_SMTP_PASS", "");
-    private static final boolean SMTP_DISABLED = System.getenv().getOrDefault("ZINGBITE_SMTP_DISABLE", "false").equalsIgnoreCase("true")
+    private static final String SMTP_HOST = AppConfig.get("ZINGBITE_SMTP_HOST", "smtp.gmail.com");
+    private static final String SMTP_PORT = AppConfig.get("ZINGBITE_SMTP_PORT", "587");
+    private static final String SMTP_USER = AppConfig.get("ZINGBITE_SMTP_USER", "test.zingbite@gmail.com");
+    private static final String SMTP_PASS = AppConfig.get("ZINGBITE_SMTP_PASS", "");
+    private static final boolean SMTP_DISABLED = AppConfig.get("ZINGBITE_SMTP_DISABLE", "false").equalsIgnoreCase("true")
                                                   || SMTP_PASS.isEmpty();
 
     public static void shutdown() {
@@ -89,6 +89,9 @@ public class EmailService {
                 try {
                     Properties props = new Properties();
                     props.put("mail.smtp.auth", "true");
+                    props.put("mail.smtp.connectiontimeout", "5000");
+                    props.put("mail.smtp.timeout", "10000");
+                    props.put("mail.smtp.writetimeout", "10000");
                     props.put("mail.smtp.starttls.enable", "true");
                     props.put("mail.smtp.host", SMTP_HOST);
                     props.put("mail.smtp.port", SMTP_PORT);

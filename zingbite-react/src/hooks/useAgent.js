@@ -39,7 +39,6 @@ export default function useAgent() {
 
       const res = await axios.post('/api/ai/agent/chat', {
         message: messageText,
-        sessionId: 'session_' + (user?.userID || 'guest'),
         context: context
       });
 

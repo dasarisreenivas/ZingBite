@@ -45,7 +45,7 @@ public class AiRateLimitFilter implements GlobalFilter, Ordered {
         String path = exchange.getRequest().getURI().getPath();
 
         // Only apply to AI endpoints
-        if (!path.contains("/api/ai/")) {
+        if (!isAiEndpoint(path)) {
             return chain.filter(exchange);
         }
 
@@ -77,28 +77,41 @@ public class AiRateLimitFilter implements GlobalFilter, Ordered {
                         .defaultIfEmpty(Duration.ofMinutes(aiDurationMinutes))
                         .onErrorReturn(Duration.ofMinutes(aiDurationMinutes))
                         .flatMap(duration -> {
+                            Mono<Boolean> ensureTtl = duration.isNegative()
+                                    ? redisTemplate.expire(key, Duration.ofMinutes(aiDurationMinutes)).onErrorReturn(true)
+                                    : Mono.just(true);
                             long ttlSeconds = duration.isNegative() || duration.isZero()
                                     ? aiDurationMinutes * 60L
                                     : duration.getSeconds();
-                            if (current > aiLimit) {
-                                response.setStatusCode(HttpStatus.TOO_MANY_REQUESTS);
-                                response.getHeaders().setContentType(MediaType.APPLICATION_JSON);
-                                response.getHeaders().add("X-RateLimit-Limit", String.valueOf(aiLimit));
-                                response.getHeaders().add("X-RateLimit-Remaining", "0");
-                                response.getHeaders().add("X-RateLimit-Reset", String.valueOf(ttlSeconds));
+                            return ensureTtl.then(Mono.defer(() -> {
+                                if (current > aiLimit) {
+                                    response.setStatusCode(HttpStatus.TOO_MANY_REQUESTS);
+                                    response.getHeaders().setContentType(MediaType.APPLICATION_JSON);
+                                    response.getHeaders().set("X-RateLimit-Limit", String.valueOf(aiLimit));
+                                    response.getHeaders().set("X-RateLimit-Remaining", "0");
+                                    response.getHeaders().set("X-RateLimit-Reset", String.valueOf(ttlSeconds));
 
-                                String jsonError = "{\"error\":\"AI rate limit exceeded. Please wait before sending more AI requests.\"}";
-                                DataBuffer buffer = response.bufferFactory()
-                                        .wrap(jsonError.getBytes(StandardCharsets.UTF_8));
-                                return response.writeWith(Mono.just(buffer));
-                            } else {
-                                response.getHeaders().add("X-AI-RateLimit-Limit", String.valueOf(aiLimit));
-                                response.getHeaders().add("X-AI-RateLimit-Remaining", String.valueOf(aiLimit - current));
-                                response.getHeaders().add("X-AI-RateLimit-Reset", String.valueOf(ttlSeconds));
-                                return chain.filter(exchange);
-                            }
+                                    String jsonError = "{\"error\":\"AI rate limit exceeded. Please wait before sending more AI requests.\"}";
+                                    DataBuffer buffer = response.bufferFactory()
+                                            .wrap(jsonError.getBytes(StandardCharsets.UTF_8));
+                                    return response.writeWith(Mono.just(buffer));
+                                } else {
+                                    response.getHeaders().set("X-AI-RateLimit-Limit", String.valueOf(aiLimit));
+                                    response.getHeaders().set("X-AI-RateLimit-Remaining", String.valueOf(aiLimit - current));
+                                    response.getHeaders().set("X-AI-RateLimit-Reset", String.valueOf(ttlSeconds));
+                                    return chain.filter(exchange);
+                                }
+                            }));
                         });
                 });
+    }
+
+    private static boolean isAiEndpoint(String path) {
+        return path != null
+                && (path.startsWith("/zingbite/api/ai/")
+                        || path.equals("/zingbite/api/ai")
+                        || path.startsWith("/api/ai/")
+                        || path.equals("/api/ai"));
     }
 
     @Override

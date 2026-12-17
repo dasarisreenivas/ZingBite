@@ -25,7 +25,7 @@ public class OrderStatusLogDAOImplementation implements OrderStatusLogDAO {
             tx.commit();
             return log.getId();
         } catch (Exception e) {
-            if (tx != null) {
+            if (tx != null && tx.isActive()) {
                 tx.rollback();
             }
             LOGGER.error("Unexpected error", e);
@@ -45,7 +45,7 @@ public class OrderStatusLogDAOImplementation implements OrderStatusLogDAO {
             logList = query.list();
             tx.commit();
         } catch (Exception e) {
-            if (tx != null) {
+            if (tx != null && tx.isActive()) {
                 tx.rollback();
             }
             LOGGER.error("Unexpected error", e);

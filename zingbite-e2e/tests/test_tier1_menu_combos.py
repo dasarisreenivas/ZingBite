@@ -75,7 +75,7 @@ def test_menu_combos_retrieval(admin_client, customer_client):
     resp = customer_client.get(f"{BASE_URL}/api/menu", params={"restaurantId": 1})
     assert resp.status_code == 200
     menu = resp.json()
-    combos = [item for item in menu if item.get("type") == "COMBO"]
+    combos = [item for item in menu if item.get("itemType") == "COMBO"]
     assert len(combos) > 0
 
 def test_cart_combo_pricing_calculation(admin_client, customer_client):

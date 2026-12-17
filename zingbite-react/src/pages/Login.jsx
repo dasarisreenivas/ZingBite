@@ -62,7 +62,7 @@ const Login = () => {
           min-height: calc(100vh - 72px);
           font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, 'Outfit', sans-serif;
           overflow-x: hidden;
-          background: #f4f5f8;
+          background: var(--bg-main);
           color: #111827;
           transition: background-color 0.25s ease, color 0.25s ease;
         }
@@ -148,9 +148,7 @@ const Login = () => {
           align-items: center;
           justify-content: center;
           padding: 20px 20px 28px;
-          background:
-            radial-gradient(circle at 80% 12%, rgba(247, 55, 79, 0.08), transparent 280px),
-            linear-gradient(180deg, rgba(247, 55, 79, 0.035) 0%, #f4f5f8 42%);
+          background: var(--bg-main);
           position: relative;
           transition: background 0.25s ease;
         }
@@ -173,7 +171,7 @@ const Login = () => {
           transform-style: preserve-3d;
           border: none !important;
           outline: none !important;
-          background: linear-gradient(145deg, #ffffff 0%, #f0f2f6 100%);
+          background: var(--bg-card);
           box-shadow:
             0 24px 55px rgba(28, 28, 28, 0.08),
             0 8px 20px rgba(28, 28, 28, 0.04),
@@ -578,7 +576,7 @@ const Login = () => {
         .login-social-pill {
           height: 44px;
           border-radius: 22px;
-          background: linear-gradient(145deg, #ffffff, #f0f2f6);
+          background: var(--bg-card);
           box-shadow:
             0 6px 14px rgba(0, 0, 0, 0.07),
             inset 0 1px 2px rgba(255, 255, 255, 0.95);
@@ -614,7 +612,7 @@ const Login = () => {
         /* ========================================================= */
         [data-theme='dark'] .login-page,
         .dark .login-page {
-          background: #0d0f13 !important;
+          background: var(--bg-main) !important;
           color: #ffffff !important;
         }
 
@@ -636,12 +634,12 @@ const Login = () => {
 
         [data-theme='dark'] .login-form-section,
         .dark .login-form-section {
-          background: #0d0f13 !important;
+          background: var(--bg-main) !important;
         }
 
         [data-theme='dark'] .login-form-container,
         .dark .login-form-container {
-          background: radial-gradient(ellipse at 50% 16%, #1f232b 0%, #171a20 48%, #13151a 80%, #0f1115 100%) !important;
+          background: var(--bg-card) !important;
           box-shadow:
             0 28px 65px rgba(0, 0, 0, 0.7),
             0 10px 25px rgba(0, 0, 0, 0.45),

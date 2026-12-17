@@ -6,4 +6,4 @@ class AgentContext:
             self.user_id = None
         self.role = str(role or "customer").lower()
         self.active_page = active_page
-        self.cart_items = cart_items if isinstance(cart_items, list) else []
+        self.cart_items = [item for item in cart_items if isinstance(item, dict)] if isinstance(cart_items, list) else []

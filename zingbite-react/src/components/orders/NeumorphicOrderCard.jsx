@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { ChevronRight, Calendar, MessageSquare, Check, Loader } from 'lucide-react';
 import CustomerInfoGrid from './CustomerInfoGrid';
+import OrderItemsGrid from './OrderItemsGrid';
 import OrderStatusTimeline from './OrderStatusTimeline';
 import { normalizeOrder } from './sampleOrdersData';
 import './NeumorphicOrderCard.css';
@@ -117,73 +118,84 @@ export default function NeumorphicOrderCard({
           {/* Striped Diagonal Hazard Ribbon Separator */}
           <div className="zb-striped-ribbon-divider" aria-hidden="true" />
 
-          {/* Expanded Inner Title Row */}
-          <div className="zb-inner-title-row">
-            <div className="zb-inner-title-left">
-              <h1 className="zb-inner-order-id">{orderData.id || orderData.formattedId}</h1>
-              <div className="zb-inner-status-pill">
-                <Check size={14} strokeWidth={3} className="zb-inner-check-icon" />
-                <span>{String(orderData.status || 'DELIVERED').replace(/_/g, ' ')}</span>
-              </div>
+          {/* ── Split Layout: Animated Receipt Scroll on Left, Total Cost & Order Details beside it on Right ── */}
+          <div className="zb-order-split-layout">
+            {/* Left Column: Receipt Scroll with Physical Opening & Closing Animations */}
+            <div className="zb-order-split-left">
+              <OrderItemsGrid items={orderData.items} />
             </div>
-            <div className="zb-inner-title-right">
-              <span className="zb-inner-amount">{orderData.formattedAmount || `Rs ${orderData.amount || orderData.total || '0.00'}`}</span>
+
+            {/* Right Column: Order Details with Total Cost (Rs 963.95) beside the scroll */}
+            <div className="zb-order-split-right">
+              {/* Inner Title Row with Order ID, Status, and Total Amount (Rs 963.95) */}
+              <div className="zb-inner-title-row">
+                <div className="zb-inner-title-left">
+                  <h1 className="zb-inner-order-id">{orderData.id || orderData.formattedId}</h1>
+                  <div className="zb-inner-status-pill">
+                    <Check size={14} strokeWidth={3} className="zb-inner-check-icon" />
+                    <span>{String(orderData.status || 'DELIVERED').replace(/_/g, ' ')}</span>
+                  </div>
+                </div>
+                <div className="zb-inner-title-right">
+                  <span className="zb-inner-amount">{orderData.formattedAmount || `Rs ${orderData.amount || orderData.total || '0.00'}`}</span>
+                </div>
+              </div>
+
+              {/* Customer / Phone / Address / Rider 4-Box Grid */}
+              <CustomerInfoGrid
+                customer={orderData.customer || orderData.userName}
+                phone={orderData.phone || orderData.userPhone}
+                address={orderData.address || orderData.userAddress}
+                rider={orderData.rider || orderData.riderName}
+              />
+
+              {/* 7-Stage Horizontal Delivery Timeline */}
+              <OrderStatusTimeline
+                stages={orderData.stages}
+                currentStatus={orderData.status}
+              />
+
+              {/* Card Footer: Ordered Date Capsule & Solid Brand Red Chat CTA */}
+              <footer className="zb-order-card-footer">
+                <div className="zb-order-date-capsule">
+                  <Calendar size={16} strokeWidth={2} className="zb-date-icon" />
+                  <span className="zb-order-date-text">
+                    Ordered {orderData.orderDate || orderData.time || (orderData.createdAt ? new Date(orderData.createdAt).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' }) : new Date().toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' }))}
+                  </span>
+                </div>
+
+                <div className="zb-order-actions-group">
+                  {/* Next Action for ongoing orders */}
+                  {orderData.nextAction && orderData.status !== 'DELIVERED' && (
+                    <button
+                      type="button"
+                      className="zb-btn-next-action"
+                      disabled={Boolean(actionLoading)}
+                      onClick={handleNextActionClick}
+                    >
+                      {actionLoading ? (
+                        <Loader size={14} className="zb-spin" />
+                      ) : (
+                        <ChevronRight size={14} strokeWidth={2.4} />
+                      )}
+                      <span>{orderData.nextAction.label || 'Next Step'}</span>
+                    </button>
+                  )}
+
+                  {/* Solid Brand-Red Chat Button */}
+                  <button
+                    type="button"
+                    className="zb-btn-chat"
+                    onClick={handleChatClick}
+                    aria-label={`Chat with support for order ${orderData.id}`}
+                  >
+                    <MessageSquare size={16} strokeWidth={2} className="zb-chat-icon" />
+                    <span>Chat with Support</span>
+                  </button>
+                </div>
+              </footer>
             </div>
           </div>
-
-          {/* Customer / Phone / Address / Rider 4-Box Grid */}
-          <CustomerInfoGrid
-            customer={orderData.customer || orderData.userName}
-            phone={orderData.phone || orderData.userPhone}
-            address={orderData.address || orderData.userAddress}
-            rider={orderData.rider || orderData.riderName}
-          />
-
-          {/* 7-Stage Horizontal Delivery Timeline */}
-          <OrderStatusTimeline
-            stages={orderData.stages}
-            currentStatus={orderData.status}
-          />
-
-          {/* Card Footer: Ordered Date Capsule & Solid Brand Red Chat CTA */}
-          <footer className="zb-order-card-footer">
-            <div className="zb-order-date-capsule">
-              <Calendar size={16} strokeWidth={2} className="zb-date-icon" />
-              <span className="zb-order-date-text">
-                Ordered {orderData.orderDate || orderData.time || 'August 23, 2026'}
-              </span>
-            </div>
-
-            <div className="zb-order-actions-group">
-              {/* Next Action for ongoing orders */}
-              {orderData.nextAction && orderData.status !== 'DELIVERED' && (
-                <button
-                  type="button"
-                  className="zb-btn-next-action"
-                  disabled={Boolean(actionLoading)}
-                  onClick={handleNextActionClick}
-                >
-                  {actionLoading ? (
-                    <Loader size={14} className="zb-spin" />
-                  ) : (
-                    <ChevronRight size={14} strokeWidth={2.4} />
-                  )}
-                  <span>{orderData.nextAction.label || 'Next Step'}</span>
-                </button>
-              )}
-
-              {/* Solid Brand-Red Chat Button */}
-              <button
-                type="button"
-                className="zb-btn-chat"
-                onClick={handleChatClick}
-                aria-label={`Chat with support for order ${orderData.id}`}
-              >
-                <MessageSquare size={16} strokeWidth={2} className="zb-chat-icon" />
-                <span>Chat with Support</span>
-              </button>
-            </div>
-          </footer>
         </div>
       )}
     </article>

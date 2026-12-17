@@ -46,9 +46,10 @@ import com.app.zingbitemodels.StockRequest;
 		loadEnvFile();
 
 		try {
-			String dbUser = getEnvRequired("ZINGBITE_DB_USER");
-			String dbPass = getEnvRequired("ZINGBITE_DB_PASSWORD");
-			String dbUrl = getEnvRequired("ZINGBITE_DB_URL");
+			boolean testing = Boolean.getBoolean("zingbite.test");
+            String dbUser = testing ? "sa" : getEnvRequired("ZINGBITE_DB_USER");
+			String dbPass = testing ? "" : getEnvRequired("ZINGBITE_DB_PASSWORD");
+			String dbUrl = testing ? "jdbc:h2:mem:zingbite;MODE=MySQL;NON_KEYWORDS=USER;DB_CLOSE_DELAY=-1;LOCK_TIMEOUT=10000" : getEnvRequired("ZINGBITE_DB_URL");
 
 			Configuration config = new Configuration().configure("hibernate.cfg.xml")
 									.setProperty("hibernate.connection.username", dbUser)
@@ -77,16 +78,28 @@ import com.app.zingbitemodels.StockRequest;
 									.addAnnotatedClass(MlModelRegistry.class)
 									.addAnnotatedClass(MlPredictionLog.class)
 									.addAnnotatedClass(MlTrainingRun.class)
-									.addAnnotatedClass(StockRequest.class);
-			sf = config.buildSessionFactory();
+									.addAnnotatedClass(StockRequest.class)
+                                    .addAnnotatedClass(com.app.zingbitemodels.GroupRoomState.class);
+			if (testing) {
+                config.setProperty("hibernate.connection.driver_class", "org.h2.Driver");
+                config.setProperty("hibernate.dialect", "org.hibernate.dialect.H2Dialect");
+                config.setProperty("hibernate.hbm2ddl.auto", "create-drop");
+            } else {
+                String defaultSchemaMode = "production".equalsIgnoreCase(AppConfig.get("ZINGBITE_ENVIRONMENT", "development"))
+                        ? "validate"
+                        : "update";
+                config.setProperty("hibernate.hbm2ddl.auto", AppConfig.get("ZINGBITE_SCHEMA_MODE", defaultSchemaMode));
+            }
+            sf = config.buildSessionFactory();
 			LOGGER.info("session factory created successfully");
 
 		} catch (Exception e) {
-			LOGGER.error("Unexpected error", e);
+			throw new ExceptionInInitializerError(e);
 		}
 	}
 
 	public static void loadEnvFile() {
+        if (Boolean.getBoolean("zingbite.test")) return;
 		java.io.File envFile = null;
 		String[] searchPaths = {
 			System.getProperty("catalina.base"),
@@ -97,8 +110,7 @@ import com.app.zingbitemodels.StockRequest;
 			"../..",
 			"../../..",
 			System.getProperty("user.home") + System.getProperty("file.separator") + "ZingBite",
-			System.getenv("ZINGBITE_HOME"),
-			"D:\\ZingBite"
+			System.getenv("ZINGBITE_HOME")
 		};
 		for (String path : searchPaths) {
 			if (path == null) continue;

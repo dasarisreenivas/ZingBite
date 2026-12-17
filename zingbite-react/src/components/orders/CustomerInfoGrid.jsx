@@ -6,10 +6,10 @@ import { User, Phone, MapPin } from 'lucide-react';
  * matching the exact visual specifications from both Light and Dark mode images.
  */
 export default function CustomerInfoGrid({
-  customer = 'chanti',
-  phone = '919110772460',
-  address = 'రాజాపురం, అనంతపురం, Andhra Pradesh, 515003, India',
-  rider = 'Nandha Vardhan'
+  customer = '',
+  phone = '',
+  address = '',
+  rider = ''
 }) {
   return (
     <section className="zb-order-customer-panel" aria-label="Customer and delivery details">
@@ -21,7 +21,7 @@ export default function CustomerInfoGrid({
           </div>
           <div className="zb-box-content">
             <span className="zb-box-label">CUSTOMER</span>
-            <span className="zb-box-value">{customer}</span>
+            <span className="zb-box-value">{customer || 'Customer'}</span>
           </div>
         </div>
 
@@ -49,8 +49,8 @@ export default function CustomerInfoGrid({
           </div>
           <div className="zb-box-content">
             <span className="zb-box-label">ADDRESS</span>
-            <span className="zb-box-value zb-address-text" title={address}>
-              {address}
+            <span className="zb-box-value zb-address-text" title={address || 'Not provided'}>
+              {address || 'Not provided'}
             </span>
           </div>
         </div>
@@ -62,7 +62,7 @@ export default function CustomerInfoGrid({
           </div>
           <div className="zb-box-content">
             <span className="zb-box-label">RIDER</span>
-            <span className="zb-box-value">{rider}</span>
+            <span className="zb-box-value">{rider || 'Awaiting rider'}</span>
           </div>
         </div>
       </div>

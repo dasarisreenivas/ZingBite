@@ -6,8 +6,8 @@
   --rider-ink: #211a1c;
   --rider-ink-soft: #4f4548;
   --rider-muted: #7d7376;
-  --rider-canvas: #f7f6f4;
-  --rider-panel: #ffffff;
+  --rider-canvas: var(--bg-main);
+  --rider-panel: var(--bg-card);
   --rider-line: #ebe7e4;
   --rider-green: #138a5b;
   --rider-green-soft: #e9f8f1;
@@ -1631,7 +1631,7 @@
   --rider-ink: #f5f0f1;
   --rider-ink-soft: #c9c0c3;
   --rider-muted: #968b8e;
-  --rider-canvas: #0c0a0b;
+  --rider-canvas: var(--bg-main);
   --rider-panel: #151214;
   --rider-line: #2b2528;
   --rider-accent-soft: rgba(255, 77, 106, 0.12);
@@ -2003,9 +2003,9 @@
   --dp-ink: var(--text-primary, #1c1c1c);
   --dp-muted: var(--text-secondary, #696969);
   --dp-soft: var(--text-muted, #8a8a8a);
-  --dp-canvas: #f6f7f2;
-  --dp-panel: rgba(255, 255, 255, 0.96);
-  --dp-panel-solid: #ffffff;
+  --dp-canvas: var(--bg-main);
+  --dp-panel: var(--surface-overlay);
+  --dp-panel-solid: var(--bg-card);
   --dp-subtle: #f8f6f1;
   --dp-line: #e4e2dc;
   --dp-line-strong: #d6d2ca;
@@ -2040,7 +2040,7 @@
   --dp-ink: #f4f0ee;
   --dp-muted: #b8afad;
   --dp-soft: #817876;
-  --dp-canvas: #090908;
+  --dp-canvas: var(--bg-main);
   --dp-panel: rgba(18, 17, 16, 0.96);
   --dp-panel-solid: #121110;
   --dp-subtle: #171411;

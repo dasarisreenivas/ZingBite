@@ -5,6 +5,9 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
+import java.util.regex.Pattern;
+
+import com.google.gson.JsonObject;
 
 import jakarta.servlet.ServletException;
 import jakarta.servlet.annotation.WebServlet;
@@ -15,6 +18,7 @@ import jakarta.servlet.http.HttpServletResponse;
 @WebServlet("/api/sdui/*")
 public class SduiServlet extends HttpServlet {
     private static final long serialVersionUID = 1L;
+    private static final Pattern SAFE_PAGE_ID = Pattern.compile("^[a-zA-Z0-9_-]{1,64}$");
 
     @Override
     protected void doGet(HttpServletRequest req, HttpServletResponse resp)
@@ -31,12 +35,19 @@ public class SduiServlet extends HttpServlet {
 
         // Extract pageId, e.g., "homepage" or "restaurant_dashboard"
         String pageId = pathInfo.substring(1).trim();
+        if (!SAFE_PAGE_ID.matcher(pageId).matches()) {
+            resp.setStatus(HttpServletResponse.SC_BAD_REQUEST);
+            resp.getWriter().write("{\"error\":\"Invalid page identifier\"}");
+            return;
+        }
         String filename = "sdui_" + pageId + ".json";
 
         try (InputStream is = getClass().getClassLoader().getResourceAsStream(filename)) {
             if (is == null) {
                 resp.setStatus(HttpServletResponse.SC_NOT_FOUND);
-                resp.getWriter().write("{\"error\":\"SDUI page configuration '" + filename + "' not found\"}");
+                JsonObject err = new JsonObject();
+                err.addProperty("error", "SDUI page configuration '" + filename + "' not found");
+                resp.getWriter().write(err.toString());
                 return;
             }
             try (BufferedReader reader = new BufferedReader(new InputStreamReader(is, StandardCharsets.UTF_8))) {
@@ -49,7 +60,7 @@ public class SduiServlet extends HttpServlet {
             }
         } catch (Exception e) {
             resp.setStatus(HttpServletResponse.SC_INTERNAL_SERVER_ERROR);
-            resp.getWriter().write("{\"error\":\"Failed to load configuration: " + e.getMessage() + "\"}");
+            resp.getWriter().write("{\"error\":\"Failed to load configuration\"}");
         }
     }
 }

@@ -51,7 +51,7 @@ public class UserDAOImplementation implements UserDAO {
 			tx.commit();
 			return u.getUserID();
 		} catch (Exception e) {
-			if (tx != null)
+			if (tx != null && tx.isActive())
 				tx.rollback();
 			LOGGER.error("Unexpected error", e);
 		}
@@ -70,7 +70,7 @@ public class UserDAOImplementation implements UserDAO {
 			tx.commit();
 
 		} catch (Exception e) {
-			if (tx != null)
+			if (tx != null && tx.isActive())
 				tx.rollback();
 			LOGGER.error("Unexpected error", e);
 		}
@@ -114,7 +114,7 @@ public class UserDAOImplementation implements UserDAO {
 			tx.commit();
 			result = 1;
 		} catch (Exception e) {
-			if (tx != null)
+			if (tx != null && tx.isActive())
 				tx.rollback();
 			LOGGER.error("Unexpected error", e);
 		}
@@ -131,11 +131,11 @@ public class UserDAOImplementation implements UserDAO {
 			User user = session.get(User.class, userID);
 			if (user != null) {
 				session.remove(user);
-				tx.commit();
 				result = 1;
 			}
+			tx.commit();
 		} catch (Exception e) {
-			if (tx != null)
+			if (tx != null && tx.isActive())
 				tx.rollback();
 			LOGGER.error("Unexpected error", e);
 		}

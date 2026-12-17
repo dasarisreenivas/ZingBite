@@ -50,17 +50,18 @@ public class RateLimitFilter implements GlobalFilter, Ordered {
 
         String remoteIp = request.getRemoteAddress() != null
                 && request.getRemoteAddress().getAddress() != null
-                ? request.getRemoteAddress().getAddress().getHostAddress()
+                ? normalizeIp(request.getRemoteAddress().getAddress().getHostAddress())
                 : "unknown";
         boolean requestFromTrustedProxy = Arrays.stream(trustedProxies.split(","))
                 .map(String::trim)
+                .map(RateLimitFilter::normalizeIp)
                 .anyMatch(remoteIp::equals);
 
         String ip = remoteIp;
         if (trustForwardedHeaders && requestFromTrustedProxy) {
             String forwardedFor = request.getHeaders().getFirst("X-Forwarded-For");
             if (forwardedFor != null && !forwardedFor.isBlank()) {
-                String candidate = forwardedFor.split(",", 2)[0].trim();
+                String candidate = normalizeIp(forwardedFor.split(",", 2)[0].trim());
                 if (candidate.length() <= 64 && candidate.matches("[0-9a-fA-F:.]+")) {
                     ip = candidate;
                 }
@@ -94,28 +95,40 @@ public class RateLimitFilter implements GlobalFilter, Ordered {
                         .defaultIfEmpty(Duration.ofMinutes(durationMinutes))
                         .onErrorReturn(Duration.ofMinutes(durationMinutes))
                         .flatMap(duration -> {
+                            Mono<Boolean> ensureTtl = duration.isNegative()
+                                    ? redisTemplate.expire(key, Duration.ofMinutes(durationMinutes)).onErrorReturn(true)
+                                    : Mono.just(true);
                             long ttlSeconds = duration.isNegative() || duration.isZero()
                                     ? durationMinutes * 60L
                                     : duration.getSeconds();
-                            if (current > limit) {
-                                response.setStatusCode(HttpStatus.TOO_MANY_REQUESTS);
-                                response.getHeaders().setContentType(MediaType.APPLICATION_JSON);
-                                response.getHeaders().add("X-RateLimit-Limit", String.valueOf(limit));
-                                response.getHeaders().add("X-RateLimit-Remaining", "0");
-                                response.getHeaders().add("X-RateLimit-Reset", String.valueOf(ttlSeconds));
+                            return ensureTtl.then(Mono.defer(() -> {
+                                if (current > limit) {
+                                    response.setStatusCode(HttpStatus.TOO_MANY_REQUESTS);
+                                    response.getHeaders().setContentType(MediaType.APPLICATION_JSON);
+                                    response.getHeaders().set("X-RateLimit-Limit", String.valueOf(limit));
+                                    response.getHeaders().set("X-RateLimit-Remaining", "0");
+                                    response.getHeaders().set("X-RateLimit-Reset", String.valueOf(ttlSeconds));
 
-                                String jsonError = "{\"error\":\"Rate limit exceeded. Try again later.\"}";
-                                DataBuffer buffer = response.bufferFactory()
-                                        .wrap(jsonError.getBytes(StandardCharsets.UTF_8));
-                                return response.writeWith(Mono.just(buffer));
-                            } else {
-                                response.getHeaders().add("X-RateLimit-Limit", String.valueOf(limit));
-                                response.getHeaders().add("X-RateLimit-Remaining", String.valueOf(limit - current));
-                                response.getHeaders().add("X-RateLimit-Reset", String.valueOf(ttlSeconds));
-                                return chain.filter(downstreamExchange);
-                            }
+                                    String jsonError = "{\"error\":\"Rate limit exceeded. Try again later.\"}";
+                                    DataBuffer buffer = response.bufferFactory()
+                                            .wrap(jsonError.getBytes(StandardCharsets.UTF_8));
+                                    return response.writeWith(Mono.just(buffer));
+                                } else {
+                                    response.getHeaders().set("X-RateLimit-Limit", String.valueOf(limit));
+                                    response.getHeaders().set("X-RateLimit-Remaining", String.valueOf(limit - current));
+                                    response.getHeaders().set("X-RateLimit-Reset", String.valueOf(ttlSeconds));
+                                    return chain.filter(downstreamExchange);
+                                }
+                            }));
                         });
                 });
+    }
+
+    private static String normalizeIp(String ip) {
+        if ("0:0:0:0:0:0:0:1".equals(ip) || "::1".equals(ip)) {
+            return "::1";
+        }
+        return ip;
     }
 
     @Override

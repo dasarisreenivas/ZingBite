@@ -11,15 +11,17 @@ import jakarta.servlet.annotation.WebServlet;
 import jakarta.servlet.http.HttpServlet;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
-import jakarta.servlet.http.HttpSession;
 
 import com.app.zingbitedao.WishlistDAO;
 import com.app.zingbitedaoimpl.WishlistDAOImplementation;
 import com.app.zingbitemodels.WishlistItem;
 import com.app.zingbitemodels.Menu;
 import com.app.zingbitemodels.User;
+import com.app.zingbiteutils.AuthorizationUtils;
 import com.google.gson.Gson;
+import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
+import com.google.gson.JsonParseException;
 import com.google.gson.JsonParser;
 
 @WebServlet("/api/wishlist")
@@ -35,22 +37,7 @@ public class WishlistServlet extends HttpServlet {
         response.setContentType("application/json");
         response.setCharacterEncoding("UTF-8");
 
-        HttpSession session = request.getSession(false);
-        if (session == null) {
-            response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
-            response.getWriter().write("{\"error\":\"Please log in to view wishlist\"}");
-            return;
-        }
-
-        User user = null;
-        try {
-            user = (User) session.getAttribute("loggedInUser");
-        } catch (ClassCastException e) {
-            try {
-                session.invalidate();
-            } catch (Exception ignored) {}
-        }
-
+        User user = AuthorizationUtils.requireAuthenticated(request);
         if (user == null) {
             response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
             response.getWriter().write("{\"error\":\"Please log in to view wishlist\"}");
@@ -77,22 +64,7 @@ public class WishlistServlet extends HttpServlet {
         response.setContentType("application/json");
         response.setCharacterEncoding("UTF-8");
 
-        HttpSession session = request.getSession(false);
-        if (session == null) {
-            response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
-            response.getWriter().write("{\"error\":\"Please log in to modify wishlist\"}");
-            return;
-        }
-
-        User user = null;
-        try {
-            user = (User) session.getAttribute("loggedInUser");
-        } catch (ClassCastException e) {
-            try {
-                session.invalidate();
-            } catch (Exception ignored) {}
-        }
-
+        User user = AuthorizationUtils.requireAuthenticated(request);
         if (user == null) {
             response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
             response.getWriter().write("{\"error\":\"Please log in to modify wishlist\"}");
@@ -102,16 +74,27 @@ public class WishlistServlet extends HttpServlet {
         JsonObject jsonResponse = new JsonObject();
         try {
             BufferedReader reader = request.getReader();
-            JsonObject requestBody = JsonParser.parseReader(reader).getAsJsonObject();
+            JsonElement parsed = JsonParser.parseReader(reader);
+            if (parsed == null || !parsed.isJsonObject()) {
+                response.setStatus(HttpServletResponse.SC_BAD_REQUEST);
+                response.getWriter().write("{\"error\":\"Invalid JSON request body\"}");
+                return;
+            }
+            JsonObject requestBody = parsed.getAsJsonObject();
 
             int foodItemId = -1;
-            if (requestBody.has("foodItemId")) {
+            if (requestBody.has("foodItemId") && !requestBody.get("foodItemId").isJsonNull()) {
                 foodItemId = requestBody.get("foodItemId").getAsInt();
-            } else if (requestBody.has("menuId")) {
+            } else if (requestBody.has("menuId") && !requestBody.get("menuId").isJsonNull()) {
                 foodItemId = requestBody.get("menuId").getAsInt();
             } else {
                 response.setStatus(HttpServletResponse.SC_BAD_REQUEST);
                 response.getWriter().write("{\"error\":\"Missing foodItemId or menuId parameter\"}");
+                return;
+            }
+            if (foodItemId <= 0) {
+                response.setStatus(HttpServletResponse.SC_BAD_REQUEST);
+                response.getWriter().write("{\"error\":\"foodItemId must be a positive integer\"}");
                 return;
             }
 
@@ -137,10 +120,14 @@ public class WishlistServlet extends HttpServlet {
                 }
             }
             response.getWriter().write(jsonResponse.toString());
+        } catch (JsonParseException | IllegalStateException | UnsupportedOperationException | NumberFormatException e) {
+            response.setStatus(HttpServletResponse.SC_BAD_REQUEST);
+            jsonResponse.addProperty("error", "Invalid wishlist request payload");
+            response.getWriter().write(jsonResponse.toString());
         } catch (Exception e) {
             LOGGER.error("Unexpected servlet error", e);
             response.setStatus(HttpServletResponse.SC_INTERNAL_SERVER_ERROR);
-            jsonResponse.addProperty("error", "An error occurred: " + e.getMessage());
+            jsonResponse.addProperty("error", "An error occurred while modifying wishlist");
             response.getWriter().write(jsonResponse.toString());
         }
     }

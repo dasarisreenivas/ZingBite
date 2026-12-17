@@ -40,4 +40,13 @@ class ZingBiteAiModelTest {
 
         assertTrue(reply.toLowerCase().contains("refund"));
     }
+
+    @Test
+    void stripsOnlyWholeCommandWordsWithoutCorruptingDishNames() {
+        VoiceIntent intent = model.classifyVoiceCommand("add vegetable biryani");
+
+        assertEquals("success", intent.status);
+        assertEquals("ADD_TO_CART", intent.action);
+        assertEquals("vegetable biryani", intent.payload);
+    }
 }

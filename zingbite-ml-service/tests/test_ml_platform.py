@@ -178,3 +178,63 @@ def test_shortest_osrm_route_picks_lowest_distance():
     ])
 
     assert route['distance'] == 500.0
+
+
+def test_search_rank_scores_live_candidate_items(tmp_path):
+    config = MlConfig(
+        root_dir=tmp_path,
+        models_dir=tmp_path / 'models',
+        imports_dir=tmp_path / 'imports',
+        route_csv=tmp_path / 'missing.csv',
+        db_url=None,
+    )
+    MlTrainer(config).train('search_rank')
+    predictor = MlPredictor(config)
+
+    result = predictor.predict('search_rank', {
+        'query': 'sushi tokyo',
+        'candidateItems': [
+            {'menuId': 101, 'restaurantId': 101, 'menuName': 'Burger Barn', 'description': 'Fast Food burgers'},
+            {'menuId': 102, 'restaurantId': 102, 'menuName': 'Tokyo Sushi House', 'description': 'Authentic Japanese sushi'},
+        ],
+    })
+
+    assert len(result['items']) == 2
+    assert result['items'][0]['menuId'] == 102
+
+
+def test_predict_handles_null_cart_items_and_non_object_json(tmp_path):
+    config = MlConfig(
+        root_dir=tmp_path,
+        models_dir=tmp_path / 'models',
+        imports_dir=tmp_path / 'imports',
+        route_csv=tmp_path / 'missing.csv',
+        db_url=None,
+    )
+    trainer = MlTrainer(config)
+    trainer.train('recommender')
+    trainer.train('cart_optimizer')
+    predictor = MlPredictor(config)
+
+    rec = predictor.predict('recommender', {'restaurantId': 1, 'cartItems': None})
+    cart = predictor.predict('cart_optimizer', {'cartItems': None})
+    assert rec['items']
+    assert cart['optimizationAvailable'] is False
+
+    from ml_platform.service import create_app
+    client = create_app(config).test_client()
+    bad_resp = client.post('/predict/recommender', json=[1, 2, 3])
+    assert bad_resp.status_code == 400
+
+
+def test_fraud_features_do_not_cluster_missing_coordinates_or_empty_addresses():
+    from ml_platform.models import _fraud_features
+
+    users = pd.DataFrame([
+        {'user_id': 1, 'address': '', 'latitude': None, 'longitude': None},
+        {'user_id': 2, 'address': None, 'latitude': float('nan'), 'longitude': float('nan')},
+    ])
+    features = _fraud_features({'users': users})
+
+    assert features['shared_address_count'].tolist() == [1, 1]
+    assert features['shared_coordinate_count'].tolist() == [1, 1]

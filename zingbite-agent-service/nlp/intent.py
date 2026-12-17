@@ -85,7 +85,7 @@ class ZingIntentClassifier:
         if re.search(r"\b(cold|bad|worst|burnt|stale|hair|spilled|leaking|wrong item|missing item)\b", cleaned):
             return "COMPLAINT"
 
-        if re.search(r"\b(track|tracking|status)\b.*\border\b|\border\b.*\b(status|tracking)\b|where\s+(is|s)\s+(my|the)?\s*order|\bdelivery\b.*\b(late|delay|status|arriv)", cleaned):
+        if re.search(r"\b(track|tracking|status)\b.*\border\b|\border\b.*\b(status|tracking)\b|where\s+(is|s)\s+(my|the)?\s*order|\bdelivery\b.*\b(late|delay|status|arriv)|\brefresh tracking\b", cleaned):
             return "TRACK_ORDER"
 
         if re.search(r"\b(cart|basket)\b|\b(items in my|my order list)\b", cleaned):
