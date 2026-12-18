@@ -461,52 +461,19 @@ const Home = () => {
     );
   };
 
-  const renderGroupOrderCta = (props) => {
-    return (
-      <div style={{
-        maxWidth: '1400px',
-        width: '92%',
-        margin: '24px auto 0',
-        padding: '32px',
-        background: 'linear-gradient(135deg, #1a1a1a 0%, #0d0d0d 100%)',
-        color: '#fff',
-        borderRadius: '24px',
-        boxShadow: '0 12px 40px rgba(0,0,0,0.12)',
-        display: 'flex',
-        justifyContent: 'space-between',
-        alignItems: 'center',
-        flexWrap: 'wrap',
-        gap: '24px',
-        position: 'relative',
-        overflow: 'hidden',
-        animation: 'premiumFadeIn 0.5s ease both'
-      }}>
-        <div style={{
-          position: 'absolute', top: '-50px', right: '-50px', width: '200px', height: '200px',
-          background: 'rgba(247,55,79,0.15)', borderRadius: '50%', filter: 'blur(40px)', pointerEvents: 'none'
-        }} />
-        <div style={{ maxWidth: '600px', zIndex: 1 }}>
-          <div style={{
-            display: 'inline-flex', alignItems: 'center', gap: '6px',
-            background: 'rgba(255,255,255,0.1)', padding: '4px 12px',
-            borderRadius: '20px', fontSize: '0.78rem', fontWeight: 700,
-            textTransform: 'uppercase', letterSpacing: '0.5px', marginBottom: '12px'
-          }}>
-            <Users size={12} /> Group-friendly
-          </div>
-          <h3 style={{ fontFamily: "'Outfit', sans-serif", fontSize: '1.5rem', fontWeight: 800, margin: '0 0 8px' }}>
-            {props.title || 'Planning a Group Meal?'}
-          </h3>
-          <p style={{ fontSize: '0.9rem', color: 'rgba(255,255,255,0.7)', lineHeight: 1.5, margin: 0 }}>
-            {props.description || 'Browse restaurants and choose a menu everyone can enjoy.'}
-          </p>
-        </div>
-        <a href="#restaurants" className="hero-btn primary" style={{ minWidth: '180px', zIndex: 1, margin: 0 }}>
-          {props.ctaText || 'Browse Restaurants'} <ArrowRight size={16} />
-        </a>
+  const renderGroupOrderCta = (props) => (
+    <div className="group-invite">
+      <div className="group-invite-copy">
+        <span className="group-invite-label"><Users size={12} /> Group order</span>
+        <h3>{props.title || 'Planning a Group Meal?'}</h3>
+        <p>{props.description || 'Browse restaurants and choose a menu everyone can enjoy.'}</p>
       </div>
-    );
-  };
+      <img className="group-invite-art" src={`${import.meta.env.BASE_URL}images/group-order.webp`} alt="" />
+      <a href="#restaurants" className="hero-btn group-invite-link">
+        {props.ctaText || 'Browse Restaurants'} <ArrowRight size={16} />
+      </a>
+    </div>
+  );
 
   const renderPromoDeals = (props) => {
     return <PromoDealsCarousel deals={props.deals || []} />;
@@ -1370,6 +1337,111 @@ const Home = () => {
   return (
     <>
       <style>{`
+        .group-invite {
+          container-type: inline-size;
+          position: relative;
+          overflow: hidden;
+          width: 92%;
+          max-width: 1400px;
+          margin: 24px auto 0;
+          padding: 32px;
+          display: flex;
+          flex-wrap: wrap;
+          align-items: center;
+          justify-content: space-between;
+          gap: 24px;
+          color: #fff;
+          background: #022c2b;
+        }
+        .group-invite-copy { max-width: 600px; z-index: 1; }
+        .group-invite-label {
+          display: inline-flex;
+          align-items: center;
+          gap: 6px;
+          padding: 4px 12px;
+          background: #20504e;
+          border-radius: 20px;
+          font-size: 0.78rem;
+          font-weight: 700;
+          text-transform: uppercase;
+          letter-spacing: 0.5px;
+          margin-bottom: 12px;
+        }
+        .group-invite h3 { font-size: 1.5rem; font-weight: 800; margin: 0 0 8px; }
+        .group-invite p { font-size: 0.9rem; line-height: 1.5; margin: 0; }
+        .group-invite-art {
+          position: absolute;
+          bottom: 0;
+          left: calc(50% + 100px);
+          transform: translateX(-50%);
+          width: min(390px, 100cqw - 700px);
+          pointer-events: none;
+        }
+        .group-invite .group-invite-link {
+          min-width: 180px;
+          margin: 0;
+          background: #fff;
+          color: #022c2b;
+          z-index: 1;
+        }
+        .group-invite .group-invite-link:hover { background: #def3ef; }
+        .group-invite-link:focus-visible { outline: 3px solid white; outline-offset: 4px; }
+        @media (prefers-reduced-motion: no-preference) {
+          .group-invite-art {
+            animation: group-arrival 650ms ease-out;
+          }
+          .group-invite-link:is(:hover, :focus-visible) svg {
+            animation: group-arrow 600ms ease-in-out 2;
+          }
+        }
+        @keyframes group-arrival {
+          from { opacity: 0; translate: 0 18%; }
+          70% { translate: 0 -2%; }
+        }
+        @keyframes group-arrow {
+          50% { translate: 4px 0; }
+        }
+        @media (max-width: 1050px) {
+          .group-invite {
+            display: grid;
+            grid-template-columns: 35fr 39fr 26fr;
+            width: 100%;
+            margin-top: 18px;
+            padding: 0 3%;
+            gap: 1%;
+          }
+          .group-invite-copy { padding: clamp(12px, 2vw, 20px) 0; }
+          .group-invite-label {
+            padding: 3px 6px;
+            gap: 3px;
+            margin-bottom: 6px;
+            font-size: clamp(9px, 1.6cqw, 12px);
+          }
+          .group-invite h3 { font-size: clamp(16px, 4cqw, 24px); line-height: 1.12; margin: 0; }
+          .group-invite p { font-size: clamp(12px, 1.6cqw, 14px); margin-top: 6px; }
+          .group-invite-art {
+            position: static;
+            align-self: end;
+            width: 100%;
+            transform: none;
+          }
+          .group-invite .group-invite-link {
+            min-width: 0;
+            min-height: 44px;
+            padding: 4px 6px;
+            font-size: clamp(11px, 1.8cqw, 15px);
+            line-height: 1.2;
+            text-align: center;
+            gap: 4px;
+          }
+        }
+        @media (max-width: 640px) {
+          .group-invite { grid-template-columns: 35fr 37fr 28fr; }
+          .group-invite h3 { font-size: clamp(14px, 4.4cqw, 24px); }
+          .group-invite p, .group-invite-link svg { display: none; }
+          .group-invite .group-invite-link { font-size: clamp(11px, 3cqw, 14px); }
+        }
+
         .hero-btn {
           display: inline-flex;
           position: relative;
