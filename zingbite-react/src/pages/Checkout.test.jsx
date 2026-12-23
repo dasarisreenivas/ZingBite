@@ -133,6 +133,20 @@ describe('Checkout manual delivery location', () => {
     vi.unstubAllGlobals();
   });
 
+  test('uses the selected delivery address and its own coordinates', async () => {
+    const email = 'fixture@example.invalid';
+    localStorage.setItem('addresses_' + email, JSON.stringify([{ id: 3, address: 'Selected street', latitude: 12, longitude: 78 }]));
+    localStorage.setItem('selected_addresses_' + email, '3');
+    try {
+      const { fetchSurge } = renderCheckout({ email, address: 'Account address', latitude: 13, longitude: 77 });
+      expect(screen.getByText('Selected street')).toBeVisible();
+      await waitFor(() => expect(fetchSurge).toHaveBeenCalledWith(12, 78));
+    } finally {
+      localStorage.removeItem('addresses_' + email);
+      localStorage.removeItem('selected_addresses_' + email);
+    }
+  });
+
   test('opens manual address mode on a neutral map without auto-filling Bangalore', async () => {
     const { fetchSurge, fetchCart } = renderCheckout({ address: 'Saved address' });
 

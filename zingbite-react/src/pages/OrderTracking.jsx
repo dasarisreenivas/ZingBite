@@ -499,7 +499,7 @@ const getStatusCopy = (status, metrics, telemetry) => {
       heading: 'Preparing food',
       subtitle: etaText
         ? `Kitchen prep is underway. Current ETA is ${etaText}.`
-        : 'Kitchen prep is underway. Delivery ETA will tighten after route telemetry syncs.'
+        : 'Kitchen prep is underway. We will show an arrival time when the route is ready.'
     };
   }
 
@@ -767,7 +767,7 @@ const ActiveOrderMap = ({ orderDetail, routeTelemetry }) => {
       <div className="tracking-map-shell tracking-map-shell-empty">
         <div className="map-unavailable-state">
           <MapPin size={28} color="var(--brand-red)" />
-          <h3>Route telemetry pending</h3>
+          <h3>Waiting for route details</h3>
           <p>The live map will appear when the backend sends GPS or route coordinates for this order.</p>
         </div>
       </div>
@@ -777,7 +777,7 @@ const ActiveOrderMap = ({ orderDetail, routeTelemetry }) => {
   return (
     <div className="tracking-map-shell">
       <div className="map-overlay-text" style={{ zIndex: 10 }}>
-        {routeTelemetry.isLiveGps ? 'Live GPS map' : 'Route telemetry map'}
+        {routeTelemetry.isLiveGps ? 'Live GPS map' : 'Delivery route'}
       </div>
 
       <div className="map-route-legend" aria-hidden="true">
@@ -859,6 +859,9 @@ const OrderTracking = () => {
 
   const { user, loading: authLoading } = useContext(AuthContext);
   const [orders, setOrders] = useState([]);
+  const [detailState, setDetailState] = useState('');
+  const [historyError, setHistoryError] = useState('');
+  const [historyRetry, setHistoryRetry] = useState(0);
   const [ordersLoading, setOrdersLoading] = useState(true);
   const [searchId, setSearchId] = useState('');
   const [searchError, setSearchError] = useState('');
@@ -906,9 +909,11 @@ const OrderTracking = () => {
     const fetchOrders = async () => {
       try {
         setOrdersLoading(true);
-        const res = await axios.get('/api/orders');
+        setHistoryError('');
+        const res = await axios.get('/api/orders', { timeout: 10000 });
         if (!isMounted) return;
         const fetchedList = Array.isArray(res.data) ? res.data : [res.data];
+        if (fetchedList.some(order => !order?.orderId && !order?.id)) throw new Error('Invalid order history');
         setOrders(prev => {
           return fetchedList.map(o => {
             const cleanOId = String(o.id || o.orderId || '').replace(/^ZB-/, '').trim();
@@ -920,14 +925,15 @@ const OrderTracking = () => {
           });
         });
       } catch (err) {
-        console.error("Failed to load orders for tracking:", err);
+        if (isMounted) setHistoryError(err.code === 'ECONNABORTED'
+          ? 'Order history took too long to load.' : 'We could not load your orders.');
       } finally {
         if (isMounted) setOrdersLoading(false);
       }
     };
     fetchOrders();
     return () => { isMounted = false; };
-  }, [user, orderIdParam]);
+  }, [user, orderIdParam, historyRetry]);
 
   const cleanId = orderIdParam ? String(orderIdParam).replace(/^ZB-/, '').trim() : '';
   const ssePath = orderIdParam
@@ -1003,8 +1009,12 @@ const OrderTracking = () => {
     const cleanParamId = String(orderIdParam).replace(/^ZB-/, '').trim();
     const found = orders.find(o => String(o.id || o.orderId || '').replace(/^ZB-/, '').trim() === cleanParamId);
     if (!found) {
-      axios.get(`/api/orders?orderId=${cleanParamId}`)
+      const controller = new AbortController();
+      setDetailState('loading');
+      axios.get('/api/orders?orderId=' + encodeURIComponent(cleanParamId), { timeout: 10000, signal: controller.signal })
         .then(res => {
+          if (controller.signal.aborted) return;
+          setDetailState('');
           if (res.data && (res.data.id || res.data.orderId)) {
             const fetchedOrder = res.data;
             const fetchedId = String(fetchedOrder.id || fetchedOrder.orderId).replace(/^ZB-/, '').trim();
@@ -1015,9 +1025,13 @@ const OrderTracking = () => {
             setOrderDetail(fetchedOrder);
           }
         })
-        .catch(() => {});
+        .catch(error => {
+          if (!controller.signal.aborted) setDetailState(error.response?.status === 404 ? '' : 'error');
+        });
+      return () => controller.abort();
     }
-  }, [orderIdParam, orders, user]);
+    setDetailState('');
+  }, [orderIdParam, orders, user, historyRetry]);
 
   useEffect(() => {
     if (orders.length === 0) {
@@ -1203,8 +1217,10 @@ const OrderTracking = () => {
   const hasActiveItemDetails = activeOrders.some(order => Array.isArray(order?.items));
   const currentTelemetryProgress = Math.round(currentStatus === 'OUT_FOR_DELIVERY' ? animationProgress : linePercent);
   const portalStats = [
-    { label: 'Active runs', value: activeOrders.length, helper: hasActiveItemDetails ? `${liveOrderItems} items moving` : 'Items syncing', Icon: Radio, tone: 'live' },
-    { label: 'Best ETA', value: fastestEta !== null ? formatEtaLabel(fastestEta) : 'Pending', helper: 'Backend or route ETA', Icon: Clock, tone: 'eta' },
+    { label: 'Active orders', value: activeOrders.length, helper: hasActiveItemDetails ? liveOrderItems + ' items' : 'In progress', Icon: Radio, tone: 'live' },
+    ...(activeOrders.length && fastestEta != null ? [
+      { label: 'Next delivery', value: formatEtaLabel(fastestEta), helper: 'Estimated arrival', Icon: Clock, tone: 'eta' }
+    ] : []),
     { label: 'Completed', value: recentOrders.length, helper: 'Recent deliveries', Icon: PackageCheck, tone: 'done' }
   ];
   const availableDetailActions = TRACKING_DETAIL_ACTIONS.filter(action => {
@@ -1394,13 +1410,13 @@ const OrderTracking = () => {
         <div className="track-portal fade-in page-enter">
           <section className="track-portal-hero">
             <div className="track-hero-copy">
-              <span className="track-portal-eyebrow"><Radio size={16} /> Premium order command</span>
-              <h1 className="track-portal-title">Track every delivery with executive clarity</h1>
+              <span className="track-portal-eyebrow"><Radio size={16} /> Your orders</span>
+              <h1 className="track-portal-title">Track your order</h1>
               <p className="track-portal-subtitle">
-                Live kitchen status, rider handoff, route movement, and receipt details stay organized in one polished ZingBite portal.
+                Follow a delivery, check an order ID or view a receipt.
               </p>
               <div className="track-portal-stat-strip">
-                {portalStats.map(({ label, value, helper, Icon, tone }) => (
+                {!historyError && !ordersLoading && portalStats.map(({ label, value, helper, Icon, tone }) => (
                   <div key={label} className={`track-portal-stat tone-${tone}`}>
                     <span className="track-portal-stat-icon"><Icon size={18} /></span>
                     <span>
@@ -1416,7 +1432,7 @@ const OrderTracking = () => {
             <div className="track-command-panel">
               <div className="command-panel-top">
                 <span><ShieldCheck size={16} /> Customer portal</span>
-                <strong>{ordersLoading ? 'Syncing' : `${orders.length} orders`}</strong>
+                <strong>{historyError ? 'Unavailable' : ordersLoading ? 'Loading' : `${orders.length} orders`}</strong>
               </div>
 
               <form onSubmit={handleSearchSubmit} className="tracking-search-form">
@@ -1424,7 +1440,7 @@ const OrderTracking = () => {
                   <Search className="search-icon-inside" size={18} />
                   <input
                     type="text"
-                    placeholder="Enter Order ID, for example ZB-2"
+                    aria-label="Order ID" placeholder="Enter order ID, for example ZB-2"
                     value={searchId}
                     onChange={(e) => setSearchId(e.target.value)}
                   />
@@ -1439,12 +1455,11 @@ const OrderTracking = () => {
                 )}
               </form>
 
-              <div className="track-spotlight">
+              {spotlightOrder && !historyError && <div className="track-spotlight">
                 <div className="spotlight-label">
-                  <Route size={15} /> Priority watch
+                  <Route size={15} /> Current order
                 </div>
-                {spotlightOrder ? (
-                  <>
+                <>
                     <div className="spotlight-main">
                       <div>
                         <strong>{formatTrackOrderId(spotlightOrder)}</strong>
@@ -1457,11 +1472,8 @@ const OrderTracking = () => {
                     <div className="spotlight-progress">
                       <span style={{ width: `${spotlightProgress}%` }} />
                     </div>
-                  </>
-                ) : (
-                  <p>No orders are currently queued in your tracking portal.</p>
-                )}
-              </div>
+                </>
+              </div>}
             </div>
           </section>
 
@@ -1470,7 +1482,12 @@ const OrderTracking = () => {
               <Clock size={18} color="var(--brand-red)" /> Active deliveries
             </h2>
 
-            {ordersLoading ? (
+            {historyError ? (
+              <div className="empty-active-orders" role="alert">
+                <p>{historyError}</p>
+                <button className="load-more-btn" type="button" onClick={() => setHistoryRetry(n => n + 1)}>Retry</button>
+              </div>
+            ) : ordersLoading ? (
               <ZingBiteInlineLoader logoSize={38} message="Loading active deliveries..." minHeight="160px" />
             ) : activeOrders.length === 0 ? (
               <div className="empty-active-orders">
@@ -1533,7 +1550,7 @@ const OrderTracking = () => {
               <CheckCircle2 size={18} color="var(--brand-red)" /> Recently delivered
             </h2>
 
-            {ordersLoading ? (
+            {historyError ? null : ordersLoading ? (
               <ZingBiteInlineLoader logoSize={38} message="Loading order history..." minHeight="160px" />
             ) : recentOrders.length === 0 ? (
               <div className="empty-active-orders">
@@ -1585,8 +1602,13 @@ const OrderTracking = () => {
             )}
           </section>
         </div>
-      ) : ordersLoading && !orderDetail ? (
-        <ZingBiteInlineLoader message="Locating your order run..." minHeight="300px" />
+      ) : !orderDetail && (ordersLoading || (orderIdParam !== 'ZB-latest' && detailState === 'loading')) ? (
+        <ZingBiteInlineLoader message="Looking up your order..." minHeight="300px" />
+      ) : !orderDetail && (historyError || detailState === 'error') ? (
+        <div className="tracking-portal-empty" role="alert">
+          <h2>We could not load this order</h2>
+          <button type="button" className="track-button-link" onClick={() => setHistoryRetry(n => n + 1)}>Retry</button>
+        </div>
       ) : !orderDetail ? (
         <div className="tracking-portal-empty fade-in page-enter">
           <AlertCircle size={52} color="var(--brand-red)" />
@@ -1594,7 +1616,7 @@ const OrderTracking = () => {
           <p>We could not find any active or past order matching ID "{orderIdParam}".</p>
           <div className="track-empty-actions">
             <button onClick={() => navigate('/track-order')} className="track-button-link" type="button">
-              Back to portal
+              Back to orders
             </button>
             <button onClick={() => navigate('/')} className="view-track-history-btn" type="button">
               Go home
@@ -1619,7 +1641,7 @@ const OrderTracking = () => {
         <div className={`track-live-shell track-status-${currentStatusClass} fade-in page-enter`}>
           <div className="track-live-toolbar">
             <button onClick={() => navigate('/track-order')} className="back-home-btn" type="button">
-              <ArrowLeft size={16} /> Back to tracker portal
+              <ArrowLeft size={16} /> Back to orders
             </button>
             <div className="track-detail-actions" aria-label="Tracking detail panels">
               {availableDetailActions.map(({ id, label, Icon }) => (

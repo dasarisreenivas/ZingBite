@@ -31,6 +31,27 @@ export default function AIAssistant() {
   const [inputVal, setInputVal] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
   const chatEndRef = useRef(null);
+  const opener = useRef(null);
+  const closeButton = useRef(null);
+  const launcher = useRef(null);
+
+  useEffect(() => {
+    function openAssistant(event) {
+      opener.current = event.target;
+      setIsOpen(true);
+    }
+    document.addEventListener('zingbite:open-assistant', openAssistant);
+    return () => document.removeEventListener('zingbite:open-assistant', openAssistant);
+  }, []);
+
+  useEffect(() => {
+    if (isOpen) closeButton.current?.focus({ preventScroll: true });
+    else if (opener.current) {
+      const target = opener.current.isConnected ? opener.current : launcher.current;
+      target?.focus({ preventScroll: true });
+      opener.current = null;
+    }
+  }, [isOpen]);
 
   const { addToCart } = useContext(CartContext);
   const navigate = useNavigate();
@@ -550,6 +571,14 @@ export default function AIAssistant() {
           50% { box-shadow: 0 0 0 8px rgba(247, 55, 79, 0); }
         }
 
+        @media (max-width: 1320px) {
+          .app-shell .zingbot-root:has(.zingbot-fab) {
+            position: static;
+            margin: 16px 4% 32px auto;
+            align-self: flex-end;
+          }
+        }
+
         @media (max-width: 520px) {
           .zingbot-root {
             right: 14px;
@@ -586,7 +615,8 @@ export default function AIAssistant() {
 
       {!isOpen && (
         <button
-          onClick={() => setIsOpen(true)}
+          ref={launcher}
+          onClick={event => { opener.current = event.currentTarget; setIsOpen(true); }}
           className="zingbot-fab"
           title="ZingBite AI Assistant"
           type="button"
@@ -596,7 +626,10 @@ export default function AIAssistant() {
       )}
 
       {isOpen && (
-        <section className="zingbot-panel" role="dialog" aria-label="ZingBite AI Assistant">
+        <section className="zingbot-panel" role="dialog" aria-label="ZingBite AI Assistant"
+          onKeyDown={event => {
+            if (event.key === 'Escape') closeButton.current?.click();
+          }}>
           <header className="zingbot-header">
             <div className="zingbot-header-main">
               <div className="zingbot-avatar">
@@ -615,6 +648,7 @@ export default function AIAssistant() {
                 setIsOpen(false);
                 if (isListening) recognitionRef.current?.stop();
               }}
+              ref={closeButton}
               className="zingbot-close"
               aria-label="Close ZingBot"
             >

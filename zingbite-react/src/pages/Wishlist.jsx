@@ -1,3 +1,5 @@
+import { foodPhoto, showPhotoPlaceholder } from '../utils/foodPhoto';
+import ProfileMenu from '../components/ProfileMenu';
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { createPortal } from 'react-dom';
@@ -11,7 +13,6 @@ import {
   Search,
   ShoppingBag,
   ShoppingCart,
-  SlidersHorizontal,
   Sparkles,
   Trash2,
   Utensils,
@@ -26,7 +27,6 @@ import { getMenuItemDisplayText, isVegDish } from '../utils/menuDisplay';
 import { WISHLIST_SORT_OPTIONS } from '../constants/sortOptions';
 import '../styles/wishlist.css';
 
-const DEFAULT_DISH_IMAGE = 'https://images.unsplash.com/photo-1546069901-ba9599a7e63c?q=80&w=1760&auto=format&fit=crop';
 
 const getItemId = (item = {}) => item.menuId ?? item.itemId ?? item.id;
 
@@ -43,7 +43,7 @@ const formatPrice = (value) => (
 );
 
 const getRestaurantName = (item = {}) => (
-  item.restaurant?.restaurantName || item.restaurantName || item.kitchenName || 'ZingBite kitchen'
+  item.restaurant?.restaurantName || item.restaurantName || item.kitchenName || ''
 );
 
 const isItemAvailable = (item = {}) => item.isAvailable !== false && item.available !== false;
@@ -83,7 +83,8 @@ const Wishlist = () => {
   const enrichedItems = useMemo(() => (
     wishlist.map((item, index) => {
       const itemId = getItemId(item);
-      const display = getMenuItemDisplayText(item);
+      const dish = { ...item, name: item.name ?? item.itemName };
+      const display = getMenuItemDisplayText(dish);
       const restaurantName = getRestaurantName(item);
       const quantity = itemId == null ? 0 : cartQuantityById.get(String(itemId)) || 0;
 
@@ -95,7 +96,7 @@ const Wishlist = () => {
         subtitle: display.subtitle,
         restaurantName,
         price: getItemPrice(item),
-        isVeg: isVegDish(item),
+        isVeg: typeof item.isVeg === 'boolean' ? item.isVeg : isVegDish(dish),
         isAvailable: isItemAvailable(item),
         quantity
       };
@@ -200,10 +201,10 @@ const Wishlist = () => {
       <div className="wishlist-title-block">
         <span className="wishlist-kicker">
           <Heart size={16} fill="currentColor" />
-          Saved Collections
+          Saved collections
         </span>
         <h1>Your Wishlist</h1>
-        <p>Keep your favorite dishes and top restaurants close, compare them quickly, and order cravings with a tap.</p>
+        <p>Your saved dishes and restaurants, ready when you are.</p>
       </div>
       <div className="wishlist-toolbar-actions">
         <Link className="wishlist-link-btn secondary" to="/restaurants">
@@ -230,7 +231,7 @@ const Wishlist = () => {
           type="button"
           className={`wishlist-tab-btn ${activeTab === 'all' ? 'active' : ''}`}
           onClick={() => setActiveTab('all')}
-          aria-selected={activeTab === 'all'}
+          aria-pressed={activeTab === 'all'}
         >
           <Sparkles size={16} />
           <span>All Saves</span>
@@ -243,7 +244,7 @@ const Wishlist = () => {
           type="button"
           className={`wishlist-tab-btn ${activeTab === 'dishes' ? 'active' : ''}`}
           onClick={() => setActiveTab('dishes')}
-          aria-selected={activeTab === 'dishes'}
+          aria-pressed={activeTab === 'dishes'}
         >
           <Utensils size={16} />
           <span>Favorite Dishes</span>
@@ -255,8 +256,11 @@ const Wishlist = () => {
         <button
           type="button"
           className={`wishlist-tab-btn ${activeTab === 'restaurants' ? 'active' : ''}`}
-          onClick={() => setActiveTab('restaurants')}
-          aria-selected={activeTab === 'restaurants'}
+          onClick={() => {
+            if (filter === 'cart') setFilter('all');
+            setActiveTab('restaurants');
+          }}
+          aria-pressed={activeTab === 'restaurants'}
         >
           <Building2 size={16} />
           <span>Favorite Restaurants</span>
@@ -278,7 +282,7 @@ const Wishlist = () => {
   );
 
   const renderLoading = () => (
-    <section className="wishlist-loading" aria-label="Loading wishlist">
+    <section role="status" className="wishlist-loading" aria-label="Loading wishlist">
       <div className="wishlist-loading-panel">
         <span className="wishlist-skeleton line wide" />
         <span className="wishlist-skeleton line" />
@@ -299,7 +303,6 @@ const Wishlist = () => {
   const renderEmpty = () => (
     <section className="wishlist-empty-state">
       <div className="wishlist-empty-visual">
-        <img src={DEFAULT_DISH_IMAGE} alt="Fresh meal bowl" />
         <span><Heart size={28} fill="currentColor" /></span>
       </div>
       <div className="wishlist-empty-copy">
@@ -324,29 +327,14 @@ const Wishlist = () => {
     </section>
   );
 
-  const renderNoMatches = () => (
-    <div className="wishlist-no-matches">
-      <Search size={30} />
-      <h3>No saved items match</h3>
-      <p>Try a different search, filter, or sort option.</p>
-      <button type="button" className="wishlist-ghost-btn" onClick={resetFilters}>
-        <X size={16} />
-        Clear filters
-      </button>
-    </div>
-  );
-
   const renderDishCard = (entry) => (
     <article className="wishlist-item-card" key={entry.itemId ?? `${entry.title}-${entry.index}`}>
       <div className="wishlist-item-media">
         <img
-          src={entry.item.imagePath || DEFAULT_DISH_IMAGE}
+          src={foodPhoto(entry.item.imagePath || entry.item.imageUrl || entry.item.image)}
           alt={entry.title}
           loading="lazy"
-          onError={(event) => {
-            event.currentTarget.onerror = null;
-            event.currentTarget.src = DEFAULT_DISH_IMAGE;
-          }}
+          onError={showPhotoPlaceholder}
         />
         <div className="wishlist-remove-wrap">
           <ClickSpark
@@ -402,6 +390,7 @@ const Wishlist = () => {
               <button
                 type="button"
                 className="wishlist-add-btn"
+                aria-label={entry.isAvailable ? `Add ${entry.title} to cart` : `${entry.title} unavailable`}
                 disabled={!entry.isAvailable}
                 onClick={() => handleAddToCart(entry.itemId)}
               >
@@ -429,12 +418,13 @@ const Wishlist = () => {
   const showRestaurants = activeTab === 'all' || activeTab === 'restaurants';
 
   return (
-    <main className="wishlist-page page-enter">
+    <div className="wishlist-page page-enter">
       <div className="wishlist-shell">
+        <ProfileMenu />
         {renderHeader()}
         {renderError()}
 
-        {loading ? renderLoading() : totalSaves === 0 ? renderEmpty() : (
+        {loading ? renderLoading() : totalSaves === 0 ? (wishlistError ? null : renderEmpty()) : (
           <>
             {/* Insights Banner */}
             <section className="wishlist-insight-strip" aria-label="Wishlist summary">
@@ -465,7 +455,8 @@ const Wishlist = () => {
                 <Search size={18} />
                 <input
                   type="search"
-                  placeholder="Search saved dishes or favorite restaurants..."
+                  aria-label="Search saved dishes and restaurants"
+                  placeholder="Search your wishlist"
                   value={query}
                   onChange={event => setQuery(event.target.value)}
                 />
@@ -477,7 +468,7 @@ const Wishlist = () => {
               </label>
 
               <div className="wishlist-filter-chips filter-chip-group">
-                {filterOptions.map(option => (
+                {filterOptions.filter(option => activeTab !== 'restaurants' || option.id !== 'cart').map(option => (
                   <ClickSpark key={option.id} sparkColor="#F7374F" sparkSize={8} sparkRadius={12} sparkCount={6}>
                     <button
                       type="button"
@@ -486,7 +477,7 @@ const Wishlist = () => {
                       onClick={() => setFilter(option.id)}
                     >
                       <span>{option.label}</span>
-                      <small>{option.count}</small>
+                      {activeTab !== 'restaurants' && <small>{option.count}</small>}
                     </button>
                   </ClickSpark>
                 ))}
@@ -499,6 +490,7 @@ const Wishlist = () => {
                   options={WISHLIST_SORT_OPTIONS}
                   label="Sort"
                   ariaLabel="Sort wishlist items"
+                  triggerAriaLabel="Sort wishlist items"
                 />
               </div>
 
@@ -568,7 +560,7 @@ const Wishlist = () => {
                     <button
                       type="button"
                       className="wishlist-view-all-link"
-                      onClick={() => setActiveTab('restaurants')}
+                      onClick={() => { if (filter === 'cart') setFilter('all'); setActiveTab('restaurants'); }}
                     >
                       View only restaurants <ChevronRight size={14} />
                     </button>
@@ -600,6 +592,7 @@ const Wishlist = () => {
                       <RestaurantCard
                         key={restaurant.restaurantId || restaurant.id || idx}
                         restaurant={restaurant}
+                        isWishlisted
                         index={idx}
                         onWishlist={() => toggleRestaurantWishlist(restaurant)}
                       />
@@ -613,8 +606,14 @@ const Wishlist = () => {
       </div>
 
       {conflictPopup && createPortal(
-        <div className="wishlist-modal-overlay" onClick={() => setConflictPopup(null)}>
-          <div className="wishlist-modal" onClick={event => event.stopPropagation()} role="dialog" aria-modal="true" aria-labelledby="wishlist-conflict-title">
+        <dialog
+          aria-labelledby="wishlist-conflict-title"
+          className="wishlist-modal-overlay"
+          ref={node => { if (node && !node.open) node.showModal(); }}
+          onCancel={() => setConflictPopup(null)}
+          onClick={() => setConflictPopup(null)}
+        >
+          <div className="wishlist-modal" onClick={event => event.stopPropagation()}>
             <div className="wishlist-modal-icon">
               <AlertCircle size={30} />
             </div>
@@ -630,10 +629,10 @@ const Wishlist = () => {
               </button>
             </div>
           </div>
-        </div>,
+        </dialog>,
         document.body
       )}
-    </main>
+    </div>
   );
 };
 

@@ -1,3 +1,4 @@
+import { useDeliveryAddress } from '../hooks/useDeliveryAddress';
 import { withCheckoutRequestId, clearCheckoutRequestId } from '../utils/checkoutRequest';
 import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { useCart } from '../context/CartContext';
@@ -5,7 +6,8 @@ import { AuthContext } from '../context/AuthContext';
 import { useNavigate } from 'react-router-dom';
 import { useModal } from '../context/ModalContext';
 import axios from 'axios';
-import { MapPin, CreditCard, Smartphone, Banknote, Truck, Percent, Lock } from 'lucide-react';
+import BillDetails from '../components/BillDetails';
+import { MapPin, CreditCard, Smartphone, Banknote, Lock } from 'lucide-react';
 import { trackEvent } from '../utils/analytics';
 import { getCoordinatePair } from '../utils/restaurantMeta';
 import { QuantityStepper } from '../components/ui';
@@ -16,8 +18,10 @@ const NEUTRAL_MAP_ZOOM = 5;
 const SELECTED_MAP_ZOOM = 14;
 
 const Checkout = () => {
-  const { cart, loading: cartLoading, clearCart, updateQuantity, fetchSurge, fetchCart, coupon } = useCart();
-  const { user, updateUser } = React.useContext(AuthContext);
+  const { cart, cartError, loading: cartLoading, clearCart, updateQuantity, fetchSurge, fetchCart, coupon } = useCart();
+  const { user } = React.useContext(AuthContext);
+  const { selected } = useDeliveryAddress(user);
+  const delivery = selected ?? user;
   const navigate = useNavigate();
   const { showAlert } = useModal();
   const [addressChoice, setAddressChoice] = useState('profile');
@@ -25,7 +29,6 @@ const Checkout = () => {
   const [verifying, setVerifying] = useState(false);
   const [manualLat, setManualLat] = useState(null);
   const [manualLng, setManualLng] = useState(null);
-  const [manualCity, setManualCity] = useState('');
   const [paying, setPaying] = useState(false);
   const [paymentMethod, setPaymentMethod] = useState('card');
   const checkoutItems = cart?.items
@@ -37,7 +40,7 @@ const Checkout = () => {
   const mapInstanceRef = useRef(null);
   const markerRef = useRef(null);
   const [geocoding, setGeocoding] = useState(false);
-  const savedUserCoordinates = useMemo(() => getCoordinatePair(user), [user]);
+  const savedUserCoordinates = useMemo(() => getCoordinatePair(delivery), [delivery]);
   const manualCoordinates = useMemo(
     () => getCoordinatePair({ latitude: manualLat, longitude: manualLng }),
     [manualLat, manualLng]
@@ -97,20 +100,16 @@ const Checkout = () => {
         setManualAddress(data.display_name);
         setManualLat(lat);
         setManualLng(lng);
-        const cityName = data?.address?.city || data?.address?.town || data?.address?.village || data?.address?.suburb || '';
-        setManualCity(cityName);
       } else {
         setManualAddress(`Latitude: ${lat.toFixed(5)}, Longitude: ${lng.toFixed(5)}`);
         setManualLat(lat);
         setManualLng(lng);
-        setManualCity('');
       }
     } catch (err) {
       console.error("Reverse geocoding error:", err);
       setManualAddress(`Latitude: ${lat.toFixed(5)}, Longitude: ${lng.toFixed(5)}`);
       setManualLat(lat);
       setManualLng(lng);
-      setManualCity('');
     } finally {
       setGeocoding(false);
     }
@@ -265,7 +264,7 @@ const Checkout = () => {
       try {
         const itemsList = cart.items ? (Array.isArray(cart.items) ? cart.items : Object.values(cart.items)) : [];
         const formattedItems = itemsList.map(item => ({ id: item.itemId, qty: item.quantity, price: item.price }));
-        const finalAddress = addressChoice === 'profile' ? (user?.address || '') : manualAddress;
+        const finalAddress = addressChoice === 'profile' ? (delivery?.address || '') : manualAddress;
         const firstItem = itemsList[0];
         const restaurantId = firstItem ? firstItem.restaurantId : null;
         const res = await axios.post('/api/orders', createOrderPayload('COD', formattedItems, restaurantId, finalAddress));
@@ -301,7 +300,7 @@ const Checkout = () => {
     try {
       const itemsList = cart.items ? (Array.isArray(cart.items) ? cart.items : Object.values(cart.items)) : [];
       const formattedItems = itemsList.map(item => ({ id: item.itemId, qty: item.quantity, price: item.price }));
-      const finalAddress = addressChoice === 'profile' ? (user?.address || '') : manualAddress;
+      const finalAddress = addressChoice === 'profile' ? (delivery?.address || '') : manualAddress;
       const firstItem = itemsList[0];
       const restaurantId = firstItem ? firstItem.restaurantId : null;
       const res = await axios.post('/api/orders', createOrderPayload('Razorpay', formattedItems, restaurantId, finalAddress));
@@ -376,240 +375,98 @@ const Checkout = () => {
 
   return (
     <>
-      <style>{`
-        .checkout-layout {
-          display: grid;
-          grid-template-columns: minmax(0, 1fr) 380px;
-          width: min(1200px, calc(100% - 40px));
-          margin: 24px auto 48px;
-          gap: 28px;
-          align-items: start;
-        }
-        .chk-card {
-          background: #fff;
-          border: 1px solid var(--border-light);
-          border-radius: 20px;
-          padding: 28px;
-          box-shadow: 0 4px 24px rgba(0,0,0,0.04);
-        }
-        .chk-title {
-          font-size: 1.25rem;
-          font-weight: 800;
-          margin: 0 0 20px;
-          padding-bottom: 14px;
-          border-bottom: 1.5px solid var(--border-light);
-          display: flex;
-          align-items: center;
-          gap: 10px;
-        }
-        .chk-title svg { color: var(--brand-red); }
-        .option-group { display: flex; flex-direction: column; gap: 10px; margin-bottom: 16px; }
-        .option-label {
-          display: flex;
-          align-items: center;
-          gap: 10px;
-          padding: 14px;
-          border: 1.5px solid var(--border-medium);
-          border-radius: 14px;
-          cursor: pointer;
-          font-weight: 600;
-          font-size: 0.95rem;
-          transition: all 0.25s var(--ease-premium);
-        }
-        .option-label:hover { border-color: var(--brand-red); background: rgba(247,55,79,0.02); }
-        .option-label input[type="radio"] { accent-color: var(--brand-red); width: 16px; height: 16px; }
-        .address-field {
-          width: 100%;
-          padding: 12px 14px;
-          border: 1.5px solid var(--border-medium);
-          border-radius: 12px;
-          font-size: 0.95rem;
-          font-family: inherit;
-          outline: none;
-          transition: border-color 0.25s var(--ease-premium);
-        }
-        .address-field:focus { border-color: var(--brand-red); box-shadow: 0 0 0 4px rgba(247,55,79,0.06); }
-        .address-field:disabled { background: var(--bg-surface); color: var(--text-muted); cursor: not-allowed; }
-        .locate-btn {
-          align-self: flex-start;
-          padding: 9px 16px;
-          font-size: 0.82rem;
-          font-weight: 700;
-          background: var(--brand-red);
-          color: white;
-          border: none;
-          border-radius: 10px;
-          cursor: pointer;
-          display: flex;
-          align-items: center;
-          gap: 6px;
-          transition: all 0.25s var(--ease-premium);
-          box-shadow: 0 2px 8px rgba(247,55,79,0.2);
-        }
-        .locate-btn:hover { transform: translateY(-1px); box-shadow: 0 6px 20px rgba(247,55,79,0.3); }
-        .chk-summary {
-          background: var(--bg-surface);
-          padding: 20px;
-          border-radius: 14px;
-          margin-bottom: 20px;
-          border: 1px solid var(--border-light);
-        }
-        .chk-items {
-          display: grid;
-          gap: 12px;
-          margin-bottom: 16px;
-          padding-bottom: 16px;
-          border-bottom: 1px solid var(--border-light);
-        }
-        .chk-item-row {
-          display: grid;
-          grid-template-columns: minmax(0, 1fr) auto;
-          align-items: center;
-          gap: 12px;
-        }
-        .chk-item-copy {
-          min-width: 0;
-        }
-        .chk-item-copy strong,
-        .chk-item-copy span {
-          display: block;
-        }
-        .chk-item-copy strong {
-          overflow: hidden;
-          color: var(--text-primary);
-          font-size: 0.88rem;
-          text-overflow: ellipsis;
-          white-space: nowrap;
-        }
-        .chk-item-copy span {
-          margin-top: 2px;
-          color: var(--text-muted);
-          font-size: 0.75rem;
-        }
-        .chk-row { display: flex; justify-content: space-between; margin-bottom: 8px; color: var(--text-secondary); font-size: 0.9rem; }
-        .chk-divider { border: none; border-top: 1.5px dashed var(--border-light); margin: 12px 0; }
-        .chk-total { font-size: 1.2rem; font-weight: 800; color: var(--text-primary); }
-        .pay-btn {
-          width: 100%;
-          padding: 16px;
-          background: linear-gradient(135deg, var(--success), #4a9a32);
-          color: #fff;
-          border: none;
-          border-radius: 14px;
-          font-size: 1.05rem;
-          font-weight: 700;
-          cursor: pointer;
-          transition: all 0.25s var(--ease-premium);
-          box-shadow: 0 4px 16px rgba(96,178,70,0.25);
-        }
-        .pay-btn:hover:not(:disabled) { transform: translateY(-2px); box-shadow: 0 8px 28px rgba(96,178,70,0.35); }
-        .pay-btn:disabled { opacity: 0.7; cursor: not-allowed; }
-        @media (max-width: 850px) {
-          .checkout-layout { grid-template-columns: 1fr; margin: 16px auto 32px; gap: 20px; }
-        }
-        .spin { animation: spin 1s linear infinite; }
-        @keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
-      `}</style>
+      <div className="zb-purchase page-enter">
+        <header className="purchase-heading"><h1>Checkout</h1></header>
+        {cartError && <p role="alert">{cartError}</p>}
+        <div className="zb-checkout-grid">
+          <section className="chk-card">
+            <h2 className="chk-title"><MapPin size={20} /> Delivery Address</h2>
+            <div className="option-group" role="group" aria-label="Delivery address">
+              <label className="option-label">
+                <input type="radio" name="address" checked={addressChoice === 'profile'} onChange={() => setAddressChoice('profile')} /> Use saved address
+              </label>
+              <label className="option-label">
+                <input type="radio" name="address" checked={addressChoice === 'manual'} onChange={() => setAddressChoice('manual')} /> Enter new address
+              </label>
+            </div>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+              {addressChoice === 'profile' ? (
+                <p className="saved-address">{delivery?.address || 'No saved address. Enter a new address to continue.'}</p>
+              ) : (
+                <input
+                  aria-label="Delivery address"
+                  type="text"
+                  className="address-field"
+                  placeholder="Enter your delivery address"
+                  value={manualAddress}
+                  onChange={event => setManualAddress(event.target.value)}
+                />
+              )}
+              {addressChoice === 'manual' && (
+                <>
+                  <button type="button" onClick={detectLocation} className="locate-btn">
+                    <MapPin size={13} /> {geocoding ? 'Detecting...' : 'Auto-Detect Location'}
+                  </button>
+                  <div ref={mapRef} style={{ height: '220px', borderRadius: '12px', border: '1px solid var(--border-medium)', zIndex: 1 }} />
+                  <p style={{ fontSize: '0.88rem', color: 'var(--text-secondary)', margin: 0 }}>Click the map or use auto-detect to set your delivery location. You can drag the marker after selecting a point.</p>
+                </>
+              )}
+            </div>
+          </section>
 
-      <div className="checkout-layout page-enter">
-        <div className="chk-card">
-          <h2 className="chk-title"><MapPin size={20} /> Delivery Address</h2>
-          <div className="option-group">
-            <label className="option-label">
-              <input type="radio" checked={addressChoice === 'profile'} onChange={() => setAddressChoice('profile')} /> Use saved address
-            </label>
-            <label className="option-label">
-              <input type="radio" checked={addressChoice === 'manual'} onChange={() => setAddressChoice('manual')} /> Enter new address
-            </label>
-          </div>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-            <input
-              type="text"
-              className="address-field"
-              placeholder="Enter your delivery address"
-              value={addressChoice === 'profile' ? (user ? user.address : '') : manualAddress}
-              onChange={(e) => { if (addressChoice === 'manual') setManualAddress(e.target.value); }}
-              disabled={addressChoice === 'profile'}
-            />
-            {addressChoice === 'manual' && (
-              <>
-                <button type="button" onClick={detectLocation} className="locate-btn">
-                  <MapPin size={13} /> {geocoding ? 'Detecting...' : 'Auto-Detect Location'}
-                </button>
-                <div ref={mapRef} style={{ height: '220px', borderRadius: '12px', border: '1px solid var(--border-medium)', zIndex: 1 }} />
-                <p style={{ fontSize: '0.75rem', color: 'var(--text-muted)', margin: 0 }}>Click the map or use auto-detect to set your delivery location. You can drag the marker after selecting a point.</p>
-              </>
-            )}
-          </div>
-        </div>
+          <section className="chk-card">
+            <h2 className="chk-title"><CreditCard size={20} /> Payment</h2>
+            <div className="option-group" role="group" aria-label="Payment method">
+              <label className="option-label"><input type="radio" name="pay" value="card" checked={paymentMethod === 'card'} onChange={e => setPaymentMethod(e.target.value)} /> <CreditCard size={16} /> Credit / Debit Card</label>
+              <label className="option-label"><input type="radio" name="pay" value="upi" checked={paymentMethod === 'upi'} onChange={e => setPaymentMethod(e.target.value)} /> <Smartphone size={16} /> UPI</label>
+              <label className="option-label"><input type="radio" name="pay" value="cod" checked={paymentMethod === 'cod'} onChange={e => setPaymentMethod(e.target.value)} /> <Banknote size={16} /> Cash on Delivery</label>
+            </div>
 
-        <div className="chk-card">
-          <h2 className="chk-title"><CreditCard size={20} /> Payment</h2>
-          <div className="option-group">
-            <label className="option-label"><input type="radio" name="pay" value="card" checked={paymentMethod === 'card'} onChange={e => setPaymentMethod(e.target.value)} /> <CreditCard size={16} /> Credit / Debit Card</label>
-            <label className="option-label"><input type="radio" name="pay" value="upi" checked={paymentMethod === 'upi'} onChange={e => setPaymentMethod(e.target.value)} /> <Smartphone size={16} /> UPI</label>
-            <label className="option-label"><input type="radio" name="pay" value="cod" checked={paymentMethod === 'cod'} onChange={e => setPaymentMethod(e.target.value)} /> <Banknote size={16} /> Cash on Delivery</label>
-          </div>
+          </section>
+          <aside className="cart-summary-panel">
+            <h2>Order summary</h2>
+            <div className="chk-summary">
+              <div className="chk-items" aria-label="Order item quantities">
+                {checkoutItems.map((item) => {
+                  const itemId = item.menuId || item.itemId || item.id;
+                  const itemName = item.itemName || item.menuName || item.name || item.menuItem?.menuName || 'Menu item';
+                  const quantity = Number(item.quantity || 1);
+                  const price = Number(item.price || 0);
 
-          <div className="chk-summary">
-            <div className="chk-items" aria-label="Order item quantities">
-              {checkoutItems.map((item) => {
-                const itemId = item.menuId || item.itemId || item.id;
-                const itemName = item.itemName || item.menuName || item.name || item.menuItem?.menuName || 'Menu item';
-                const quantity = Number(item.quantity || 1);
-                const price = Number(item.price || 0);
-
-                return (
-                  <div className="chk-item-row" key={itemId || itemName}>
-                    <div className="chk-item-copy">
-                      <strong>{itemName}</strong>
-                      <span>&#8377;{price.toFixed(2)} each</span>
+                  return (
+                    <div className="chk-item-row" key={itemId || itemName}>
+                      <div className="chk-item-copy">
+                        <strong>{itemName}</strong>
+                        <span>&#8377;{price.toFixed(2)} each</span>
+                      </div>
+                      <QuantityStepper
+                        value={quantity}
+                        min={0}
+                        max={200}
+                        size="regular"
+                        label={`quantity for ${itemName}`}
+                        disabled={paying || verifying}
+                        onChange={nextQuantity => {
+                          if (nextQuantity || window.confirm('Remove ' + itemName + ' from your cart?')) {
+                            updateQuantity(itemId, nextQuantity);
+                          }
+                        }}
+                      />
                     </div>
-                    <QuantityStepper
-                      value={quantity}
-                      min={0}
-                      max={200}
-                      size="compact"
-                      label={`quantity for ${itemName}`}
-                      disabled={paying || verifying}
-                      onChange={(nextQuantity) => updateQuantity(itemId, nextQuantity)}
-                    />
-                  </div>
-                );
-              })}
+                  );
+                })}
+              </div>
+              <BillDetails cart={cart} coupon={coupon} />
             </div>
-            <div className="chk-row"><span>Item Total</span><span>&#8377;{cart.subtotal.toFixed(2)}</span></div>
-             <div className="chk-row">
-               <span><Truck size={12} style={{ marginRight: 4, verticalAlign: 'middle' }} /> Delivery Fee</span>
-               <span>&#8377;{cart.surgeMultiplier > 1.0 ? Math.max(0, cart.shipping - cart.surgeFee).toFixed(2) : cart.shipping.toFixed(2)}</span>
-             </div>
-             {cart.surgeMultiplier > 1.0 && (
-               <div className="chk-row" style={{ color: 'var(--brand-red)', fontWeight: 600 }}>
-                 <span>⚡ Surge Charge ({cart.surgeReason})</span>
-                 <span>+&#8377;{cart.surgeFee.toFixed(2)}</span>
-               </div>
-             )}
-             <div className="chk-row"><span>Taxes</span><span>&#8377;{cart.tax.toFixed(2)}</span></div>
-             {cart.discount > 0 && (
-               <div className="chk-row" style={{ color: 'var(--success)', fontWeight: 700 }}>
-                 <span><Percent size={12} style={{ marginRight: 2, verticalAlign: 'middle' }} /> Discount</span>
-                 <span>-&#8377;{cart.discount.toFixed(2)}</span>
-               </div>
-             )}
-            <hr className="chk-divider" />
-            <div className="chk-row chk-total">
-              <strong>TO PAY</strong>
-              <strong>&#8377;{cart.total.toFixed(2)}</strong>
-            </div>
-          </div>
 
-          <button onClick={handlePay} className="pay-btn" disabled={paying || verifying}>
-            {paying ? 'Redirecting to Payment...' : `SECURE PAY (\u20B9${cart.total.toFixed(2)})`}
-          </button>
+            <button onClick={handlePay} className="pay-btn" disabled={paying || verifying}>
+              {paying ? 'Redirecting to Payment...' : `SECURE PAY (\u20B9${cart.total.toFixed(2)})`}
+            </button>
 
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px', marginTop: '12px', fontSize: '0.75rem', color: 'var(--text-muted)' }}>
-            <Lock size={12} /> Secured by Razorpay
-          </div>
+            <p className="cart-secure-note">
+              <Lock size={14} /> {paymentMethod === 'cod' ? 'Pay on delivery' : 'Secured by Razorpay'}
+            </p>
+          </aside>
         </div>
       </div>
 

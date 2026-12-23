@@ -1,0 +1,48 @@
+.zb-account-menu {
+  position: relative;
+  width: fit-content;
+  margin-left: auto;
+  z-index: 12;
+}
+.zb-account-menu > button {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  color: inherit;
+  cursor: pointer;
+  background: transparent;
+  border: 0;
+  border-radius: 50%;
+}
+.zb-account-menu > button:is(:hover, [aria-expanded=true]) { background: #8883; }
+.zb-account-menu nav {
+  position: absolute;
+  inset: calc(100% + 4px) 0 auto auto;
+  width: min(228px, 78vw);
+  max-height: min(55dvh, 350px);
+  overflow: auto;
+  padding: 6px;
+  background: var(--bg-card);
+  border: 1px solid var(--border-medium);
+  border-radius: 16px;
+  box-shadow: 0 14px 42px #16071036;
+}
+.zb-account-menu nav[hidden] { display: none; }
+.zb-account-menu nav a {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 46px;
+  padding: 0 14px;
+  font-size: .95rem;
+  font-weight: 550;
+  color: var(--text-primary);
+  border-radius: 10px;
+  text-decoration: none;
+}
+.zb-account-menu nav a:is(:hover, [aria-current]) {
+  background: var(--brand-tint-medium);
+  font-weight: 750;
+}
+.zb-account-menu :is(a, button):focus-visible { outline: 2px solid currentColor; outline-offset: -3px; }

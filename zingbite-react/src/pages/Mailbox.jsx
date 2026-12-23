@@ -1,3 +1,4 @@
+import { mailboxSnippet } from '../utils/mailboxSnippet';
 import { useState, useEffect, useContext, useRef, useCallback } from 'react';
 import axios from 'axios';
 import ZingBiteInlineLoader from '../components/loader/ZingBiteInlineLoader';
@@ -19,6 +20,10 @@ import {
 import { AuthContext } from '../context/AuthContext';
 import useSSE from '../hooks/useSSE';
 import '../styles/mailbox.css';
+
+const recipientLabel = email => email.recipientEmail || (
+  email.userId == null ? 'Recipient unavailable' : `User #${email.userId}`
+);
 
 const getApiPath = (path) => (
   window.location.pathname.startsWith('/zingbite') ? `/zingbite${path}` : path
@@ -280,12 +285,6 @@ const Mailbox = () => {
     }
   };
 
-  const stripHtml = (html) => {
-    if (!html) return '';
-    const text = html.replace(/<[^>]*>/g, '').replace(/\s+/g, ' ').trim();
-    return text.length > 92 ? `${text.substring(0, 92)}...` : text;
-  };
-
   const filteredEmails = emails.filter((email) => {
     const status = normalizeStatus(email.status);
     if (statusFilter === 'SENT' && status !== 'SENT') return false;
@@ -297,7 +296,7 @@ const Mailbox = () => {
       email.subject,
       email.recipientEmail,
       email.status,
-      stripHtml(email.body)
+      mailboxSnippet(email.body)
     ].some((value) => String(value || '').toLowerCase().includes(query));
   });
 
@@ -415,6 +414,13 @@ const Mailbox = () => {
                 ))}
               </div>
 
+              {attentionCount > 0 && (
+                <p className="mailbox-delivery-help">
+                  Attention includes unsent emails. Disabled means outgoing email was turned off.
+                  Failed means delivery was unsuccessful. Contact support if you need a copy.
+                </p>
+              )}
+
               <div className="mailbox-search-grid">
                 <label className="mailbox-search">
                   <Search size={16} />
@@ -422,7 +428,7 @@ const Mailbox = () => {
                     type="search"
                     value={searchTerm}
                     onChange={(event) => setSearchTerm(event.target.value)}
-                    placeholder="Search mailbox"
+                    aria-label="Search mailbox" placeholder="Search mailbox"
                   />
                 </label>
                 <button
@@ -474,7 +480,7 @@ const Mailbox = () => {
                       className={`mailbox-message ${isSelected ? 'selected' : ''}`}
                     >
                       <div className="mailbox-message-meta">
-                        <span>To: {email.recipientEmail || `User #${email.userId}`}</span>
+                        <span>To: {recipientLabel(email)}</span>
                         <time>
                           <Calendar size={10} />
                           {formatDate(email.sentDate)}
@@ -482,7 +488,7 @@ const Mailbox = () => {
                       </div>
                       <strong>{email.subject || 'Untitled message'}</strong>
                       <div className="mailbox-message-footer">
-                        <span>{stripHtml(email.body) || 'No preview text available.'}</span>
+                        <span>{mailboxSnippet(email.body) || 'No preview text available.'}</span>
                         <em style={{ backgroundColor: statusStyle.backgroundColor, color: statusStyle.color }}>
                           {statusStyle.icon} {statusLabel}
                         </em>
@@ -517,7 +523,7 @@ const Mailbox = () => {
                     </div>
                     <div>
                       <dt>To:</dt>
-                      <dd>{selectedEmail.recipientEmail || `User #${selectedEmail.userId}`}</dd>
+                      <dd>{recipientLabel(selectedEmail)}</dd>
                     </div>
                     <div>
                       <dt>Recorded:</dt>

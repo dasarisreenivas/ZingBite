@@ -7,7 +7,7 @@ export const DEFAULT_MORPH_IMAGES = [
     id: 'mountain',
     src: 'https://images.unsplash.com/photo-1563379926898-05f4575a45d8?q=80&w=1400&auto=format&fit=crop',
     title: '50% OFF',
-    subtitle: 'Up to ₹100 | Use Code: ZING50',
+    subtitle: 'Up to ₹150 | Use Code: ZING50',
     badge: 'Promo',
     code: 'ZING50',
     tintVariant: 'discount',

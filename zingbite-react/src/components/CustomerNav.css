@@ -46,7 +46,7 @@
 .zb-place svg:first-child, .zb-search svg { color: var(--nav-red); }
 .zb-top .zb-place { min-width: 0; max-width: 17%; justify-content: flex-start; }
 .zb-place span { min-width: 0; }
-.zb-place small { display: block; font-size: 11px; color: var(--text-secondary); }
+.zb-place small { display: block; font-size: 0.8125rem; color: var(--text-secondary); }
 .zb-place span span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .zb-place svg:last-child, .zb-account summary svg:last-child { width: 14px; }
 .zb-search {
@@ -118,7 +118,7 @@
   border-radius: 18px;
   background: #bc1936;
   padding: 3px 6px;
-  font-size: 11px;
+  font-size: 0.8125rem;
   color: white;
 }
 .zb-top .zb-back { margin-left: auto; }
@@ -148,8 +148,8 @@
 @media (max-width: 767.98px) {
   .zb-top { gap: 4px 10px; padding-inline: 14px; }
   .zb-browse {
-    grid-template-columns: auto minmax(0, 1fr) auto;
-    grid-template-areas: "brand place account" "search search search";
+    grid-template-columns: auto minmax(0, 1fr) auto auto;
+    grid-template-areas: "brand place assistant account" "search search search search";
   }
   .zb-links, .zb-account summary svg:last-child { display: none; }
   .zb-dock {
@@ -161,7 +161,7 @@
     border-top: 1px solid var(--border-light);
     box-shadow: 0 -6px 20px #10091208;
   }
-  .zb-dock a { position: relative; min-height: 52px; flex-direction: column; gap: 4px; font-size: 11px; }
+  .zb-dock a { position: relative; min-height: 52px; flex-direction: column; gap: 4px; font-size: 0.8125rem; }
   .zb-dock .zb-count { position: absolute; top: 0; left: 54%; padding: 1px 4px; }
   .zb-dock ~ footer { margin-bottom: calc(65px + env(safe-area-inset-bottom)); }
   .zb-dock ~ .zingbot-root {
@@ -197,3 +197,27 @@
   .zb-search input::placeholder { font-size: 14px; }
 }
 
+
+.zb-top .zb-open-assistant { display: none; }
+@media (max-width: 1320px) {
+  .zb-top .zb-open-assistant {
+    grid-area: assistant;
+    display: inline-grid;
+    place-items: center;
+    min-width: 44px;
+    min-height: 44px;
+    border: none;
+    background: var(--nav-red);
+    color: var(--bg-card);
+    border-radius: 50%;
+    cursor: pointer;
+  }
+  .zb-open-assistant:focus-visible { outline: 3px solid var(--text-primary); outline-offset: 2px; }
+  .zb-header:has(.zb-open-assistant) ~ .zingbot-root:has(.zingbot-fab) { display: none; }
+}
+@media (min-width: 768px) and (max-width: 991.98px) {
+  .zb-browse {
+    grid-template-columns: auto minmax(0, 1fr) auto auto auto;
+    grid-template-areas: "brand place links assistant account" "search search search search search";
+  }
+}

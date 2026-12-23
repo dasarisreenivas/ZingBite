@@ -47,6 +47,18 @@ describe('AIAssistant Component tests', () => {
     );
   };
 
+  test('returns focus to the mobile launcher after Escape without sending', () => {
+    renderComponent();
+    const { getByText } = render(<button type="button">Header launcher</button>);
+    const trigger = getByText('Header launcher');
+    fireEvent(trigger, new Event('zingbite:open-assistant', { bubbles: true }));
+    const close = screen.getByRole('button', { name: 'Close ZingBot' });
+    expect(close).toHaveFocus();
+    fireEvent.keyDown(close, { key: 'Escape' });
+    expect(trigger).toHaveFocus();
+    expect(axios.post).not.toHaveBeenCalled();
+  });
+
   test('should render the floating button initially', () => {
     renderComponent();
     const floatBtn = screen.getByTitle('ZingBite AI Assistant');

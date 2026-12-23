@@ -1,3 +1,4 @@
+import { useDeliveryAddress } from '../hooks/useDeliveryAddress';
 import { createContext, useState, useEffect, useContext, useMemo, useCallback, useRef } from 'react';
 import axios from 'axios';
 import { trackEvent } from '../utils/analytics';
@@ -51,6 +52,8 @@ const persistCoupon = (coupon) => {
 
 export const CartProvider = ({ children }) => {
   const { user } = useContext(AuthContext);
+  const { selected } = useDeliveryAddress(user);
+  const delivery = selected ?? user;
   const [cart, setCart] = useState(INITIAL_CART);
   const [, setSurge] = useState({ multiplier: 1.0, reason: 'Normal', fee: 0.0 });
   const [loading, setLoading] = useState(true);
@@ -115,15 +118,15 @@ export const CartProvider = ({ children }) => {
 
   useEffect(() => {
     const updateSurgeAndCart = async () => {
-      if (user && user.latitude && user.longitude) {
-        await fetchSurge(user.latitude, user.longitude);
+      if (delivery?.latitude != null && delivery?.longitude != null) {
+        await fetchSurge(delivery.latitude, delivery.longitude);
         await fetchCart();
       } else {
         await fetchCart();
       }
     };
     updateSurgeAndCart();
-  }, [user?.latitude, user?.longitude, fetchSurge, fetchCart]);
+  }, [delivery?.latitude, delivery?.longitude, fetchSurge, fetchCart]);
 
   useEffect(() => {
     persistCoupon(coupon);

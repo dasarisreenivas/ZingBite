@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect, useCallback, useMemo } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import { ArrowRight, Clock, Flame, Heart, MapPin, Sparkles, Star } from 'lucide-react';
 import ClickSpark from '../ui/ClickSpark';
 import {
@@ -16,8 +16,7 @@ import { getCachedData, setCachedData } from '../../utils/clientCache';
 import axios from 'axios';
 import './RestaurantCard.css';
 
-const RESTAURANT_FALLBACK_IMAGE =
-  'https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?auto=format&fit=crop&w=1200&q=80';
+import { foodPlaceholder, showPhotoPlaceholder } from '../../utils/foodPhoto';
 
 /**
  * Premium, Production-Ready RestaurantCard Component
@@ -39,7 +38,6 @@ export default function RestaurantCard({
   customerCoords,
   className = '',
 }) {
-  const navigate = useNavigate();
   const cardRef = useRef(null);
   const [isVisible, setIsVisible] = useState(false);
   const [isHeartPopping, setIsHeartPopping] = useState(false);
@@ -61,17 +59,16 @@ export default function RestaurantCard({
 
   // Resolve dynamic restaurant fields
   const id = restaurant.restaurantId ?? restaurant.id ?? 1;
-  const name = restaurant.restaurantName || restaurant.name || 'Spice Garden';
+  const name = restaurant.restaurantName || restaurant.name || 'Restaurant';
   const cuisine =
     restaurant.cusineType ||
     restaurant.cuisine ||
-    restaurant.cuisines ||
-    'South Indian · North Indian · Biryani';
+    restaurant.cuisines || '';
   const image =
     restaurant.imagePath ||
     restaurant.image ||
     restaurant.imageUrl ||
-    RESTAURANT_FALLBACK_IMAGE;
+    foodPlaceholder;
   const isOpen = restaurant.isOpen !== false;
 
   // Asynchronously fetch actual lowest & highest prices and real review counts
@@ -110,28 +107,24 @@ export default function RestaurantCard({
   }, [id, restaurant]);
 
   // Rating resolution
-  const ratingRaw = restaurant.rating ?? 4.8;
+  const ratingRaw = restaurant.rating;
   const ratingText = formatRating(ratingRaw);
   const ratingVal = parseFloat(ratingText);
   const reviewCount = actualReviewCount !== null ? actualReviewCount : formatReviewCount(restaurant);
 
   // Metadata formatting
-  const deliveryTime = formatDeliveryTime(restaurant.deliveryTime) || '25–30 min';
+  const deliveryTime = restaurant.deliveryTime ? formatDeliveryTime(restaurant.deliveryTime) : null;
   const priceRange = actualPrice || formatRestaurantPrice(restaurant) || (restaurant.priceRange && restaurant.priceRange !== '₹₹' ? restaurant.priceRange : null);
-  const distance =
-    (customerCoords ? getRestaurantDistanceLabel(restaurant, customerCoords) : null) ||
-    restaurant.distance ||
-    '2.4 km';
+  const distance = customerCoords ? getRestaurantDistanceLabel(restaurant, customerCoords) : null;
 
   // Description / Tagline
   const description =
     restaurant.description ||
     restaurant.tagline ||
-    restaurant.address ||
-    'Authentic Indian flavors, freshly prepared dishes and rich aromatic spices in a warm dining experience.';
+    restaurant.address;
 
   // Offer / Eyebrow badge
-  const isPopular = ratingText === 'New' || (!isNaN(ratingVal) && ratingVal >= 4.3);
+  const isPopular = (!isNaN(ratingVal) && ratingVal >= 4.3);
   const customBadge = restaurant.offer || restaurant.badge;
 
   // Determine wishlist state
@@ -256,10 +249,7 @@ export default function RestaurantCard({
           alt={`${name} dining and food`}
           className="restaurant-card-image"
           loading="lazy"
-          onError={(e) => {
-            e.currentTarget.onerror = null;
-            e.currentTarget.src = RESTAURANT_FALLBACK_IMAGE;
-          }}
+          onError={showPhotoPlaceholder}
         />
 
         {/* Subtle Vignette Gradient */}
@@ -329,7 +319,7 @@ export default function RestaurantCard({
               {name}
             </Link>
           </h3>
-          <div className="restaurant-card-rating" aria-label={`Rating: ${ratingText} out of 5 stars`}>
+          <div className="restaurant-card-rating" aria-label={ratingText === 'New' ? 'No rating yet' : `Rating: ${ratingText} out of 5 stars`}>
             <Star size={13} className="rating-star" fill="#F7374F" stroke="#F7374F" />
             <span className="rating-score">{ratingText}</span>
             {reviewCount !== null && reviewCount !== undefined && (
@@ -343,21 +333,20 @@ export default function RestaurantCard({
 
         {/* Clean Minimal Metadata Row */}
         <div className="restaurant-card-meta">
-          <span className="meta-item">
+          {deliveryTime && <span className="meta-item">
             <Clock size={12} className="meta-icon" />
             <span>{deliveryTime}</span>
-          </span>
+          </span>}
           {priceRange && (
             <>
-              <span className="meta-sep">·</span>
+              {deliveryTime && <span className="meta-sep">·</span>}
               <span className="meta-item meta-price">{priceRange}</span>
             </>
           )}
-          <span className="meta-sep">·</span>
-          <span className="meta-item">
+          {distance && <span className="meta-item">
             <MapPin size={12} className="meta-icon" />
             <span>{distance}</span>
-          </span>
+          </span>}
         </div>
 
         {/* Editorial Restaurant Description */}

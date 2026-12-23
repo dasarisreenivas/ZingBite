@@ -3,6 +3,7 @@ import axios from 'axios';
 const EARTH_RADIUS_KM = 6371;
 
 const toFiniteNumber = (value) => {
+  if (value == null || typeof value === 'boolean' || String(value).trim() === '') return null;
   const number = Number(value);
   return Number.isFinite(number) ? number : null;
 };
@@ -39,6 +40,7 @@ export const getCoordinatePair = (source) => {
  * @returns {{ lat: number, lng: number } | null}
  */
 export const getHomeCustomerCoordinates = (payload, fallbackCoords = null) => {
+  if (payload?.locationSource === 'fallback') return getCoordinatePair(fallbackCoords);
   const payloadCoords = getCoordinatePair(payload?.customerLocation)
     || getCoordinatePair(payload?.userLocation)
     || getCoordinatePair(payload?.sessionLocation)

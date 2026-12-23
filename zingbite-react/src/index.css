@@ -2,7 +2,11 @@
 @import "tailwindcss";
 @import "./styles/chevrons.css";
 
-@theme {
+@theme static {
+  --font-sans: 'Inter', system-ui, sans-serif;
+  --font-display: 'Outfit', 'Inter', system-ui, sans-serif;
+  --font-weight-title: 700;
+  --font-weight-control: 600;
   --color-brand-red: #F7374F;
   --color-brand-red-hover: #e02f43;
   --color-brand-red-dark: #ff4d6a;
@@ -93,7 +97,7 @@ html {
 }
 
 body {
-  font-family: 'Inter', sans-serif;
+  font-family: var(--font-sans);
   background: var(--bg-main);
   color: var(--text-primary);
   transition: background-color 0.3s ease, color 0.3s ease;
@@ -177,8 +181,11 @@ main {
 }
 
 h1, h2, h3, h4, h5, h6 {
-  font-family: 'Outfit', sans-serif;
-  font-weight: 700;
+  font-family: var(--font-display);
+  font-weight: var(--font-weight-title);
+  line-height: 1.25;
+  letter-spacing: -0.015em;
+  overflow-wrap: anywhere;
 }
 
 a {
@@ -195,8 +202,8 @@ img {
   max-width: 100%;
 }
 
-button {
-  font-family: 'Inter', sans-serif;
+button, input, select, textarea {
+  font-family: var(--font-sans);
 }
 
 /* ===== PREMIUM ANIMATION SYSTEM ===== */

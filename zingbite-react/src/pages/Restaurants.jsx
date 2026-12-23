@@ -167,14 +167,14 @@ export default function Restaurants() {
           align-items: center;
           gap: 7px;
           color: var(--brand-red);
-          font-weight: 900;
+          font-weight: var(--font-weight-control);
           font-size: 0.86rem;
           text-decoration: none;
           margin-bottom: 16px;
         }
         .restaurants-hero h1 {
           margin: 0;
-          font-family: 'Outfit', sans-serif;
+          font-family: var(--font-display);
           font-size: clamp(2rem, 4vw, 3.2rem);
           line-height: 1.05;
           color: var(--text-primary);
@@ -228,7 +228,7 @@ export default function Restaurants() {
           background: none;
           color: var(--brand-red);
           font: inherit;
-          font-weight: 900;
+          font-weight: var(--font-weight-control);
           cursor: pointer;
           padding: 0;
         }
@@ -247,7 +247,7 @@ export default function Restaurants() {
         }
         .restaurants-summary h2 {
           margin: 0;
-          font-family: 'Outfit', sans-serif;
+          font-family: var(--font-display);
           color: var(--text-primary);
         }
         .restaurants-summary span {
@@ -315,7 +315,7 @@ export default function Restaurants() {
           color: #fff;
           padding: 0 10px;
           font-size: 0.74rem;
-          font-weight: 900;
+          font-weight: var(--font-weight-control);
         }
         .restaurants-popular {
           left: 12px;
@@ -336,7 +336,7 @@ export default function Restaurants() {
         }
         .restaurants-card-title h3 {
           margin: 0;
-          font-family: 'Outfit', sans-serif;
+          font-family: var(--font-display);
           font-size: 1.18rem;
           line-height: 1.12;
           white-space: nowrap;
@@ -373,7 +373,7 @@ export default function Restaurants() {
           border: 1px solid rgba(247,55,79,0.08);
           color: var(--text-secondary);
           font-size: 0.8rem;
-          font-weight: 800;
+          font-weight: var(--font-weight-control);
           white-space: nowrap;
         }
         .restaurants-meta-row svg {
@@ -395,7 +395,7 @@ export default function Restaurants() {
           border-radius: 999px;
           padding: 3px 9px;
           font-size: 0.72rem;
-          font-weight: 900;
+          font-weight: var(--font-weight-control);
           text-transform: uppercase;
         }
         .restaurants-open span {
@@ -441,7 +441,7 @@ export default function Restaurants() {
           color: #fff;
           min-height: 40px;
           padding: 0 18px;
-          font-weight: 900;
+          font-weight: var(--font-weight-control);
           cursor: pointer;
         }
         @keyframes restaurantsFadeUp {
@@ -462,8 +462,8 @@ export default function Restaurants() {
         <Link to="/" className="restaurants-back">
           <ArrowLeft size={16} /> Back home
         </Link>
-        <h1>Restaurants near you</h1>
-        <p>Browse every nearby restaurant in one place, compare ratings and delivery times, then jump straight into the menu you want.</p>
+        <h1>Browse restaurants</h1>
+        <p>Browse restaurants in one place, compare ratings and delivery times, then jump straight into the menu you want.</p>
 
         <div className="restaurants-toolbar">
           <label className="restaurants-search">

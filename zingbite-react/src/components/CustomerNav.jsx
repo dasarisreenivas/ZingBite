@@ -1,12 +1,14 @@
+import { useDeliveryAddress } from '../hooks/useDeliveryAddress';
 import { useEffect, useRef } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import {
   ArrowLeft, ArrowRight, ChevronDown, CircleHelp, Flame, Heart, House, LogOut, Mail,
-  MapPin, Moon, ReceiptText, Search, ShoppingCart, Sun, Tag, UserRound,
+  MapPin, Moon, ReceiptText, Search, ShoppingCart, Sparkles, Sun, Tag, UserRound,
 } from 'lucide-react';
 import './CustomerNav.css';
 
 export default function CustomerNav({ user, count, onLogout, darkMode, toggleTheme, scrolled }) {
+  const { selected } = useDeliveryAddress(user);
   const { pathname, hash, search } = useLocation();
   const navigate = useNavigate();
   const input = useRef(null);
@@ -80,8 +82,8 @@ export default function CustomerNav({ user, count, onLogout, darkMode, toggleThe
             </>
           ) : (
             <>
-              <Link className="zb-place" to={user ? '/profile' : '/login?redirect=/profile'}>
-                <MapPin /><span><small>Deliver to</small><span>{user?.address || 'Set location'}</span></span><ChevronDown />
+              <Link className="zb-place" to={user ? '/profile/delivery' : '/login?redirect=/profile/delivery'}>
+                <MapPin /><span><small>Deliver to</small><span>{selected?.address || user?.address || 'Set location'}</span></span><ChevronDown />
               </Link>
               <form role="search" className="zb-search" onSubmit={submit}>
                 <label>
@@ -95,6 +97,12 @@ export default function CustomerNav({ user, count, onLogout, darkMode, toggleThe
               {account}
             </>
           )}
+          <button type="button" className="zb-open-assistant" aria-label="Open ZingBot assistant"
+            title="ZingBot" aria-haspopup="dialog" onClick={event => {
+              event.currentTarget.dispatchEvent(new Event('zingbite:open-assistant', { bubbles: true }));
+            }}>
+            <Sparkles aria-hidden="true" />
+          </button>
         </nav>
       </header>
       {!compact && (

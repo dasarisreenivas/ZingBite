@@ -56,3 +56,14 @@ it('shows one offer per banner on phones and keeps both offers reachable', () =>
     vi.unstubAllGlobals();
   }
 });
+
+it('uses the current ZING50 cap even for the older banner copy', () => {
+  render(<HotDeals deals={[{ title: '50% OFF', description: 'Up to \u20b9100 | Use Code: ZING50' }]} />);
+  expect(screen.getByText('Save up to \u20b9150')).toBeInTheDocument();
+  expect(screen.queryByText(/100/)).toBeNull();
+  const dialog = document.querySelector('dialog');
+  dialog.showModal = vi.fn();
+  fireEvent.click(screen.getByLabelText('Details for 50% OFF'));
+  expect(dialog).toHaveTextContent('50% off the item subtotal');
+  expect(dialog).toHaveTextContent('No expiry date provided');
+});

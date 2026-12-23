@@ -1,18 +1,22 @@
+import { useDeliveryAddress } from '../hooks/useDeliveryAddress';
 import { useCallback, useContext, useEffect, useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import ProfileMenu from '../components/ProfileMenu';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import axios from 'axios';
 import ZingBiteInlineLoader from '../components/loader/ZingBiteInlineLoader';
 import {
+  Bell,
+  Moon,
   ArrowRight,
+  ArrowLeft,
   Bike,
   Building2,
   Calendar,
   CheckCircle,
-  ChefHat,
   ChevronRight,
   Edit3,
   FileText,
-  Home,
+  ChevronDown,
   Loader,
   Lock,
   Mail,
@@ -26,8 +30,9 @@ import {
   Trash2,
   User
 } from 'lucide-react';
+import { useTheme } from '../context/ThemeContext';
 import { AuthContext } from '../context/AuthContext';
-import SortDropdown from '../components/SortDropdown';
+import { motion, useReducedMotion } from 'motion/react';
 import { useCart } from '../context/CartContext';
 import { useModal } from '../context/ModalContext';
 import useLeaflet from '../hooks/useLeaflet';
@@ -36,20 +41,11 @@ import '../styles/profile.css';
 
 const ORDERS_PAGE_SIZE = 5;
 const DEFAULT_MAP_CENTER = [12.9716, 77.5946];
-const ADDRESS_LABEL_OPTIONS = [
-  { value: 'Home', label: 'Home', description: 'Primary residential address', icon: Home },
-  { value: 'Work', label: 'Work', description: 'Office or workplace address', icon: Building2 },
-  { value: 'Other', label: 'Other', description: 'Any other delivery address', icon: MapPin }
-];
-
-const KITCHEN_ADDRESS_LABEL_OPTIONS = [
-  { value: 'Primary Kitchen', label: 'Primary Kitchen', description: 'Main cooking & order dispatch facility', icon: Building2 },
-  { value: 'Branch Kitchen', label: 'Branch Kitchen', description: 'Secondary outlet or express counter', icon: ChefHat },
-  { value: 'Cloud Kitchen', label: 'Cloud Kitchen', description: 'Delivery-only production unit', icon: MapPin },
-  { value: 'Supply Warehouse', label: 'Supply Warehouse', description: 'Ingredient storage & inventory hub', icon: Package }
-];
+const ADDRESS_LABEL_OPTIONS = ['Home', 'Work', 'Office', 'Other'];
+const KITCHEN_ADDRESS_LABEL_OPTIONS = ['Primary Kitchen', 'Branch Kitchen', 'Cloud Kitchen', 'Supply Warehouse'];
 
 const toNumber = (value) => {
+  if (value == null || value === '') return null;
   const number = Number(value);
   return Number.isFinite(number) ? number : null;
 };
@@ -64,7 +60,7 @@ const formatMoney = (value) => {
   return Number.isFinite(amount) ? amount.toFixed(2) : '0.00';
 };
 
-const normalizeStatus = (status) => String(status || 'Delivered').trim().toUpperCase().replace(/[\s-]/g, '_');
+const normalizeStatus = (status) => String(status || 'Unknown').trim().toUpperCase().replace(/[\s-]/g, '_');
 
 const getStatusClass = (status) => {
   const normalized = normalizeStatus(status).toLowerCase();
@@ -91,57 +87,107 @@ const getOrderId = (order) => {
   return String(rawId).startsWith('ZB-') ? String(rawId) : `ZB-${rawId}`;
 };
 
-const Profile = () => {
-  const { user, updateUser, loading: authLoading } = useContext(AuthContext);
+function profileFields(user) {
+  return {
+    username: user?.userName || user?.username || '',
+    email: user?.email || '',
+    mobile: String(user?.phoneNumber || user?.mobile || ''),
+    address: user?.address || '',
+    latitude: toNumber(user?.latitude),
+    longitude: toNumber(user?.longitude),
+    city: user?.city || ''
+  };
+}
+
+function SavedAddressText({ address }) {
+  const text = useRef(null);
+  const [expanded, setExpanded] = useState(false);
+  const [overflows, setOverflows] = useState(false);
+
+  useEffect(() => {
+    if (expanded) return;
+    const node = text.current;
+    const measure = () => setOverflows(node.scrollHeight > node.clientHeight);
+    measure();
+    if (typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(measure);
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [address, expanded]);
+
+  return (
+    <>
+      <p ref={text} className={expanded ? 'saved-text expanded' : 'saved-text'}>
+        <span>{address.address}</span>
+        {address.city && !address.address.toLowerCase().includes(address.city.toLowerCase()) && <span>, {address.city}</span>}
+      </p>
+      {(expanded || overflows) && (
+        <button type="button" className="saved-expand" aria-expanded={expanded}
+          aria-label={`${expanded ? 'Collapse' : 'Show full'} ${address.type} address`}
+          onClick={() => setExpanded(open => !open)}>
+          <ChevronDown size={17} aria-hidden="true" />
+        </button>
+      )}
+    </>
+  );
+}
+
+function Profile() {
+  const auth = useContext(AuthContext);
+  const { section } = useParams();
+  const page = ['edit', 'orders', 'addresses', 'delivery', 'preferences'].includes(section) ? section : 'profile';
+  return <Account key={[auth.user?.email || auth.user?.userID, page].join(':')} page={page} {...auth} />;
+}
+
+const Account = ({ page, user, updateUser, logout, loading: authLoading }) => {
+  const { darkMode, toggleTheme } = useTheme();
+  const alertKey = 'orderAlerts_' + (user?.email || user?.userID);
+  const [alerts, setAlerts] = useState(() => {
+    try {
+      return localStorage.getItem(alertKey) === 'true';
+    } catch {
+      return false;
+    }
+  });
+  const [notice, setNotice] = useState('');
+  const [ordersError, setOrdersError] = useState('');
+  const [retry, setRetry] = useState(0);
   const { addToCart } = useCart();
   const { showAlert } = useModal();
   const { leafletLoaded, L } = useLeaflet();
   const navigate = useNavigate();
 
   const isRestaurantAdmin = user?.role === 'restaurant_admin';
-  const [activeTab, setActiveTab] = useState('profile');
-  const [isEditing, setIsEditing] = useState(false);
+  const [managerTab, setManagerTab] = useState('profile');
+  const reduceMotion = useReducedMotion();
+  const deliveryPage = !isRestaurantAdmin && page === 'delivery';
+  const activeTab = isRestaurantAdmin ? managerTab : deliveryPage ? 'addresses' : page === 'edit' ? 'profile' : page;
+  const [managerEditing, setManagerEditing] = useState(false);
+  const isEditing = isRestaurantAdmin ? managerEditing : page === 'edit';
   const [loading, setLoading] = useState(false);
   const [geocoding, setGeocoding] = useState(false);
   const [reordering, setReordering] = useState(false);
-  const [roleUpgrade, setRoleUpgrade] = useState({ action: '', loading: false });
-  const [showAddressForm, setShowAddressForm] = useState(false);
+  const [showAddressForm, setShowAddressForm] = useState(deliveryPage);
+  const [mapExpanded, setMapExpanded] = useState(false);
   const [visibleOrderCount, setVisibleOrderCount] = useState(ORDERS_PAGE_SIZE);
   const [pastOrders, setPastOrders] = useState([]);
   const [ordersLoading, setOrdersLoading] = useState(true);
   const [restaurantDetails, setRestaurantDetails] = useState(null);
   const [restaurantLoading, setRestaurantLoading] = useState(false);
 
-  const [profileData, setProfileData] = useState({
-    username: user?.userName || user?.username || 'Guest User',
-    email: user?.email || 'guest@zingbite.com',
-    mobile: String(user?.phoneNumber || user?.mobile || ''),
-    address: user?.address || 'Address not saved',
-    latitude: toNumber(user?.latitude),
-    longitude: toNumber(user?.longitude),
-    city: user?.city || ''
-  });
+  const [profileData, setProfileData] = useState(() => profileFields(user));
+  const { addresses, selected, save } = useDeliveryAddress(user);
 
-  const [addresses, setAddresses] = useState(() => {
-    const saved = user?.email ? localStorage.getItem(`addresses_${user.email}`) : null;
-    if (saved) {
-      try {
-        return JSON.parse(saved);
-      } catch {
-        // Ignore malformed saved addresses and fall back to defaults
-      }
+  function saveAddresses(next, message, active) {
+    try {
+      save(next, active);
+      showAlert(message, 'success');
+      return true;
+    } catch {
+      showAlert('Could not save addresses on this device.', 'error');
+      return false;
     }
-    if (user?.role === 'restaurant_admin') {
-      return [
-        { id: 1, type: 'Primary Kitchen', address: user?.address || 'Main Kitchen, Culinary Zone, Indiranagar, Bangalore', city: user?.city || 'Bangalore' },
-        { id: 2, type: 'Branch Kitchen', address: 'Plot 42, Industrial Cloud Kitchen Hub, Whitefield, Bangalore', city: 'Bangalore' }
-      ];
-    }
-    return [
-      { id: 1, type: 'Home', address: user?.address || '123 Main Street, Indiranagar, Bangalore', city: user?.city || 'Bangalore' },
-      { id: 2, type: 'Work', address: '456 Tech Park, Whitefield, Bangalore', city: 'Bangalore' }
-    ];
-  });
+  }
 
   const [newAddress, setNewAddress] = useState({
     type: user?.role === 'restaurant_admin' ? 'Primary Kitchen' : 'Other',
@@ -154,9 +200,9 @@ const Profile = () => {
   const mapRef = useRef(null);
   const mapInstanceRef = useRef(null);
   const markerRef = useRef(null);
-  const isFetchingOrdersRef = useRef(false);
 
-  const userName = profileData.username;
+
+  const userName = user?.userName || user?.username || 'My account';
   const visiblePastOrders = pastOrders.slice(0, visibleOrderCount);
   const hasMorePastOrders = visibleOrderCount < pastOrders.length;
 
@@ -175,56 +221,44 @@ const Profile = () => {
     }
   }, [user?.role]);
 
-  const fetchPastOrders = useCallback(async (isBackground = false) => {
-    if (user?.role === 'restaurant_admin') return;
-    if (isFetchingOrdersRef.current) return;
-    isFetchingOrdersRef.current = true;
-    if (!isBackground) setOrdersLoading(true);
-    try {
-      const res = await axios.get('/api/orders');
-      setPastOrders(Array.isArray(res.data) ? res.data : []);
-    } catch (err) {
-      console.error('Error fetching past orders:', err);
-    } finally {
-      if (!isBackground) setOrdersLoading(false);
-      isFetchingOrdersRef.current = false;
-    }
-  }, [user?.role]);
-
   useEffect(() => {
-    if (!user) return;
-    setProfileData({
-      username: user.userName || user.username || 'Guest User',
-      email: user.email || 'guest@zingbite.com',
-      mobile: String(user.phoneNumber || user.mobile || ''),
-      address: user.address || 'Address not saved',
-      latitude: toNumber(user.latitude),
-      longitude: toNumber(user.longitude),
-      city: user.city || ''
+    if (user && isRestaurantAdmin) fetchRestaurantProfile();
+  }, [fetchRestaurantProfile, user, isRestaurantAdmin]);
+
+  const viewingOrders = !!user && !isRestaurantAdmin && activeTab === 'orders';
+  useEffect(() => {
+    if (!viewingOrders) return;
+    const controller = new AbortController();
+    setOrdersLoading(true);
+    setOrdersError('');
+    axios.get('/api/orders', {
+      params: { limit: visibleOrderCount + 1 },
+      timeout: 10000,
+      signal: controller.signal
+    }).then(({ data }) => {
+      if (!Array.isArray(data) || data.some(order => !order?.id && !order?.orderId)) {
+        throw new Error('Invalid order history');
+      }
+      if (!controller.signal.aborted) setPastOrders(data);
+    }).catch(error => {
+      if (!controller.signal.aborted) {
+        setOrdersError(error.code === 'ECONNABORTED'
+          ? 'Order history took too long to load.'
+          : 'Could not load your orders.');
+      }
+    }).finally(() => {
+      if (!controller.signal.aborted) setOrdersLoading(false);
     });
-  }, [user]);
-
-  useEffect(() => {
-    if (user?.email) {
-      localStorage.setItem(`addresses_${user.email}`, JSON.stringify(addresses));
-    }
-  }, [addresses, user?.email]);
-
-  useEffect(() => {
-    if (user && !isRestaurantAdmin) {
-      fetchPastOrders(false);
-    }
-    if (user && isRestaurantAdmin) {
-      fetchRestaurantProfile();
-    }
-  }, [fetchPastOrders, fetchRestaurantProfile, user, isRestaurantAdmin]);
+    return () => controller.abort();
+  }, [viewingOrders, visibleOrderCount, retry]);
 
   const profileSsePath = window.location.pathname.startsWith('/zingbite')
     ? '/zingbite/api/stream?topic=user_orders'
     : '/api/stream?topic=user_orders';
 
   useSSE(user && !isRestaurantAdmin ? profileSsePath : null, () => {
-    fetchPastOrders(true);
+    if (alerts) setNotice('Order update received. Check Orders for the latest status.');
+    if (viewingOrders && !ordersLoading) setRetry(value => value + 1);
   }, { enabled: !!user && !isRestaurantAdmin });
 
   const reverseGeocode = async (lat, lng, targetField) => {
@@ -232,7 +266,7 @@ const Profile = () => {
     try {
       const response = await fetch(`https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}&zoom=18`);
       const data = await response.json();
-      if (!data?.display_name) return;
+      if (!data?.display_name) throw new Error('No address found');
       const city = data.address?.city || data.address?.town || data.address?.village || data.address?.county || '';
       if (targetField === 'profile') {
         setProfileData(prev => ({ ...prev, address: data.display_name, latitude: lat, longitude: lng, city }));
@@ -241,6 +275,7 @@ const Profile = () => {
       }
     } catch (err) {
       console.error('Reverse geocoding error:', err);
+      showAlert('Could not find this location. Enter the address manually.', 'error');
     } finally {
       setGeocoding(false);
     }
@@ -314,9 +349,13 @@ const Profile = () => {
     });
 
     const invalidateTimer = setTimeout(() => map.invalidateSize(), 200);
+    const observer = typeof ResizeObserver !== 'undefined'
+      ? new ResizeObserver(() => map.invalidateSize()) : null;
+    observer?.observe(mapRef.current);
 
     return () => {
       clearTimeout(invalidateTimer);
+      observer?.disconnect();
       map.remove();
       mapInstanceRef.current = null;
       markerRef.current = null;
@@ -325,21 +364,31 @@ const Profile = () => {
 
   const handleProfileSave = async (event) => {
     event.preventDefault();
+    if (!profileData.username.trim()) return showAlert('Enter your full name.', 'error');
+    if (!profileData.address.trim()) return showAlert('Enter your default address.', 'error');
+    if (!/^\+?[0-9 ()-]+$/.test(profileData.mobile.trim()) ||
+        !/^\d{10,15}$/.test(profileData.mobile.replace(/\D/g, ''))) {
+      return showAlert('Enter a mobile number with 10 to 15 digits.', 'error');
+    }
     setLoading(true);
     try {
       const res = await axios.post('/api/profile', {
         action: 'update',
-        username: profileData.username,
-        mobile: profileData.mobile,
+        username: profileData.username.trim(),
+        mobile: profileData.mobile.trim(),
         address: profileData.address,
         ...(profileData.latitude != null && { latitude: profileData.latitude }),
         ...(profileData.longitude != null && { longitude: profileData.longitude }),
         ...(profileData.city && { city: profileData.city })
       });
-      if (res.data.success) {
+      if (res.data.success && res.data.user) {
         updateUser(res.data.user);
-        setIsEditing(false);
+        setProfileData(profileFields(res.data.user));
+        if (isRestaurantAdmin) setManagerEditing(false);
+        else navigate('/profile', { replace: true });
         showAlert('Profile updated successfully.', 'success');
+      } else {
+        showAlert(res.data.error || 'Could not save changes.', 'error');
       }
     } catch (err) {
       showAlert(err.response?.data?.error || 'Failed to update profile', 'error');
@@ -350,17 +399,12 @@ const Profile = () => {
 
   const handleAddAddress = (event) => {
     event.preventDefault();
-    if (!newAddress.address.trim()) return;
-    setAddresses(prev => [...prev, {
-      id: Date.now(),
-      type: newAddress.type,
-      address: newAddress.address,
-      latitude: newAddress.latitude,
-      longitude: newAddress.longitude,
-      city: newAddress.city
-    }]);
+    if (!newAddress.address.trim()) return showAlert('Enter a delivery address.', 'error');
+    const entry = { ...newAddress, id: Date.now(), address: newAddress.address.trim() };
+    const message = isRestaurantAdmin ? 'Address saved on this device.' : 'Address saved and selected for delivery.';
+    if (!saveAddresses([...addresses, entry], message, isRestaurantAdmin ? undefined : entry)) return;
     setNewAddress({ type: 'Other', address: '', latitude: null, longitude: null, city: '' });
-    setShowAddressForm(false);
+    if (!deliveryPage) setShowAddressForm(false);
   };
 
   const handleReorder = async (orderItems = []) => {
@@ -387,31 +431,10 @@ const Profile = () => {
     }
   };
 
-  const handleRoleUpgradeRequest = async (targetRole) => {
-    setRoleUpgrade({ action: targetRole, loading: true });
-    try {
-      if (targetRole === 'restaurant_admin') {
-        navigate('/partner-with-us');
-        return;
-      }
-      if (targetRole === 'delivery_partner') {
-        navigate('/ride-with-us');
-        return;
-      }
-      const res = await axios.post('/api/profile', { action: 'upgradeRole', role: targetRole });
-      if (res.data.success) {
-        showAlert('Role upgrade request submitted for admin review.', 'success');
-      }
-    } catch (err) {
-      showAlert(err.response?.data?.error || 'Failed to submit upgrade request.', 'error');
-    } finally {
-      setRoleUpgrade({ action: '', loading: false });
-    }
-  };
-
   const openTab = (tab) => {
-    setActiveTab(tab);
-    setIsEditing(false);
+    if (isEditing) setProfileData(profileFields(user));
+    setManagerTab(tab);
+    setManagerEditing(false);
     setShowAddressForm(false);
   };
 
@@ -433,50 +456,106 @@ const Profile = () => {
   }
 
   const roleLabel = String(user.role || 'customer').replace(/_/g, ' ');
-  const preferredCity = profileData.city || addresses.find(address => address.city)?.city || (isRestaurantAdmin ? 'Kitchen zone' : 'Delivery zone');
-  const tabs = isRestaurantAdmin
-    ? [
-        { id: 'profile', label: 'Manager Profile', Icon: User },
-        { id: 'restaurant', label: 'Restaurant Details', Icon: Building2 },
-        { id: 'addresses', label: 'Kitchen Address', Icon: MapPin }
-      ]
-    : [
-        { id: 'profile', label: 'Profile', Icon: User },
-        { id: 'orders', label: 'Orders', Icon: Package },
-        { id: 'addresses', label: 'Addresses', Icon: MapPin }
-      ];
+  const preferredCity = user.city || addresses.find(address => address.city)?.city;
+  const managerTabs = [
+    { id: 'profile', label: 'Manager Profile', Icon: User },
+    { id: 'restaurant', label: 'Restaurant Details', Icon: Building2 },
+    { id: 'addresses', label: 'Kitchen Address', Icon: MapPin }
+  ];
 
   return (
-    <main className="zb-profile page-enter">
+    <main className={deliveryPage ? 'zb-profile account-hub delivery-page' : isRestaurantAdmin ? 'zb-profile page-enter' : 'zb-profile account-hub page-enter'}>
       <div className="profile-shell">
+        {deliveryPage ? (
+          <header className="delivery-heading">
+            <Link to="/profile/addresses" aria-label="Manage addresses">
+              <ArrowLeft size={20} aria-hidden="true" /><span>Manage addresses</span>
+            </Link>
+            <h1>Add a delivery address</h1>
+            <p>{leafletLoaded ? 'Enter your address or choose a spot on the map.' : 'Include your building, street and a nearby landmark.'}</p>
+          </header>
+        ) : (
         <header className="profile-header">
+          {!isRestaurantAdmin && <ProfileMenu disabled={loading} />}
           <div className="profile-avatar" aria-hidden="true">{getInitials(userName)}</div>
           <div className="profile-identity">
-            <span className="profile-eyebrow">
-              {user?.role === 'restaurant_admin' ? 'Restaurant Manager' : user?.role === 'delivery_partner' ? 'Delivery Partner' : user?.role === 'super_admin' ? 'System Administrator' : 'Customer profile'}
-            </span>
+            {isRestaurantAdmin && <span className="profile-eyebrow">Restaurant Manager</span>}
             <h1>{userName}</h1>
-            <p><span>{roleLabel}</span><span>{preferredCity}</span></p>
+            <p>{isRestaurantAdmin && <span>{roleLabel}</span>}{preferredCity && <span><MapPin size={14} /> {preferredCity}</span>}</p>
           </div>
+          {!isRestaurantAdmin && (
+            <svg className="hub-art" viewBox="0 0 320 150" fill="none" aria-hidden="true">
+              <circle cx="192" cy="102" r="99" fill="currentColor" opacity=".07" />
+              <circle cx="192" cy="102" r="114" stroke="currentColor" opacity=".22" />
+              <g stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M102 104h180l-14 9H116zM118 98a74 63 0 0 1 148 0zM185 34v-5a7 7 0 0 1 14 0v5" />
+                <path d="M126 92q6-32 38-44M133 92q3-14 13-25M218 47q28 12 36 40" />
+                <path d="M80 118h224M124 125h80m8 0h24" opacity=".55" />
+                <path d="M91 55q0 13-12 13 12 0 12 13 0-13 12-13-12 0-12-13ZM275 25q0 10-9 10 9 0 9 10 0-10 9-10-9 0-9-10Z" />
+                <path d="M44 110Q28 79 49 64q16 21-5 46Zm0 0q4-27 29-28-3 24-29 28Zm0 0Q27 87 9 91q8 20 35 19Z" opacity=".65" />
+              </g>
+            </svg>
+          )}
         </header>
+        )}
 
-        <nav className="profile-tabs" aria-label="Profile sections">
-          {tabs.map(({ id, label, Icon }) => (
+        {isRestaurantAdmin && <nav className="profile-tabs" aria-label="Profile sections">
+          {managerTabs.map(({ id, label, Icon }) => (
             <button
               key={id}
               type="button"
               className={`profile-tab ${activeTab === id ? 'active' : ''}`}
-              onClick={() => openTab(id)}
+              disabled={loading} onClick={() => openTab(id)}
               aria-label={`Open ${label.toLowerCase()} section`}
               aria-current={activeTab === id ? 'page' : undefined}
             >
-              <Icon size={17} />
+              <Icon size={18} strokeWidth={1.8} />
               <span>{label}</span>
             </button>
           ))}
-        </nav>
+        </nav>}
 
         <section className="profile-workspace">
+          {notice && (
+            <div role="status" className="hub-warning">
+              {notice}
+              <button className="profile-secondary-btn" onClick={() => setNotice('')}>Dismiss</button>
+            </div>
+          )}
+          {activeTab === 'preferences' && !isRestaurantAdmin && (
+            <section className="profile-section">
+              <div className="profile-section-heading"><div><span>Account</span><h2>Preferences</h2></div></div>
+              <div className="hub-settings">
+                <label>
+                  <Moon size={20} />
+                  <span><strong>Dark mode</strong>Use a darker theme on this device.</span>
+                  <input type="checkbox" checked={darkMode} onChange={toggleTheme} />
+                </label>
+                <label>
+                  <Bell size={20} />
+                  <span><strong>Order notifications</strong>Show live alerts while this account page is open on this device.</span>
+                  <input type="checkbox" checked={alerts} onChange={() => {
+                    try {
+                      localStorage.setItem(alertKey, String(!alerts));
+                      setAlerts(!alerts);
+                      setNotice('');
+                    } catch {
+                      showAlert('Could not save your notification preference.', 'error');
+                    }
+                  }} />
+                </label>
+                <div>
+                  <Lock size={20} />
+                  <span><strong>Security</strong>Sign out of this browser when using a shared device.</span>
+                  <button className="profile-secondary-btn" onClick={async () => {
+                    if (!window.confirm('Sign out of ZingBite on this device?')) return;
+                    await logout();
+                    navigate('/login', { replace: true });
+                  }}>Sign out</button>
+                </div>
+              </div>
+            </section>
+          )}
 
           {!isRestaurantAdmin && activeTab === 'orders' && (
             <section className="profile-section">
@@ -494,9 +573,16 @@ const Profile = () => {
                 </button>
               </div>
 
-              {ordersLoading ? (
-                <ZingBiteInlineLoader logoSize={36} message="Loading your order history..." minHeight="140px" />
-              ) : pastOrders.length === 0 ? (
+              {ordersError && (
+                <div role="alert" className="hub-warning">
+                  {ordersError} {pastOrders.length > 0 && 'Showing previously loaded orders.'}
+                  <button className="profile-secondary-btn" onClick={() => setRetry(value => value + 1)}>Retry</button>
+                </div>
+              )}
+              {ordersLoading && pastOrders.length > 0 && <div role="status">Updating orders...</div>}
+              {ordersLoading && !pastOrders.length ? (
+                <div role="status"><ZingBiteInlineLoader logoSize={36} message="Loading your order history..." minHeight="140px" /></div>
+              ) : ordersError && !pastOrders.length ? null : pastOrders.length === 0 ? (
                 <div className="profile-empty-state">
                   <ShoppingBag size={34} />
                   <h3>No orders yet</h3>
@@ -513,10 +599,10 @@ const Profile = () => {
                         <div className="profile-order-main">
                           <div className="profile-order-icon"><Package size={18} /></div>
                           <div>
-                            <h3>{order.restaurantName || 'ZingBite Kitchen'}</h3>
+                            <h3>{order.restaurantName || 'Restaurant unavailable'}</h3>
                             <p>
                               <Calendar size={13} />
-                              {order.date || 'Recent'} <span>ID {getOrderId(order)}</span>
+                              {order.date || 'Date unavailable'} <span>ID {getOrderId(order)}</span>
                             </p>
                             {items.length > 0 && (
                               <div className="profile-order-items">
@@ -532,9 +618,9 @@ const Profile = () => {
                         </div>
                         <div className="profile-order-side">
                           <span className={`profile-status-pill ${statusClass}`}>
-                            <CheckCircle size={12} /> {String(order.status || 'Delivered').replace(/_/g, ' ')}
+                            <CheckCircle size={12} /> {String(order.status || 'Unknown').replace(/_/g, ' ')}
                           </span>
-                          <strong>&#8377;{formatMoney(order.total ?? order.totalAmount)}</strong>
+                          <strong>{order.total == null && order.totalAmount == null ? 'Total unavailable' : <>&#8377;{formatMoney(order.total ?? order.totalAmount)}</>}</strong>
                           {isDelivered ? (
                             <button type="button" className="profile-secondary-btn" disabled={reordering} onClick={() => handleReorder(items)}>
                               {reordering ? <Loader size={14} className="spin" /> : <ShoppingBag size={14} />}
@@ -551,8 +637,8 @@ const Profile = () => {
                   })}
                   {hasMorePastOrders && (
                     <div className="profile-load-more">
-                      <button type="button" className="profile-secondary-btn" onClick={() => setVisibleOrderCount(count => count + ORDERS_PAGE_SIZE)}>
-                        Show more orders ({pastOrders.length - visibleOrderCount} left) <ArrowRight size={15} />
+                      <button type="button" className="profile-secondary-btn" disabled={ordersLoading || !!ordersError} onClick={() => setVisibleOrderCount(count => count + ORDERS_PAGE_SIZE)}>
+                        Show more orders <ArrowRight size={15} />
                       </button>
                     </div>
                   )}
@@ -676,9 +762,70 @@ const Profile = () => {
 
           {activeTab === 'addresses' && (
             <section className="profile-section">
+              {showAddressForm && (
+                <form className="profile-form-grid profile-address-form" aria-label="New address" onSubmit={handleAddAddress}>
+                  <fieldset className={isRestaurantAdmin ? 'address-types kitchen-types wide' : 'address-types'}>
+                    <legend>{isRestaurantAdmin ? 'Kitchen type' : 'Save as'}</legend>
+                    <div>
+                      {(isRestaurantAdmin ? KITCHEN_ADDRESS_LABEL_OPTIONS : ADDRESS_LABEL_OPTIONS).map(value => (
+                        <label key={value}>
+                          <input
+                            type="radio"
+                            name="address-type"
+                            value={value}
+                            checked={newAddress.type === value}
+                            onChange={() => setNewAddress(prev => ({ ...prev, type: value }))}
+                          />
+                          <span>
+                            {newAddress.type === value && (
+                              <motion.i
+                                aria-hidden="true"
+                                layoutId="address-selection"
+                                initial={false}
+                                transition={reduceMotion ? { duration: 0 } : { type: 'spring', stiffness: 430, damping: 34 }}
+                              />
+                            )}
+                            {value}
+                          </span>
+                        </label>
+                      ))}
+                    </div>
+                  </fieldset>
+                  <label className="wide">
+                    <span>{isRestaurantAdmin ? 'Kitchen full address' : 'Full address'}</span>
+                    <textarea
+                      required
+                      rows={3}
+                      autoComplete="street-address"
+                      value={newAddress.address}
+                      onChange={event => setNewAddress(prev => ({ ...prev, address: event.target.value, latitude: null, longitude: null, city: '' }))}
+                      placeholder={isRestaurantAdmin ? 'Kitchen unit, commercial facility, street, industrial zone, landmark' : 'House no, building, street, landmark'}
+                    />
+                  </label>
+                  <div className="profile-map-tool wide">
+                    <button type="button" className="profile-secondary-btn" disabled={geocoding} onClick={() => detectLocation('newAddress')}>
+                      <MapPin size={15} /> {geocoding ? 'Detecting...' : deliveryPage ? 'Locate me' : 'Auto-detect location'}
+                    </button>
+                    {deliveryPage && leafletLoaded && (
+                      <button type="button" className="profile-secondary-btn delivery-map-toggle"
+                        aria-expanded={mapExpanded} aria-controls="address-map"
+                        onClick={() => setMapExpanded(open => !open)}>
+                        {mapExpanded ? 'Hide map' : 'Show map'}
+                      </button>
+                    )}
+                    {leafletLoaded && <div ref={mapRef} id="address-map" className="profile-map" />}
+                  </div>
+                  <div className="profile-form-actions wide">
+                    <button type="button" className="profile-secondary-btn" onClick={() => deliveryPage ? navigate('/profile/addresses') : setShowAddressForm(false)}>Cancel</button>
+                    <button type="submit" disabled={geocoding} className="profile-primary-btn compact">{isRestaurantAdmin ? 'Save Kitchen Address' : 'Save address'}</button>
+                  </div>
+                  {deliveryPage && <p className="wide hub-note">Saves and selects on this device.</p>}
+                </form>
+              )}
+              {deliveryPage && addresses.length > 0 && <div className="delivery-divider">or</div>}
               <div className="profile-section-heading">
                 <div>
-                  <span>{isRestaurantAdmin ? 'Kitchen Locations' : 'Delivery points'}</span>
+                  {!deliveryPage && <span>{isRestaurantAdmin ? 'Kitchen Locations' : 'Delivery points'}</span>}
                   <h2>{isRestaurantAdmin ? 'Kitchen Addresses' : 'Saved addresses'}</h2>
                 </div>
                 {!showAddressForm && (
@@ -688,69 +835,43 @@ const Profile = () => {
                 )}
               </div>
 
+              {!deliveryPage && <p className="hub-note">Saved on this device. Edit your default address in Profile.</p>}
+              {!addresses.length && (deliveryPage || !showAddressForm) && <p>No saved addresses yet.</p>}
               <div className="profile-address-grid">
                 {addresses.map((address) => (
-                  <article key={address.id} className="profile-address-item">
-                    <div className="profile-address-icon">
-                      {isRestaurantAdmin ? (
-                        <Building2 size={18} />
-                      ) : address.type === 'Home' ? (
-                        <Home size={18} />
-                      ) : (
-                        <MapPin size={18} />
-                      )}
-                    </div>
-                    <span>{address.type}</span>
-                    <p>{address.address}</p>
-                    {address.city && <small>{address.city}</small>}
+                  <motion.article layout={!reduceMotion} initial={false} key={address.id} className="profile-address-item">
+                    {isRestaurantAdmin && <div className="profile-address-icon"><Building2 size={18} /></div>}
+                    {!isRestaurantAdmin ? (
+                      <label className="delivery-choice">
+                        <input
+                          type="radio"
+                          name="delivery-address"
+                          checked={selected ? selected.id === address.id : addresses.find(item => item.address === user.address)?.id === address.id}
+                          onChange={() => saveAddresses(addresses, 'Delivery address updated.', address)}
+                          aria-label={`Deliver to ${address.type}, ${address.address}`}
+                        />
+                        {address.type}
+                      </label>
+                    ) : <span>{address.type}</span>}
+                    {isRestaurantAdmin ? (
+                      <><p>{address.address}</p>{address.city && <small>{address.city}</small>}</>
+                    ) : <SavedAddressText address={address} />}
                     <button
                       type="button"
                       className="profile-icon-btn danger"
-                      onClick={() => setAddresses(prev => prev.filter(item => item.id !== address.id))}
+                      onClick={() => {
+                        if (window.confirm('Remove this address from this device? Your profile address will stay unchanged.')) {
+                          saveAddresses(addresses.filter(item => item !== address), 'Address removed.');
+                        }
+                      }}
                       aria-label={`Remove ${address.type} address`}
                     >
                       <Trash2 size={16} />
                     </button>
-                  </article>
+                  </motion.article>
                 ))}
               </div>
 
-              {showAddressForm && (
-                <form className="profile-form-grid profile-address-form" onSubmit={handleAddAddress}>
-                  <label>
-                    <SortDropdown
-                      fullWidth
-                      value={newAddress.type}
-                      onChange={type => setNewAddress(prev => ({ ...prev, type }))}
-                      options={isRestaurantAdmin ? KITCHEN_ADDRESS_LABEL_OPTIONS : ADDRESS_LABEL_OPTIONS}
-                      label={isRestaurantAdmin ? 'Kitchen Type' : 'Label'}
-                      ariaLabel={isRestaurantAdmin ? 'Choose kitchen label' : 'Choose an address label'}
-                      triggerAriaLabel={isRestaurantAdmin ? 'Kitchen label' : 'Address label'}
-                      icon={isRestaurantAdmin ? Building2 : MapPin}
-                    />
-                  </label>
-                  <label className="wide">
-                    <span>{isRestaurantAdmin ? 'Kitchen full address' : 'Full address'}</span>
-                    <textarea
-                      required
-                      rows={3}
-                      value={newAddress.address}
-                      onChange={event => setNewAddress(prev => ({ ...prev, address: event.target.value }))}
-                      placeholder={isRestaurantAdmin ? 'Kitchen unit, commercial facility, street, industrial zone, landmark' : 'House no, building, street, landmark'}
-                    />
-                  </label>
-                  <div className="profile-map-tool wide">
-                    <button type="button" className="profile-secondary-btn" onClick={() => detectLocation('newAddress')}>
-                      <MapPin size={15} /> {geocoding ? 'Detecting...' : 'Auto-detect location'}
-                    </button>
-                    <div ref={mapRef} className="profile-map" />
-                  </div>
-                  <div className="profile-form-actions wide">
-                    <button type="button" className="profile-secondary-btn" onClick={() => setShowAddressForm(false)}>Cancel</button>
-                    <button type="submit" className="profile-primary-btn compact">{isRestaurantAdmin ? 'Save Kitchen Address' : 'Save address'}</button>
-                  </div>
-                </form>
-              )}
             </section>
           )}
 
@@ -758,12 +879,15 @@ const Profile = () => {
             <section className="profile-section">
               <div className="profile-section-heading">
                 <div>
-                  <span>Account</span>
+                  {isRestaurantAdmin && <span>Account</span>}
                   <h2>{isRestaurantAdmin ? 'Manager Profile' : 'Personal details'}</h2>
                 </div>
-                <button type="button" className="profile-secondary-btn" onClick={() => setIsEditing(prev => !prev)}>
+                {isRestaurantAdmin && <button type="button" className="profile-secondary-btn" disabled={loading} onClick={() => {
+                  setProfileData(profileFields(user));
+                  setManagerEditing(!isEditing);
+                }}>
                   <Edit3 size={15} /> {isEditing ? 'Cancel edit' : 'Edit profile'}
-                </button>
+                </button>}
               </div>
 
               {isEditing ? (
@@ -772,6 +896,8 @@ const Profile = () => {
                     <span>Full name</span>
                     <input
                       required
+                      autoFocus={!isRestaurantAdmin}
+                      autoComplete="name"
                       value={profileData.username}
                       onChange={event => setProfileData(prev => ({ ...prev, username: event.target.value }))}
                     />
@@ -783,6 +909,7 @@ const Profile = () => {
                   <label>
                     <span>Mobile</span>
                     <input
+                      required type="tel" autoComplete="tel"
                       value={profileData.mobile}
                       onChange={event => setProfileData(prev => ({ ...prev, mobile: event.target.value }))}
                       placeholder="Phone number"
@@ -792,6 +919,7 @@ const Profile = () => {
                     <span>{isRestaurantAdmin ? 'Kitchen Address' : 'Default address'}</span>
                     <textarea
                       rows={3}
+                      required
                       value={profileData.address}
                       onChange={event => setProfileData(prev => ({ ...prev, address: event.target.value }))}
                       placeholder={isRestaurantAdmin ? 'Enter kitchen dispatch address' : 'Add your default delivery address'}
@@ -804,6 +932,12 @@ const Profile = () => {
                     <div ref={mapRef} className="profile-map" />
                   </div>
                   <div className="profile-form-actions wide">
+                    {!isRestaurantAdmin && (
+                      <button type="button" className="profile-secondary-btn" disabled={loading}
+                        onClick={() => navigate('/profile', { replace: true })}>
+                        Cancel edit
+                      </button>
+                    )}
                     <button type="submit" className="profile-primary-btn" disabled={loading}>
                       {loading ? <Loader size={15} className="spin" /> : <ShieldCheck size={15} />}
                       Save changes
@@ -815,7 +949,7 @@ const Profile = () => {
                   <div>
                     <Mail size={16} />
                     <span>Email</span>
-                    <strong>{profileData.email}</strong>
+                    <strong>{profileData.email || 'Not provided'}</strong>
                   </div>
                   <div>
                     <Phone size={16} />
@@ -825,7 +959,7 @@ const Profile = () => {
                   <div className="wide">
                     <MapPin size={16} />
                     <span>{isRestaurantAdmin ? 'Kitchen Address' : 'Default address'}</span>
-                    <strong>{profileData.address}</strong>
+                    <strong>{profileData.address || 'Not provided'}</strong>
                   </div>
                 </div>
               )}
@@ -939,36 +1073,24 @@ const Profile = () => {
                 </div>
               )}
 
-              {/* Partner options only for non-admin/customer users */}
-              {!isRestaurantAdmin && (
-                <>
-                  <div className="profile-subsection">
-                    <h2>Work with ZingBite</h2>
-                    <p>Choose a partner path when you are ready.</p>
-                  </div>
+              {!isRestaurantAdmin && !isEditing && (
+                <section className="hub-partners" aria-labelledby="partner-title">
+                  <h2 id="partner-title">Work with ZingBite</h2>
                   <div className="profile-access-grid">
-                    {user?.role !== 'restaurant_admin' && (
-                      <button type="button" onClick={() => handleRoleUpgradeRequest('restaurant_admin')} disabled={roleUpgrade.loading}>
-                        <Building2 size={18} />
-                        <span>
-                          <strong>Restaurant partner</strong>
-                          Open a ZingBite kitchen profile
-                        </span>
-                        <ChevronRight size={16} />
-                      </button>
-                    )}
-                    {user?.role !== 'delivery_partner' && (
-                      <button type="button" onClick={() => handleRoleUpgradeRequest('delivery_partner')} disabled={roleUpgrade.loading}>
-                        <Bike size={18} />
-                        <span>
-                          <strong>Delivery partner</strong>
-                          Start accepting delivery runs
-                        </span>
-                        <ChevronRight size={16} />
-                      </button>
+                    <Link to="/partner-with-us">
+                      <Store size={40} aria-hidden="true" />
+                      <span><strong>Restaurant partner</strong>Open a ZingBite kitchen profile</span>
+                      <ChevronRight size={18} aria-hidden="true" />
+                    </Link>
+                    {user.role !== 'delivery_partner' && (
+                      <Link to="/ride-with-us">
+                        <Bike size={40} aria-hidden="true" />
+                        <span><strong>Delivery partner</strong>Start accepting delivery runs</span>
+                        <ChevronRight size={18} aria-hidden="true" />
+                      </Link>
                     )}
                   </div>
-                </>
+                </section>
               )}
             </section>
           )}

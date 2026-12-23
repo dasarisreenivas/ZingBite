@@ -66,9 +66,9 @@
 
 .tracking-portal-empty h2,
 .track-empty-card h2 {
-  font-family: 'Outfit', sans-serif;
+  font-family: var(--font-display);
   font-size: clamp(1.5rem, 4vw, 2rem);
-  font-weight: 800;
+  font-weight: var(--font-weight-title);
   margin: 12px 0 8px;
   color: var(--text-primary);
 }
@@ -161,16 +161,16 @@
   border: 1px solid rgba(247, 55, 79, 0.12);
   border-radius: 8px;
   font-size: 0.78rem;
-  font-weight: 900;
+  font-weight: var(--font-weight-control);
   text-transform: uppercase;
 }
 
 .track-portal-title {
   max-width: 760px;
-  font-family: 'Outfit', sans-serif;
+  font-family: var(--font-display);
   font-size: clamp(2.2rem, 5vw, 4.25rem);
   line-height: 0.98;
-  font-weight: 800;
+  font-weight: var(--font-weight-title);
   margin: 16px 0 14px;
   color: var(--text-primary);
   letter-spacing: 0;
@@ -243,7 +243,7 @@
   display: block;
   color: var(--text-primary);
   font-size: clamp(1.1rem, 2vw, 1.35rem);
-  font-weight: 900;
+  font-weight: var(--font-weight-control);
   line-height: 1.05;
 }
 
@@ -251,7 +251,7 @@
   display: block;
   color: var(--text-muted);
   font-size: 0.72rem;
-  font-weight: 900;
+  font-weight: var(--font-weight-control);
   text-transform: uppercase;
 }
 
@@ -283,7 +283,7 @@
   gap: 12px;
   color: var(--text-muted);
   font-size: 0.78rem;
-  font-weight: 900;
+  font-weight: var(--font-weight-control);
   text-transform: uppercase;
 }
 
@@ -349,7 +349,7 @@
   border-radius: 8px;
   background: linear-gradient(135deg, var(--brand-red), #d91f37);
   color: #fff;
-  font-weight: 900;
+  font-weight: var(--font-weight-control);
   cursor: pointer;
   transition: transform 0.2s var(--ease-premium), box-shadow 0.2s var(--ease-premium), background-color 0.2s;
   box-shadow: 0 12px 28px rgba(247, 55, 79, 0.22);
@@ -370,7 +370,7 @@
   gap: 6px;
   color: var(--danger);
   font-size: 0.86rem;
-  font-weight: 800;
+  font-weight: var(--font-weight-control);
   margin-top: 10px;
 }
 
@@ -391,7 +391,7 @@
   gap: 7px;
   color: var(--text-muted);
   font-size: 0.76rem;
-  font-weight: 900;
+  font-weight: var(--font-weight-control);
   text-transform: uppercase;
 }
 
@@ -406,7 +406,7 @@
   display: block;
   color: var(--text-primary);
   font-size: 1.1rem;
-  font-weight: 900;
+  font-weight: var(--font-weight-control);
 }
 
 .spotlight-main span:not(.status-chip) {
@@ -462,7 +462,7 @@
   margin: 0 0 14px;
   color: var(--text-primary);
   font-size: 1.1rem;
-  font-weight: 900;
+  font-weight: var(--font-weight-title);
 }
 
 .active-orders-grid,
@@ -549,7 +549,7 @@
   padding: 0 10px;
   border-radius: 999px;
   font-size: 0.72rem;
-  font-weight: 900;
+  font-weight: var(--font-weight-control);
   text-transform: uppercase;
   line-height: 1.1;
 }
@@ -603,7 +603,7 @@
   margin: 0 0 5px;
   color: var(--text-primary);
   font-size: 1.04rem;
-  font-weight: 900;
+  font-weight: var(--font-weight-title);
 }
 
 .active-order-meta,
@@ -628,7 +628,7 @@
   margin-top: 12px;
   color: var(--text-secondary);
   font-size: 0.8rem;
-  font-weight: 800;
+  font-weight: var(--font-weight-control);
 }
 
 .active-order-metrics span {
@@ -655,7 +655,7 @@
 .active-order-status-text {
   color: var(--track-red);
   font-size: 0.8rem;
-  font-weight: 900;
+  font-weight: var(--font-weight-control);
 }
 
 .track-button-link,
@@ -678,7 +678,7 @@
   border-radius: 8px;
   background: linear-gradient(135deg, var(--brand-red), #d91f37);
   color: #fff;
-  font-weight: 900;
+  font-weight: var(--font-weight-control);
   box-shadow: 0 14px 32px rgba(247, 55, 79, 0.22);
   transition: transform 0.2s var(--ease-premium), box-shadow 0.2s var(--ease-premium), background-color 0.2s;
 }
@@ -695,7 +695,7 @@
   background: var(--bg-card);
   color: var(--text-secondary);
   font-size: 0.84rem;
-  font-weight: 900;
+  font-weight: var(--font-weight-control);
   transition: transform 0.2s var(--ease-premium), border-color 0.2s, color 0.2s, box-shadow 0.2s;
 }
 
@@ -735,7 +735,7 @@
   border-radius: 8px;
   background: var(--bg-card);
   color: var(--text-secondary);
-  font-weight: 900;
+  font-weight: var(--font-weight-control);
   cursor: pointer;
   transition: transform 0.2s var(--ease-premium), border-color 0.2s, color 0.2s;
 }
@@ -765,7 +765,7 @@
   background: rgba(247, 55, 79, 0.06);
   color: var(--brand-red);
   font-size: 0.9rem;
-  font-weight: 900;
+  font-weight: var(--font-weight-control);
   transition: transform 0.2s var(--ease-premium), background-color 0.2s;
 }
 
@@ -790,7 +790,7 @@
   background: var(--surface-overlay);
   color: var(--text-secondary);
   font-size: 0.82rem;
-  font-weight: 900;
+  font-weight: var(--font-weight-control);
   cursor: pointer;
   box-shadow: var(--shadow-sm);
   transition: transform 0.2s var(--ease-premium), border-color 0.2s, color 0.2s, background-color 0.2s, box-shadow 0.2s;
@@ -867,7 +867,7 @@
   background: rgba(255, 255, 255, 0.92);
   color: var(--text-secondary);
   font-size: 0.74rem;
-  font-weight: 900;
+  font-weight: var(--font-weight-control);
   text-transform: uppercase;
   box-shadow: var(--shadow-sm);
 }
@@ -894,7 +894,7 @@
   background: rgba(255, 255, 255, 0.9);
   color: var(--text-secondary);
   font-size: 0.76rem;
-  font-weight: 900;
+  font-weight: var(--font-weight-control);
   box-shadow: var(--shadow-sm);
 }
 
@@ -929,7 +929,7 @@
   background: rgba(255, 255, 255, 0.92);
   color: var(--text-primary);
   font-size: 0.78rem;
-  font-weight: 900;
+  font-weight: var(--font-weight-control);
   cursor: pointer;
   box-shadow: var(--shadow-sm);
 }
@@ -946,7 +946,7 @@
   background: var(--bg-surface);
   color: var(--text-secondary);
   font-size: 0.86rem;
-  font-weight: 800;
+  font-weight: var(--font-weight-control);
 }
 
 .tracking-map-shell-empty {
@@ -971,7 +971,7 @@
   margin: 4px 0 0;
   color: var(--text-primary);
   font-size: 1rem;
-  font-weight: 900;
+  font-weight: var(--font-weight-title);
 }
 
 .map-unavailable-state p {
@@ -988,7 +988,7 @@
   border-radius: 999px;
   color: #fff;
   font-size: 0.72rem;
-  font-weight: 900;
+  font-weight: var(--font-weight-control);
   border: 2px solid #fff;
   box-shadow: 0 10px 24px rgba(28, 28, 28, 0.24);
 }
@@ -1049,7 +1049,7 @@
 .track-mini-label {
   color: var(--text-muted);
   font-size: 0.72rem;
-  font-weight: 900;
+  font-weight: var(--font-weight-control);
   text-transform: uppercase;
 }
 
@@ -1058,7 +1058,7 @@
   margin-top: 3px;
   color: var(--text-primary);
   font-size: 0.82rem;
-  font-weight: 900;
+  font-weight: var(--font-weight-control);
 }
 
 .track-status-orbit {
@@ -1079,10 +1079,10 @@
   grid-column: 1;
   margin: 12px 0 8px;
   color: var(--text-primary);
-  font-family: 'Outfit', sans-serif;
+  font-family: var(--font-display);
   font-size: clamp(1.6rem, 3vw, 2.35rem);
   line-height: 1.03;
-  font-weight: 800;
+  font-weight: var(--font-weight-title);
   letter-spacing: 0;
 }
 
@@ -1126,7 +1126,7 @@
   margin-top: 3px;
   color: var(--text-primary);
   font-size: 0.9rem;
-  font-weight: 900;
+  font-weight: var(--font-weight-control);
   overflow-wrap: anywhere;
 }
 
@@ -1143,7 +1143,7 @@
   background: linear-gradient(90deg, rgba(247, 55, 79, 0.08), var(--track-accent-soft));
   color: #92400e;
   font-size: 0.8rem;
-  font-weight: 800;
+  font-weight: var(--font-weight-control);
 }
 
 .track-side-panel {
@@ -1173,7 +1173,7 @@
   margin: 0 0 14px;
   color: var(--text-primary);
   font-size: 1rem;
-  font-weight: 900;
+  font-weight: var(--font-weight-control);
 }
 
 .journey-summary {
@@ -1192,7 +1192,7 @@
 .journey-summary strong {
   min-width: 0;
   font-size: 0.78rem;
-  font-weight: 900;
+  font-weight: var(--font-weight-control);
 }
 
 .journey-summary span {
@@ -1246,8 +1246,8 @@
   background: var(--bg-card);
   border: 2px solid var(--border-medium);
   color: var(--text-muted);
-  font-size: 0.68rem;
-  font-weight: 900;
+  font-size: 0.8125rem;
+  font-weight: var(--font-weight-control);
 }
 
 .journey-step.completed .journey-dot {
@@ -1272,7 +1272,7 @@
   margin: 0 0 2px;
   color: var(--text-primary);
   font-size: 0.88rem;
-  font-weight: 900;
+  font-weight: var(--font-weight-title);
 }
 
 .journey-copy p {
@@ -1297,7 +1297,7 @@
   border-radius: 999px;
   background: linear-gradient(135deg, var(--track-red), var(--track-red-ink));
   color: #fff;
-  font-weight: 900;
+  font-weight: var(--font-weight-control);
   box-shadow: 0 14px 30px rgba(247, 55, 79, 0.18);
 }
 
@@ -1309,7 +1309,7 @@
   margin: 0 0 3px;
   color: var(--text-primary);
   font-size: 1rem;
-  font-weight: 900;
+  font-weight: var(--font-weight-title);
 }
 
 .rider-info p {
@@ -1328,7 +1328,7 @@
   background: rgba(247, 55, 79, 0.09);
   border: 1px solid rgba(247, 55, 79, 0.18);
   font-size: 0.8rem;
-  font-weight: 900;
+  font-weight: var(--font-weight-control);
 }
 
 .rider-contact-row {
@@ -1354,7 +1354,7 @@
   gap: 8px;
   border-radius: 8px;
   font-size: 0.84rem;
-  font-weight: 900;
+  font-weight: var(--font-weight-control);
   transition: transform 0.2s var(--ease-premium), border-color 0.2s, color 0.2s, box-shadow 0.2s;
 }
 
@@ -1383,7 +1383,7 @@
 
 .rider-waiting-box h4 {
   margin: 0;
-  font-weight: 900;
+  font-weight: var(--font-weight-title);
 }
 
 .rider-waiting-box p {
@@ -1443,7 +1443,7 @@
   margin: 0 0 8px;
   color: var(--text-secondary);
   font-size: 0.78rem;
-  font-weight: 900;
+  font-weight: var(--font-weight-control);
   text-transform: uppercase;
 }
 
@@ -1453,7 +1453,7 @@
   border-top: 1px dashed var(--border-medium);
   color: var(--text-primary);
   font-size: 0.95rem;
-  font-weight: 900;
+  font-weight: var(--font-weight-title);
 }
 
 .track-detail-sheet-backdrop {
@@ -1515,7 +1515,7 @@
   color: var(--brand-red);
   background: rgba(247, 55, 79, 0.08);
   font-size: 0.72rem;
-  font-weight: 900;
+  font-weight: var(--font-weight-control);
   text-transform: uppercase;
   letter-spacing: 0;
 }
@@ -1523,9 +1523,9 @@
 .track-detail-sheet-header h3 {
   margin: 9px 0 4px;
   color: var(--text-primary);
-  font-family: 'Outfit', sans-serif;
+  font-family: var(--font-display);
   font-size: clamp(1.45rem, 3vw, 2.05rem);
-  font-weight: 900;
+  font-weight: var(--font-weight-title);
   line-height: 1.05;
 }
 
@@ -1633,7 +1633,7 @@
   gap: 6px;
   margin: 0;
   font-size: 0.92rem;
-  font-weight: 900;
+  font-weight: var(--font-weight-title);
 }
 
 .simulator-copy {
@@ -1658,7 +1658,7 @@
   border-radius: 8px;
   color: var(--text-secondary);
   font-size: 0.78rem;
-  font-weight: 900;
+  font-weight: var(--font-weight-control);
 }
 
 .simulator-btn.active {

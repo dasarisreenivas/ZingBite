@@ -6,6 +6,10 @@ import Wishlist from './Wishlist';
 import { WishlistContext } from '../context/WishlistContext';
 import { CartContext } from '../context/CartContext';
 
+vi.mock('axios', () => ({
+  default: { defaults: {}, interceptors: { response: { use: vi.fn() }, request: { use: vi.fn() } }, get: vi.fn().mockResolvedValue({ data: [] }) }
+}));
+
 afterEach(cleanup);
 
 const mockDishes = [
@@ -66,7 +70,7 @@ const renderWishlistWithContext = (wishlistValue = {}) => {
     setConflictPopup: vi.fn()
   };
 
-  return render(
+  render(
     <BrowserRouter>
       <WishlistContext.Provider value={defaultWishlist}>
         <CartContext.Provider value={defaultCart}>
@@ -75,6 +79,7 @@ const renderWishlistWithContext = (wishlistValue = {}) => {
       </WishlistContext.Provider>
     </BrowserRouter>
   );
+  return { defaultCart, defaultWishlist };
 };
 
 describe('Wishlist Page with Dishes and Restaurants Sections', () => {
@@ -128,4 +133,38 @@ describe('Wishlist Page with Dishes and Restaurants Sections', () => {
     expect(screen.getByText('Paneer Butter Masala')).toBeInTheDocument();
     expect(screen.queryByText('Chicken Biryani')).not.toBeInTheDocument();
   });
+});
+
+test('shows discovery links for empty saves and keeps failures distinct', () => {
+  renderWishlistWithContext({ wishlist: [], favoriteRestaurants: [] });
+  expect(screen.getByText('Your wishlist is empty')).toBeVisible();
+  expect(screen.getByRole('link', { name: /discover restaurants/i })).toBeVisible();
+  cleanup();
+  renderWishlistWithContext({ wishlist: [], favoriteRestaurants: [], wishlistError: 'Unable to load' });
+  expect(screen.queryByText('Your wishlist is empty')).toBeNull();
+  expect(screen.getByRole('status')).toBeVisible();
+});
+
+test('searches, clears and delegates add and removal to context', async () => {
+  const user = userEvent.setup();
+  const { defaultCart, defaultWishlist } = renderWishlistWithContext();
+  await user.type(screen.getByRole('searchbox'), 'paneer');
+  expect(screen.queryByText('Chicken Biryani')).toBeNull();
+  await user.click(screen.getByLabelText('Clear search'));
+  expect(screen.getByText('Chicken Biryani')).toBeVisible();
+  await user.click(screen.getByLabelText('Add Paneer Butter Masala to cart'));
+  expect(defaultCart.addToCart).toHaveBeenCalledWith(mockDishes[0].menuId, 1);
+  await user.click(screen.getByLabelText('Remove Paneer Butter Masala from wishlist'));
+  expect(defaultWishlist.toggleWishlist).toHaveBeenCalledWith(mockDishes[0]);
+});
+
+test('recognizes itemName and explicit food type and removes a saved restaurant', async () => {
+  const user = userEvent.setup();
+  const { defaultWishlist } = renderWishlistWithContext({
+    wishlist: [{ itemName: 'House special', menuId: 12, price: 120, isVeg: false }]
+  });
+  expect(screen.getByText('House special')).toBeVisible();
+  expect(screen.getAllByText('Non-veg').length).toBeGreaterThan(1);
+  await user.click(screen.getByLabelText('Remove Spice Garden from wishlist'));
+  expect(defaultWishlist.toggleRestaurantWishlist).toHaveBeenCalledWith(mockRestaurants[0]);
 });

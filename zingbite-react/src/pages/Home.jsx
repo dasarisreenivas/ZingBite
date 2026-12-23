@@ -1,27 +1,25 @@
+import { useDeliveryAddress } from '../hooks/useDeliveryAddress';
 import { useCallback, useContext, useEffect, useRef, useState, useMemo } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import axios from 'axios';
 import HomeHero from '../components/home/HomeHero';
 import { 
-  ArrowRight, Flame, Search, Star, UtensilsCrossed, Zap,
-  MapPin, Clock, Award, Users, Sparkles, Smartphone, AlertTriangle,
+  ArrowRight, Flame, Search, Star, UtensilsCrossed,
+  Clock, Award, Users, Sparkles, Smartphone, AlertTriangle,
   ChevronLeft, ChevronRight, BadgePercent, Heart, Check, Minus, Plus, ShoppingBag,
 } from 'lucide-react';
 import { FOOD_CATEGORIES } from '../constants/foodCategories';
 import { trackEvent } from '../utils/analytics';
-import { getRestaurantPageSize } from '../utils/homeConfig';
+import { getRestaurantPageSize, selectFreshRestaurants } from '../utils/homeConfig';
 import {
-  formatDeliveryTime,
-  formatRating,
-  formatRestaurantPrice,
   getDeliveryMinutes,
+  calculateDistanceKm,
   getHomeCustomerCoordinates,
-  getRestaurantDistanceLabel
+  getCoordinatePair,
 } from '../utils/restaurantMeta';
 import { AuthContext } from '../context/AuthContext';
 import { useCart } from '../context/CartContext';
 import { useWishlist } from '../context/WishlistContext';
-import ScrollReveal from '../components/ScrollReveal';
 import SortDropdown from '../components/SortDropdown';
 import { CategoryRail } from '../components/home/CategoryRail';
 import { CategoryCartOverlays, CategoryMenuSheet } from '../components/home/CategoryMenuSheet';
@@ -30,46 +28,7 @@ import HotDeals from '../components/home/HotDeals';
 import RestaurantCard from '../components/restaurant/RestaurantCard';
 
 const RESTAURANT_FALLBACK_IMAGE = 'https://images.unsplash.com/photo-1504674900247-0877df9cc836?q=80&w=2070&auto=format&fit=crop';
-const CATEGORY_DISH_FALLBACK_IMAGE = 'https://images.unsplash.com/photo-1546069901-ba9599a7e63c?q=80&w=1200&auto=format&fit=crop';
 const RESTAURANT_PAGE_SIZE = 8;
-
-// Stats counter component
-function AnimatedCounter({ target, suffix = '', duration = 2000 }) {
-  const [count, setCount] = useState(0);
-  const ref = useRef(null);
-  const counted = useRef(false);
-
-  useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    let rafId = null;
-    const observer = new IntersectionObserver(
-      ([entry]) => {
-        if (entry.isIntersecting && !counted.current) {
-          counted.current = true;
-          const startTime = Date.now();
-          const animate = () => {
-            const elapsed = Date.now() - startTime;
-            const progress = Math.min(elapsed / duration, 1);
-            const eased = 1 - Math.pow(1 - progress, 3);
-            setCount(Math.floor(eased * target));
-            if (progress < 1) rafId = requestAnimationFrame(animate);
-          };
-          rafId = requestAnimationFrame(animate);
-          observer.unobserve(el);
-        }
-      },
-      { threshold: 0.3 }
-    );
-    observer.observe(el);
-    return () => {
-      observer.disconnect();
-      if (rafId !== null) cancelAnimationFrame(rafId);
-    };
-  }, [target, duration]);
-
-  return <span ref={ref} className="count-up">{count}{suffix}</span>;
-}
 
 const DEFAULT_SDUI_CONFIG = {
   theme: {
@@ -91,7 +50,7 @@ const DEFAULT_SDUI_CONFIG = {
     { id: "restaurant_grid", visible: true, order: 12, props: { pageSize: 8, showFilters: true } },
     { id: "customer_reviews", visible: true, order: 13, props: { title: "Spotlight Review Feed", reviews: [ { id: 1, username: "Rajesh K.", rating: 5, comment: "The Biryani combo was absolutely flavorful and delivered super hot!", restaurantName: "Grand Biryani Palace" }, { id: 2, username: "Sunita M.", rating: 5, comment: "Incredible delivery speed and the app's real-time map updates were neat.", restaurantName: "Pizza Express" } ] } },
     { id: "app_download", visible: true, order: 14, props: { title: "Get the ZingBite App", subtitle: "Order faster, track routes live, and get exclusive rewards.", playStoreLink: "https://play.google.com/store", appStoreLink: "https://apple.com/app-store" } },
-    { id: "stats_counter", visible: true, order: 15, props: { restaurantsCount: 150, customersCount: 10000, deliveriesCount: 25000 } }
+    { id: "stats_counter", visible: true, order: 15, props: {} }
   ]
 };
 
@@ -117,7 +76,9 @@ const Home = () => {
   const [visibleRestaurantCount, setVisibleRestaurantCount] = useState(RESTAURANT_PAGE_SIZE);
   const [suggestion, setSuggestion] = useState(null);
   const [isSearch, setIsSearch] = useState(false);
-  const [coords, setCoords] = useState(null);
+  const { selected: delivery } = useDeliveryAddress(user);
+  const [deviceCoords, setCoords] = useState(null);
+  const coords = useMemo(() => delivery ? getCoordinatePair(delivery) : deviceCoords, [delivery, deviceCoords]);
   const [homeCustomerCoords, setHomeCustomerCoords] = useState(null);
   const categoryRailRef = useRef(null);
   const restaurantRailRef = useRef(null);
@@ -213,6 +174,15 @@ const Home = () => {
         customerCoordsData = getHomeCustomerCoordinates(null, coords);
       }
 
+      // Multiple branches can share names and addresses. Only collapse identical IDs.
+      const seen = new Set();
+      resData = resData.filter(restaurant => {
+        const id = restaurant.restaurantId ?? restaurant.id;
+        if (id == null) return true;
+        if (seen.has(String(id))) return false;
+        seen.add(String(id));
+        return true;
+      });
       setRestaurants(resData);
       setSuggestion(sugData);
       setIsSearch(searchData);
@@ -241,14 +211,14 @@ const Home = () => {
   const retryRestaurants = useCallback(() => fetchRestaurants(), [fetchRestaurants]);
 
   useEffect(() => {
-    if (navigator.geolocation) {
+    if (!delivery && navigator.geolocation) {
       navigator.geolocation.getCurrentPosition(
         (position) => setCoords({ lat: position.coords.latitude, lng: position.coords.longitude }),
         (error) => console.warn("Geolocation permission denied or failed, falling back.", error),
         { enableHighAccuracy: false, timeout: 5000, maximumAge: 60000 }
       );
     }
-  }, []);
+  }, [delivery]);
 
   useEffect(() => { fetchRestaurants(); }, [fetchRestaurants]);
 
@@ -800,10 +770,6 @@ const Home = () => {
       <section className="ai-combos-section page-enter">
         <div className="ai-combos-header">
           <div>
-            <span className="ai-combos-eyebrow">
-              <Sparkles size={14} />
-              Taste engine
-            </span>
             <h3 className="ai-combos-title">
               {props.title || 'Popular AI Combos'}
             </h3>
@@ -811,10 +777,6 @@ const Home = () => {
               {props.subtitle || 'Perfect food pairings calculated by our AI engine'}
             </p>
           </div>
-          <span className="ai-combos-live">
-            <Zap size={14} />
-            Live picks
-          </span>
         </div>
         <div className="ai-combos-grid">
           {combos.map((combo, idx) => {
@@ -849,17 +811,10 @@ const Home = () => {
                   >
                     <Heart size={17} fill={isFavorite ? 'currentColor' : 'none'} />
                   </button>
-                  {combo.badge && (
-                    <span className="ai-combo-badge">
-                      <Sparkles size={13} />
-                      {combo.badge}
-                    </span>
-                  )}
                 </div>
                 <div className="ai-combo-body">
                   <div className="ai-combo-heading-row">
                     <div className="ai-combo-title-block">
-                      {combo.categoryLabel && <span>{combo.categoryLabel}</span>}
                       <h4>{combo.name}</h4>
                     </div>
                     <div className="ai-combo-price">
@@ -906,12 +861,7 @@ const Home = () => {
                       </li>
                     ))}
                   </ul>
-                  {(combo.remainingShortLabel || combo.claimedShortLabel) && (
-                    <div className="ai-combo-claim-row">
-                      {combo.remainingShortLabel && <span>{combo.remainingShortLabel}</span>}
-                      {combo.claimedShortLabel && <span>{combo.claimedShortLabel}</span>}
-                    </div>
-                  )}
+                  {combo.remainingShortLabel && <p className="combo-stock">{combo.remainingShortLabel}</p>}
                   <div className="ai-combo-footer">
                     <div className="ai-combo-stepper" aria-label={`${combo.name} quantity`}>
                       <button
@@ -1013,16 +963,13 @@ const Home = () => {
 
   const renderRecentlyOpened = (props) => {
     const limit = props.limit || 6;
-    const newRestaurants = restaurants
-      .filter(r => formatRating(r.rating) === 'New' || r.restaurantId > 5)
-      .slice(0, limit);
+    const newRestaurants = selectFreshRestaurants(restaurants, limit);
 
     return renderRestaurantRailSection({
       railKey: 'fresh',
       title: props.title || 'Fresh on the Block',
-      subtitle: props.subtitle || 'Discover newly onboarded dining spots in your neighborhood',
-      items: newRestaurants,
-      badge: { label: 'NEW', tone: 'new', icon: Sparkles }
+      subtitle: 'Explore restaurants on ZingBite',
+      items: newRestaurants
     });
   };
 
@@ -1035,22 +982,27 @@ const Home = () => {
     return renderRestaurantRailSection({
       railKey: 'featured',
       title: props.title || 'Top Curated Picks',
-      subtitle: props.subtitle || 'Highest-rated culinary spots in your area',
+      subtitle: 'Highly rated restaurants',
       items: featured,
       badge: { label: 'TOP PICK', tone: 'top', icon: Award }
     });
   };
 
   const renderNeighborhoodTrends = (props) => {
-    const trending = [...restaurants]
+    const nearby = homeCustomerCoords ? restaurants.filter(restaurant => {
+      const distance = calculateDistanceKm(homeCustomerCoords, restaurant);
+      return distance != null && distance <= (Number(props.radiusKm) || 5);
+    }) : [];
+    const trending = nearby.length ? nearby : [...restaurants];
+    const ranked = trending
       .sort((a, b) => (b.totalOrders || b.reviewCount || b.rating || 0) - (a.totalOrders || a.reviewCount || a.rating || 0))
       .slice(0, 8);
 
     return renderRestaurantRailSection({
       railKey: 'trending',
-      title: props.title || 'Trending Near You',
-      subtitle: props.subtitle || 'Most loved culinary spots with fast delivery and high demand',
-      items: trending,
+      title: nearby.length ? (props.title || 'Trending Near You') : 'Trending restaurants',
+      subtitle: nearby.length ? 'Popular choices around your location' : 'Popular choices across ZingBite',
+      items: ranked,
       badge: { label: 'POPULAR', tone: 'popular', icon: Flame }
     });
   };
@@ -1084,7 +1036,7 @@ const Home = () => {
               value={sortBy}
               onChange={setSortBy}
               options={RESTAURANT_SORT_OPTIONS}
-              ariaLabel="Sort nearby restaurants"
+              ariaLabel="Sort restaurants"
             />
           </div>
         )}
@@ -1093,7 +1045,7 @@ const Home = () => {
           <h2>
             {isSearch && debouncedSearchQuery.trim()
               ? `Search Results for "${debouncedSearchQuery}"`
-              : 'Restaurants near you'}
+              : 'Browse restaurants'}
           </h2>
           {!loading && !error && (
             <span className="section-count">
@@ -1141,7 +1093,7 @@ const Home = () => {
                     className="restaurant-load-card"
                     aria-label={`Load more restaurants, ${remainingRestaurants} left`}
                   >
-                    <span className="restaurant-load-kicker">More nearby picks</span>
+                    <span className="restaurant-load-kicker">More restaurants</span>
                     <strong>Load more</strong>
                     <span>{remainingRestaurants} restaurants left</span>
                     <ArrowRight className="restaurant-load-icon" size={22} />
@@ -1252,47 +1204,24 @@ const Home = () => {
   };
 
   const renderStatsCounter = (props) => {
+    const stats = [
+      [props.restaurantsCount, 'Restaurant partners', Award],
+      [props.customersCount, 'Customers', Users],
+      [props.deliveriesCount, 'Deliveries', ShoppingBag]
+    ].filter(([value]) => value != null && String(value).trim() && Number.isInteger(Number(value)) && Number(value) >= 0);
+    if (!stats.length) return null;
     return (
-      <ScrollReveal>
-        <div className="stats-bar" style={{ marginTop: '32px', marginBottom: '32px' }}>
-          <div className="stat-item">
-            <div className="stat-icon"><Award size={22} /></div>
+      <div className="stats-bar" aria-label="ZingBite statistics" style={{ marginBlock: '32px' }}>
+        {stats.map(([value, label, Icon]) => (
+          <div className="stat-item" key={label}>
+            <div className="stat-icon"><Icon size={22} /></div>
             <div className="stat-info">
-              <span className="stat-number">
-                <AnimatedCounter target={props.restaurantsCount || 200} suffix="+" />
-              </span>
-              <span className="stat-label">Restaurant Partners</span>
+              <span className="stat-number">{Number(value).toLocaleString('en-IN')}</span>
+              <span className="stat-label">{label}</span>
             </div>
           </div>
-          <div className="stat-item">
-            <div className="stat-icon"><Users size={22} /></div>
-            <div className="stat-info">
-              <span className="stat-number">
-                <AnimatedCounter target={(props.customersCount || 10000) / 1000} suffix="K+" />
-              </span>
-              <span className="stat-label">Happy Customers</span>
-            </div>
-          </div>
-          <div className="stat-item">
-            <div className="stat-icon"><MapPin size={22} /></div>
-            <div className="stat-info">
-              <span className="stat-number">
-                <AnimatedCounter target={25} suffix="+" />
-              </span>
-              <span className="stat-label">Cities Covered</span>
-            </div>
-          </div>
-          <div className="stat-item">
-            <div className="stat-icon"><Clock size={22} /></div>
-            <div className="stat-info">
-              <span className="stat-number">
-                <AnimatedCounter target={28} suffix=" min" />
-              </span>
-              <span className="stat-label">Avg. Delivery Time</span>
-            </div>
-          </div>
-        </div>
-      </ScrollReveal>
+        ))}
+      </div>
     );
   };
 
@@ -1453,7 +1382,7 @@ const Home = () => {
           border-radius: 999px;
           padding: 0 24px;
           font-size: 0.92rem;
-          font-weight: 800;
+          font-weight: var(--font-weight-title);
           text-decoration: none;
           transition: background-color 220ms ease, border-color 220ms ease, color 220ms ease, transform 240ms var(--ease-premium), box-shadow 240ms ease;
         }
@@ -1494,6 +1423,30 @@ const Home = () => {
           color: #fff;
         }
 
+        .ai-combos-grid .ai-combo-card { height: auto; min-width: 0; }
+        .ai-combo-card .ai-combo-body {
+          background: #211b19;
+          color: #fff;
+          padding: 18px;
+          gap: 14px;
+          max-height: none;
+        }
+        .ai-combo-card .ai-combo-title-block h4 { font-size: 1.23rem; line-height: 1.3; overflow-wrap: anywhere; }
+        .ai-combo-card .ai-combo-price strong { font-size: 1.2rem; }
+        .ai-combo-card .ai-combo-stat-grid { display: flex; flex-wrap: wrap; gap: 8px 16px; }
+        .ai-combo-card .ai-combo-stat-grid > span {
+          display: flex; flex-wrap: wrap; gap: 5px; padding: 0; background: none; border: none;
+        }
+        .ai-combo-card .ai-combo-stat-grid :is(strong,small),
+        .ai-combo-card .ai-combo-pack-title, .ai-combo-card .combo-stock,
+        .ai-combo-card .ai-combo-price span { font-size: .9rem; color: #f6dfcb; }
+        .ai-combo-card .ai-combo-pack-list { display: grid; grid-template-columns: 1fr; gap: 8px; }
+        .ai-combo-card .ai-combo-pack-list span { font-size: 1rem; white-space: normal; line-height: 1.45; color: #fff; }
+        .ai-combo-card .ai-combo-stepper button, .ai-combo-card button { min-height: 44px; min-width: 44px; font-size: .95rem; }
+        .ai-combo-card button:focus-visible { outline: 3px solid white; outline-offset: 2px; }
+        .ai-combo-card .ai-combo-action { font-size: 1rem; }
+        .ai-combo-card .ai-combo-footer { flex-wrap: wrap; gap: 12px; }
+
         /* ===== STATS BAR ===== */
         .stats-bar {
           display: flex;
@@ -1503,8 +1456,9 @@ const Home = () => {
           width: 92%;
           margin: -32px auto 32px;
           padding: 24px 32px;
-          background: rgba(255,255,255,0.95);
-          border: 1px solid rgba(247,55,79,0.08);
+          background: var(--bg-card);
+          color: var(--text-primary);
+          border: 1px solid var(--border-light);
           border-radius: var(--radius-lg);
           box-shadow: 0 8px 30px rgba(28,28,28,0.06);
           position: relative;
@@ -1532,16 +1486,16 @@ const Home = () => {
           display: flex;
           flex-direction: column;
         }
-        .stat-number {
-          font-family: 'Outfit', sans-serif;
+        .stats-bar .stat-number {
+          font-family: var(--font-display);
           font-size: 1.4rem;
-          font-weight: 800;
+          font-weight: var(--font-weight-control);
           color: var(--text-primary);
           line-height: 1.2;
         }
-        .stat-label {
-          font-size: 0.82rem;
-          color: var(--text-muted);
+        .stats-bar .stat-label {
+          font-size: .94rem;
+          color: var(--text-secondary);
           font-weight: 500;
         }
 
@@ -1568,7 +1522,7 @@ const Home = () => {
           color: #fff;
           border-radius: 999px;
           padding: 10px 18px;
-          font-weight: 800;
+          font-weight: var(--font-weight-control);
           cursor: pointer;
           transition: background var(--transition-fast), transform var(--transition-fast);
         }
@@ -1649,7 +1603,7 @@ const Home = () => {
           border: 1px solid rgba(255,255,255,0.12);
           box-shadow: 0 10px 20px rgba(0,0,0,0.18);
           font-size: 0.72rem;
-          font-weight: 900;
+          font-weight: var(--font-weight-control);
           text-transform: uppercase;
           white-space: nowrap;
         }
@@ -1752,12 +1706,12 @@ const Home = () => {
         .restaurant-load-kicker {
           color: var(--brand-red);
           font-size: 0.78rem;
-          font-weight: 900;
+          font-weight: var(--font-weight-control);
           text-transform: uppercase;
           letter-spacing: 0;
         }
         .restaurant-load-card strong {
-          font-family: 'Outfit', sans-serif;
+          font-family: var(--font-display);
           font-size: 1.45rem;
           line-height: 1.05;
         }
@@ -1840,14 +1794,14 @@ const Home = () => {
           margin-bottom: 7px;
           color: var(--brand-red);
           font-size: 0.78rem;
-          font-weight: 900;
+          font-weight: var(--font-weight-control);
           text-transform: uppercase;
           letter-spacing: 0;
         }
         .ai-combos-title {
-          font-family: 'Outfit', sans-serif;
+          font-family: var(--font-display);
           font-size: clamp(1.25rem, 2vw, 1.65rem);
-          font-weight: 900;
+          font-weight: var(--font-weight-title);
           line-height: 1.12;
           color: var(--text-primary);
           margin: 0;
@@ -1870,7 +1824,7 @@ const Home = () => {
           background: rgba(23,168,107,0.1);
           border: 1px solid rgba(23,168,107,0.18);
           font-size: 0.78rem;
-          font-weight: 900;
+          font-weight: var(--font-weight-control);
           white-space: nowrap;
         }
         .ai-combos-grid {
@@ -1959,7 +1913,7 @@ const Home = () => {
           min-height: 34px;
           border-radius: 999px;
           font-size: 0.74rem;
-          font-weight: 900;
+          font-weight: var(--font-weight-control);
           box-shadow: 0 10px 26px rgba(0,0,0,0.18);
         }
         .ai-combo-discount {
@@ -2045,7 +1999,7 @@ const Home = () => {
           color: #fffaf3;
           font-family: Georgia, 'Times New Roman', serif;
           font-size: clamp(1.12rem, 1.8vw, 1.38rem);
-          font-weight: 900;
+          font-weight: var(--font-weight-title);
           line-height: 1.06;
           overflow-wrap: anywhere;
         }
@@ -2059,7 +2013,7 @@ const Home = () => {
           color: #ffd77c;
           font-family: Georgia, 'Times New Roman', serif;
           font-size: clamp(1rem, 1.5vw, 1.18rem);
-          font-weight: 900;
+          font-weight: var(--font-weight-title);
           line-height: 1;
           white-space: nowrap;
         }
@@ -2068,7 +2022,7 @@ const Home = () => {
           margin-top: 4px;
           color: rgba(255,250,243,0.44);
           font-size: 0.72rem;
-          font-weight: 900;
+          font-weight: var(--font-weight-title);
           text-decoration: line-through;
           white-space: nowrap;
         }
@@ -2102,8 +2056,8 @@ const Home = () => {
         }
         .ai-combo-stat-grid small {
           color: rgba(255,250,243,0.68);
-          font-size: 0.64rem;
-          font-weight: 800;
+          font-size: 0.8125rem;
+          font-weight: var(--font-weight-control);
           line-height: 1.1;
         }
         .ai-combo-pack-title {
@@ -2112,7 +2066,7 @@ const Home = () => {
           gap: 8px;
           color: #fffaf3;
           font-size: 0.76rem;
-          font-weight: 900;
+          font-weight: var(--font-weight-title);
         }
         .ai-combo-pack-title svg {
           color: var(--combo-accent);
@@ -2132,7 +2086,7 @@ const Home = () => {
           min-width: 0;
           color: rgba(255,250,243,0.84);
           font-size: 0.72rem;
-          font-weight: 850;
+          font-weight: var(--font-weight-control);
           line-height: 1.22;
         }
         .ai-combo-pack-list svg {
@@ -2150,8 +2104,8 @@ const Home = () => {
           flex-wrap: wrap;
           gap: 6px;
           color: rgba(255,250,243,0.78);
-          font-size: 0.68rem;
-          font-weight: 900;
+          font-size: 0.8125rem;
+          font-weight: var(--font-weight-control);
           margin-top: -1px;
         }
         .ai-combo-claim-row span {
@@ -2357,14 +2311,14 @@ const Home = () => {
           margin-bottom: 6px;
           color: var(--brand-red);
           font-size: 0.78rem;
-          font-weight: 800;
+          font-weight: var(--font-weight-control);
           text-transform: uppercase;
           letter-spacing: 0;
         }
         .vibe-title {
-          font-family: 'Outfit', sans-serif;
+          font-family: var(--font-display);
           font-size: clamp(1.25rem, 2vw, 1.65rem);
-          font-weight: 800;
+          font-weight: var(--font-weight-title);
           line-height: 1.15;
           margin: 0;
           color: var(--text-primary);
@@ -2386,7 +2340,7 @@ const Home = () => {
           color: #15875a;
           border: 1px solid rgba(23,168,107,0.18);
           font-size: 0.78rem;
-          font-weight: 800;
+          font-weight: var(--font-weight-control);
         }
         [data-theme="dark"] .vibe-live-pill {
           color: #55d69c;
@@ -2552,7 +2506,7 @@ const Home = () => {
           border: 1px solid rgba(255,146,87,0.34);
           box-shadow: inset 0 0 0 1px rgba(255,255,255,0.05), 0 12px 26px rgba(0,0,0,0.22);
           font-size: 0.9rem;
-          font-weight: 900;
+          font-weight: var(--font-weight-control);
           white-space: nowrap;
         }
         .vibe-craving-pill svg {
@@ -2613,9 +2567,9 @@ const Home = () => {
         }
         .vibe-cuisine-label {
           color: #ff8b36;
-          font-family: 'Outfit', sans-serif;
+          font-family: var(--font-display);
           font-size: 0.9rem;
-          font-weight: 900;
+          font-weight: var(--font-weight-control);
           text-transform: uppercase;
           letter-spacing: 0;
           line-height: 1;
@@ -2625,7 +2579,7 @@ const Home = () => {
           color: #fff9ed;
           font-family: Georgia, 'Times New Roman', serif;
           font-size: 1.42rem;
-          font-weight: 900;
+          font-weight: var(--font-weight-title);
           line-height: 1.04;
           text-shadow: 0 8px 24px rgba(0,0,0,0.42);
           max-width: 230px;
@@ -2649,9 +2603,9 @@ const Home = () => {
           background: rgba(0,0,0,0.38);
           border: 1px solid rgba(255,255,255,0.1);
           box-shadow: inset 0 0 0 1px rgba(255,255,255,0.03);
-          font-family: 'Outfit', sans-serif;
+          font-family: var(--font-display);
           font-size: 0.85rem;
-          font-weight: 900;
+          font-weight: var(--font-weight-control);
           white-space: nowrap;
         }
         .vibe-card-stats svg {
@@ -2842,16 +2796,16 @@ const Home = () => {
           color: var(--brand-red);
           background: rgba(247,55,79,0.08);
           font-size: 0.72rem;
-          font-weight: 900;
+          font-weight: var(--font-weight-control);
           text-transform: uppercase;
           letter-spacing: 0;
         }
         .category-sheet-header h3 {
           margin: 9px 0 4px;
           color: var(--text-primary);
-          font-family: 'Outfit', sans-serif;
+          font-family: var(--font-display);
           font-size: clamp(1.5rem, 3vw, 2.2rem);
-          font-weight: 900;
+          font-weight: var(--font-weight-title);
           line-height: 1.05;
         }
         .category-sheet-header p {
@@ -2967,7 +2921,7 @@ const Home = () => {
           border-radius: 7px;
           background: rgba(10,10,12,0.72);
           font-size: 0.58rem;
-          font-weight: 900;
+          font-weight: var(--font-weight-control);
         }
         .category-menu-diet.veg { color: #7ce083; }
         .category-menu-diet.nonveg { color: #ff7a84; }
@@ -3010,7 +2964,7 @@ const Home = () => {
           gap: 4px;
           color: #ffe082;
           font-size: 0.74rem;
-          font-weight: 800;
+          font-weight: var(--font-weight-control);
         }
         .category-menu-price {
           color: #fff;
@@ -3084,7 +3038,7 @@ const Home = () => {
         .category-menu-empty strong {
           color: var(--text-primary);
           font-size: 1rem;
-          font-weight: 900;
+          font-weight: var(--font-weight-control);
         }
         .category-menu-empty span,
         .category-menu-loading span {
@@ -3109,7 +3063,7 @@ const Home = () => {
           background: rgba(16,16,18,0.96);
           border: 1px solid rgba(247,55,79,0.28);
           box-shadow: 0 16px 34px rgba(0,0,0,0.28);
-          font-weight: 800;
+          font-weight: var(--font-weight-control);
         }
         .category-cart-toast svg {
           color: var(--brand-red);
@@ -3147,9 +3101,9 @@ const Home = () => {
         .category-conflict-modal h3 {
           margin: 0 0 8px;
           color: var(--text-primary);
-          font-family: 'Outfit', sans-serif;
+          font-family: var(--font-display);
           font-size: 1.25rem;
-          font-weight: 900;
+          font-weight: var(--font-weight-title);
         }
         .category-conflict-modal p {
           margin: 0;
@@ -3168,7 +3122,7 @@ const Home = () => {
           border-radius: 12px;
           font-family: inherit;
           font-size: 0.9rem;
-          font-weight: 900;
+          font-weight: var(--font-weight-control);
           cursor: pointer;
           transition: transform 0.22s var(--ease-premium), box-shadow 0.22s var(--ease-premium), border-color 0.22s var(--ease-premium);
         }
@@ -3269,7 +3223,6 @@ const Home = () => {
         categoryMenuItems={categoryMenuItems}
         categoryMenuLoading={categoryMenuLoading}
         categoryMenuError={categoryMenuError}
-        fallbackImage={CATEGORY_DISH_FALLBACK_IMAGE}
         closeCategoryMenu={closeCategoryMenu}
         handleCategoryAddClick={handleCategoryAddClick}
         handleCategoryWishlistClick={handleCategoryWishlistClick}

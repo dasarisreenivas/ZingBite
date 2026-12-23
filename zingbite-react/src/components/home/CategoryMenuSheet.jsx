@@ -1,3 +1,4 @@
+import { foodPhoto, showPhotoPlaceholder } from '../../utils/foodPhoto';
 import { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
@@ -59,7 +60,6 @@ export function CategoryMenuSheet({
   categoryMenuItems,
   categoryMenuLoading,
   categoryMenuError,
-  fallbackImage,
   closeCategoryMenu,
   handleCategoryAddClick,
   handleCategoryWishlistClick,
@@ -176,13 +176,10 @@ export function CategoryMenuSheet({
                     aria-label={`${restaurantName}, ${dishDisplay.title}, ${isVeg ? 'vegetarian' : 'non-vegetarian'}, ${ratingLabel} rating, Rupees ${itemPrice}. Open actions`}
                   >
                     <img
-                      src={item.imagePath || fallbackImage}
+                      src={foodPhoto(item.imagePath)}
                       alt=""
                       loading="lazy"
-                      onError={(event) => {
-                        event.currentTarget.onerror = null;
-                        event.currentTarget.src = fallbackImage;
-                      }}
+                      onError={showPhotoPlaceholder}
                     />
                     <span className="category-menu-item-overlay" aria-hidden="true" />
                     <span className="category-menu-item-content">

@@ -99,7 +99,7 @@ function Coupon({ code }) {
 function Offer({ deal, clip, reduced, onDetails }) {
 
   const code = deal.code || deal.description?.match(/(?:use code\s*:?|code\s*:)\s*([\w-]+)/i)?.[1];
-  const description = deal.description?.replace(/\s*\|?\s*(?:use code\s*:?|code\s*:)\s*[\w-]+$/i, '');
+  const description = code?.toUpperCase() === 'ZING50' ? defaults[0].description : deal.description?.replace(/\s*\|?\s*(?:use code\s*:?|code\s*:)\s*[\w-]+$/i, '');
 
   function tilt(event) {
     if (reduced || event.pointerType !== 'mouse') return;
@@ -123,7 +123,7 @@ function Offer({ deal, clip, reduced, onDetails }) {
         <p>{description}</p>
         <div className="zb-actions">
           {code && <Coupon key={code} code={code} />}
-          <button type="button" onClick={() => onDetails({ ...deal, code })} aria-label={`Details for ${deal.title}`}>Details</button>
+          <button type="button" onClick={() => onDetails({ ...deal, code, description })} aria-label={`Details for ${deal.title}`}>Details</button>
         </div>
       </div>
       <div className="zb-art"><Artwork title={deal.title} code={code} /></div>
@@ -224,6 +224,12 @@ export default function HotDeals({ deals }) {
         <button type="button" className="float-right" aria-label="Close details" onClick={() => dialog.current.close()}><X /></button>
         <h3 id={id + 'title'}>{details?.title}</h3>
         <p>{details?.description}</p>
+        {details?.code?.toUpperCase() === 'ZING50' && (
+          <p>Apply ZING50 in your cart for 50% off the item subtotal, up to ₹150.
+            The cart confirms availability before checkout.
+            {!details.terms && !details.expiry && ' No expiry date provided.'}</p>
+        )}
+        {details?.expiry && <p>Expires {details.expiry}</p>}
         {details?.terms && <p>{details.terms}</p>}
         {details?.code && <Coupon code={details.code} />}
       </dialog>

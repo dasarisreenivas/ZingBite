@@ -1,11 +1,10 @@
+import { foodPhoto, showPhotoPlaceholder } from '../../utils/foodPhoto';
 import { useState } from 'react';
 import { Star, Flame, Heart } from 'lucide-react';
 import { QuantityStepper, ClickSpark } from '../ui';
 import { getMenuItemDisplayText, isVegDish } from '../../utils/menuDisplay';
 import './MenuItemCard.css';
 
-const DEFAULT_DISH_IMAGE =
-  'https://images.unsplash.com/photo-1546069901-ba9599a7e63c?q=80&w=1760&auto=format&fit=crop';
 
 const isDrinkItem = (item) => {
   const drinkKeywords = [
@@ -144,14 +143,11 @@ export default function MenuItemCard({
       {/* ── Left Area: Full-Bleed Image (~45% Desktop / ~38% Mobile) ── */}
       <div className="menu-card-media">
         <img
-          src={item.imagePath || DEFAULT_DISH_IMAGE}
+          src={foodPhoto(item.imagePath)}
           alt={dishDisplay.title}
           className="menu-card-img"
           loading="lazy"
-          onError={(e) => {
-            e.currentTarget.onerror = null;
-            e.currentTarget.src = DEFAULT_DISH_IMAGE;
-          }}
+          onError={showPhotoPlaceholder}
         />
 
         {/* Floating Heart Wishlist Button */}

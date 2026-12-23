@@ -1,3 +1,4 @@
+import ProfileMenu from '../components/ProfileMenu';
 import React, { useState, useEffect, useContext, useRef, useCallback } from 'react';
 import { useParams, useNavigate, useLocation } from 'react-router-dom';
 import axios from 'axios';
@@ -516,6 +517,7 @@ const InfoPage = () => {
       case 'help-faq':
         return (
           <div className="info-content-pane">
+            {user && <ProfileMenu />}
             <h2>Help &amp; Support</h2>
             <p className="section-desc">Frequently Asked Questions. If you can't find your answer here, please contact customer support.</p>
 
@@ -528,11 +530,11 @@ const InfoPage = () => {
                 { q: "How do I update my profile details?", a: "Log into your account, click on your profile/user icon in the Header, and update your delivery address or contact number." }
               ].map((faq, i) => (
                 <div key={i} className={`faq-item ${openFaq === i ? 'open' : ''}`}>
-                  <button onClick={() => toggleFaq(i)} className="faq-question">
+                  <button onClick={() => toggleFaq(i)} className="faq-question" aria-expanded={openFaq === i} aria-controls={'answer-' + i}>
                     <span>{faq.q}</span>
                     <ChevronDown size={18} className="faq-chevron" />
                   </button>
-                  <div className="faq-answer">
+                  <div className="faq-answer" id={'answer-' + i} hidden={openFaq !== i}>
                     <p>{faq.a}</p>
                   </div>
                 </div>
@@ -792,6 +794,20 @@ const InfoPage = () => {
           min-height: 500px;
         }
 
+        body .info-page-layout:has(.faq-list),
+        body .info-page-layout .faq-item,
+        body .info-page-layout .faq-question {
+          background: var(--bg-card) !important;
+          color: var(--text-primary);
+        }
+        body .info-page-layout .faq-answer { background: var(--bg-surface); }
+        body .info-page-layout .faq-answer p { color: var(--text-primary); }
+        body .info-page-layout .faq-question { min-height: 48px; text-align: left; }
+        body .info-page-layout .faq-question:focus-visible { outline: 3px solid var(--brand-red); outline-offset: -4px; }
+        @media (max-width: 540px) {
+          body .info-page-layout:has(.faq-list) { padding: 16px; }
+        }
+
         /* Styles for inner content elements */
         .info-content-pane h2 {
           font-size: 2rem;
@@ -949,9 +965,9 @@ const InfoPage = () => {
           max-width: 12ch;
           margin: 0 auto 20px;
           color: var(--text-primary);
-          font-family: 'Outfit', sans-serif;
+          font-family: var(--font-display);
           font-size: clamp(3rem, 6vw, 6rem);
-          font-weight: 800;
+          font-weight: var(--font-weight-title);
           letter-spacing: -0.04em;
           line-height: 0.96;
           text-wrap: balance;
@@ -1038,7 +1054,7 @@ const InfoPage = () => {
         .leadership-card-content h3 {
           margin: 0 0 4px;
           color: #fff;
-          font-family: 'Outfit', sans-serif;
+          font-family: var(--font-display);
           font-size: clamp(1.25rem, 1.8vw, 1.65rem);
           font-weight: 700;
           letter-spacing: -0.025em;
@@ -1155,7 +1171,7 @@ const InfoPage = () => {
           background: rgba(247,55,79,0.035);
         }
         .faq-item.open .faq-answer {
-          max-height: 200px;
+          max-height: none;
           border-top: 1px solid var(--border-light);
         }
         .faq-answer p {

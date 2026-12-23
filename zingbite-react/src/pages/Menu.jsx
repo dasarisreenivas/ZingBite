@@ -1,3 +1,4 @@
+import { foodPhoto, showPhotoPlaceholder } from '../utils/foodPhoto';
 import { useContext, useEffect, useMemo, useState, useCallback, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { useSearchParams, Link, useNavigate } from 'react-router-dom';
@@ -28,7 +29,6 @@ import { getWebSocketHost } from '../utils/api';
 import MenuItemCard from '../components/menu/MenuItemCard';
 
 const DEFAULT_RESTAURANT_IMAGE = 'https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?q=80&w=2070&auto=format&fit=crop';
-const DEFAULT_DISH_IMAGE = 'https://images.unsplash.com/photo-1546069901-ba9599a7e63c?q=80&w=1760&auto=format&fit=crop';
 
 const Menu = () => {
   const navigate = useNavigate();
@@ -581,13 +581,10 @@ const Menu = () => {
         aria-label={`${dishDisplay.title}, ${ratingLabel} rating, ₹${item.price}. Open actions`}
       >
         <img
-          src={item.imagePath || DEFAULT_DISH_IMAGE}
+          src={foodPhoto(item.imagePath)}
           alt=""
           loading="lazy"
-          onError={(event) => {
-            event.currentTarget.onerror = null;
-            event.currentTarget.src = DEFAULT_DISH_IMAGE;
-          }}
+          onError={showPhotoPlaceholder}
         />
         <span className="recent-order-card-overlay" aria-hidden="true"></span>
         <span className="recent-order-card-content">
@@ -796,9 +793,9 @@ const Menu = () => {
           gap: 10px;
         }
         .menu-section-title {
-          font-family: 'Outfit', sans-serif;
+          font-family: var(--font-display);
           font-size: 1.6rem;
-          font-weight: 800;
+          font-weight: var(--font-weight-title);
           color: var(--menu-text-primary);
           margin: 0;
           letter-spacing: -0.3px;
@@ -828,7 +825,7 @@ const Menu = () => {
         .hero-overlay { position: absolute; inset: 0; background: linear-gradient(to top, rgba(0,0,0,0.85) 15%, rgba(0,0,0,0.35) 100%); display: flex; flex-direction: column; justify-content: center; align-items: center; padding: 24px 32px; color: white; z-index: 3; text-align: center; }
         .hero-overlay::before { content: ''; position: absolute; inset: 0; background: radial-gradient(ellipse at 50% 80%, rgba(247,55,79,0.12) 0%, transparent 60%); }
         .hero-content-card { position: relative; max-width: 720px; width: 100%; }
-        .hero-content-card h1 { font-family: 'Outfit', sans-serif; font-size: 2.5rem; font-weight: 800; margin: 0 0 8px; color: #fff; text-shadow: 0 2px 8px rgba(0,0,0,0.5); letter-spacing: -0.5px; }
+        .hero-content-card h1 { font-family: var(--font-display); font-size: 2.5rem; font-weight: var(--font-weight-title); margin: 0 0 8px; color: #fff; text-shadow: 0 2px 8px rgba(0,0,0,0.5); letter-spacing: -0.5px; }
         .hero-info-row { display: flex; align-items: center; justify-content: center; gap: 16px; font-size: 0.9rem; color: rgba(255,255,255,0.95); flex-wrap: wrap; margin-bottom: 12px; }
         .hero-info-item { display: flex; align-items: center; gap: 5px; }
         .hero-separator { color: rgba(255,255,255,0.45); }
@@ -982,7 +979,7 @@ const Menu = () => {
           justify-content: space-between;
           gap: 6px;
           font-size: 0.72rem;
-          font-weight: 800;
+          font-weight: var(--font-weight-control);
           text-shadow: 0 2px 5px rgba(0,0,0,0.75);
         }
         .recent-order-card-rating {
@@ -1043,14 +1040,14 @@ const Menu = () => {
 
         .zingbite-promise-section { margin-top: 64px; border-top: 1px solid var(--menu-divider); padding-top: 48px; }
         .promise-header { text-align: center; margin-bottom: 36px; }
-        .promise-subtitle { font-size: 0.8rem; font-weight: 800; color: #F7374F; text-transform: uppercase; letter-spacing: 1px; }
-        .promise-title { font-family: 'Outfit', sans-serif; font-size: 2.2rem; font-weight: 800; color: var(--menu-text-primary); margin: 6px 0 0; letter-spacing: -0.5px; }
+        .promise-subtitle { font-size: 0.8rem; font-weight: var(--font-weight-title); color: #F7374F; text-transform: uppercase; letter-spacing: 1px; }
+        .promise-title { font-family: var(--font-display); font-size: 2.2rem; font-weight: var(--font-weight-title); color: var(--menu-text-primary); margin: 6px 0 0; letter-spacing: -0.5px; }
         .promise-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 24px; margin-bottom: 20px; }
         .promise-card { background: var(--menu-bg-card); border: 1px solid var(--menu-border); border-radius: 20px; padding: 32px 24px; text-align: center; transition: all 0.3s var(--ease-premium); box-shadow: var(--menu-shadow); }
         .promise-card:hover { transform: translateY(-6px); box-shadow: var(--menu-shadow-hover); border-color: rgba(247,55,79,0.15); }
         .promise-icon-wrapper { width: 56px; height: 56px; border-radius: 16px; background: rgba(247,55,79,0.08); color: #F7374F; display: flex; align-items: center; justify-content: center; margin: 0 auto 20px; transition: transform 0.3s ease; }
         .promise-card:hover .promise-icon-wrapper { transform: scale(1.1) rotate(-4deg); }
-        .promise-card h3 { font-family: 'Outfit', sans-serif; font-size: 1.2rem; font-weight: 700; color: var(--menu-text-primary); margin: 0 0 10px; }
+        .promise-card h3 { font-family: var(--font-display); font-size: 1.2rem; font-weight: 700; color: var(--menu-text-primary); margin: 0 0 10px; }
         .promise-card p { font-size: 0.88rem; color: var(--menu-text-secondary); line-height: 1.6; margin: 0; }
 
         .skeleton {
@@ -1136,7 +1133,7 @@ const Menu = () => {
           color: #fff;
           box-shadow: 0 12px 40px rgba(0, 0, 0, 0.15);
           margin-bottom: 24px;
-          font-family: 'Outfit', sans-serif;
+          font-family: var(--font-display);
           position: relative;
           overflow: hidden;
         }
@@ -1160,7 +1157,7 @@ const Menu = () => {
         }
         .group-title {
           font-size: 1.25rem;
-          font-weight: 800;
+          font-weight: var(--font-weight-title);
           letter-spacing: -0.3px;
           background: linear-gradient(90deg, #ff8a9a, #f7374f);
           -webkit-background-clip: text;
@@ -1170,7 +1167,7 @@ const Menu = () => {
           background: rgba(247, 55, 79, 0.15);
           color: #ffcbd1;
           font-size: 0.72rem;
-          font-weight: 800;
+          font-weight: var(--font-weight-control);
           padding: 3px 8px;
           border-radius: 6px;
           text-transform: uppercase;
@@ -1256,7 +1253,7 @@ const Menu = () => {
         }
         .room-code-value {
           font-size: 1.5rem;
-          font-weight: 800;
+          font-weight: var(--font-weight-control);
           letter-spacing: 2px;
           color: #ffcbd1;
         }
@@ -1284,8 +1281,8 @@ const Menu = () => {
           box-shadow: 0 0 8px #4bcf56;
         }
         .participant-host-tag {
-          font-size: 0.65rem;
-          font-weight: 800;
+          font-size: 0.8125rem;
+          font-weight: var(--font-weight-control);
           background: #ffb703;
           color: #000;
           padding: 2px 5px;
@@ -1342,7 +1339,7 @@ const Menu = () => {
         .group-cart-total {
           display: flex;
           justify-content: space-between;
-          font-weight: 800;
+          font-weight: var(--font-weight-title);
           font-size: 1rem;
           color: #fff;
           margin-top: 12px;
@@ -1408,7 +1405,7 @@ const Menu = () => {
         }
         .modal-title {
           font-size: 1.3rem;
-          font-family: 'Outfit', sans-serif;
+          font-family: var(--font-display);
           font-weight: 700;
           margin: 0 0 10px;
           color: var(--menu-text-primary);
@@ -1524,7 +1521,7 @@ const Menu = () => {
                 <span className="hero-info-item"><MapPin size={14} /> {restAddress}</span>
               </div>
               <p className="cuisine-tag">Cuisines: <strong>{restCuisine}</strong></p>
-              <div className="promo-tag"><Flame size={14} /> ZINGBITE50: 50% OFF up to &#8377;100</div>
+              <div className="promo-tag"><Flame size={14} /> ZING50: 50% OFF up to &#8377;150</div>
             </div>
           </div>
           <div className="slideshow-dots">

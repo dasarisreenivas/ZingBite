@@ -110,7 +110,7 @@ function App() {
                             <Route path="/cart" element={<ProtectedRoute><Cart /></ProtectedRoute>} />
                             <Route path="/wishlist" element={<ProtectedRoute><Wishlist /></ProtectedRoute>} />
                             <Route path="/checkout" element={<ProtectedRoute><Checkout /></ProtectedRoute>} />
-                            <Route path="/profile" element={<ProtectedRoute><Profile /></ProtectedRoute>} />
+                            <Route path="/profile/:section?" element={<ProtectedRoute><Profile /></ProtectedRoute>} />
                             <Route path="/mail-inbox" element={<ProtectedRoute><Mailbox /></ProtectedRoute>} />
                             <Route path="/track-order" element={<ProtectedRoute><OrderTracking /></ProtectedRoute>} />
                             <Route path="/careers" element={<ProtectedRoute><CareerPortal /></ProtectedRoute>} />
@@ -129,8 +129,8 @@ function App() {
                       </React.Suspense>
                     </ErrorBoundary>
                   </main>
-                  <Footer />
                   <AIAssistant />
+                  <Footer />
                 </div>
               </Router>
             </CartProvider>

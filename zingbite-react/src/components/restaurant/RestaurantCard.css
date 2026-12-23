@@ -159,9 +159,9 @@
   background: rgba(10, 8, 13, 0.72);
   backdrop-filter: blur(4px);
   color: #ffffff;
-  font-family: 'Outfit', sans-serif;
+  font-family: var(--font-display);
   font-size: 1.1rem;
-  font-weight: 800;
+  font-weight: var(--font-weight-control);
   letter-spacing: 0.08em;
   text-transform: uppercase;
 }
@@ -183,9 +183,9 @@
   gap: 4px;
   padding: 4px 10px;
   border-radius: 9999px;
-  font-family: 'Outfit', sans-serif;
+  font-family: var(--font-display);
   font-size: 0.7rem;
-  font-weight: 850;
+  font-weight: var(--font-weight-control);
   letter-spacing: 0.04em;
   text-transform: uppercase;
   backdrop-filter: blur(8px);
@@ -293,9 +293,9 @@
   display: flex;
   align-items: center;
   gap: 6px;
-  font-family: 'Outfit', 'Inter', sans-serif;
+  font-family: var(--font-display);
   font-size: 0.72rem;
-  font-weight: 850;
+  font-weight: var(--font-weight-control);
   letter-spacing: 0.08em;
   text-transform: uppercase;
   line-height: 1;
@@ -324,9 +324,9 @@
 
 .restaurant-card-name {
   margin: 0;
-  font-family: 'Outfit', 'Inter', -apple-system, sans-serif;
+  font-family: var(--font-display);
   font-size: 1.25rem;
-  font-weight: 800;
+  font-weight: var(--font-weight-title);
   line-height: 1.2;
   letter-spacing: -0.02em;
   color: var(--text-heading);
@@ -366,9 +366,9 @@
 }
 
 .rating-score {
-  font-family: 'Outfit', sans-serif;
+  font-family: var(--font-display);
   font-size: 0.84rem;
-  font-weight: 800;
+  font-weight: var(--font-weight-control);
   color: var(--text-heading);
   line-height: 1;
 }
@@ -495,7 +495,7 @@
   gap: 6px;
   background-color: var(--brand-primary);
   color: #ffffff;
-  font-family: 'Outfit', 'Inter', sans-serif;
+  font-family: var(--font-display);
   font-size: 0.84rem;
   font-weight: 700;
   letter-spacing: 0.01em;
