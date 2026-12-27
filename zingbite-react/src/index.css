@@ -743,6 +743,47 @@ body textarea:focus {
   flex-direction: column;
 }
 
+.auth-success {
+  position: fixed;
+  z-index: 100;
+  inset: calc(96px + env(safe-area-inset-top)) 0 auto;
+  margin-inline: auto;
+  width: max-content;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 12px 20px;
+  border-radius: 32px;
+  background: #97132e;
+  color: white;
+  font-weight: 650;
+  box-shadow: 0 6px 24px #50091c30;
+  pointer-events: none;
+  animation: authConfirmation 2s both;
+}
+
+.auth-success + .route-motion-frame {
+  animation: authArrival 260ms cubic-bezier(.23, 1, .32, 1);
+}
+
+@keyframes authConfirmation {
+  0% { opacity: 0; transform: translateY(-8px) scale(.96); }
+  10%, 90% { opacity: 1; transform: none; }
+  100% { opacity: 0; transform: translateY(-8px); visibility: hidden; }
+}
+
+@keyframes authArrival {
+  from { opacity: .35; transform: translateY(10px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .auth-success {
+    transform: none !important;
+    animation-duration: 2s !important;
+  }
+  .auth-success + .route-motion-frame { animation: none; }
+}
+
 .route-motion-frame {
   width: 100%;
   flex: 1;

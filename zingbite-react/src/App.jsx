@@ -1,5 +1,6 @@
 import React, { useEffect } from 'react';
-import { BrowserRouter as Router, Routes, Route, useLocation } from 'react-router-dom';
+import { BrowserRouter as Router, Routes, Route, useLocation, useNavigationType } from 'react-router-dom';
+import { CircleCheck } from 'lucide-react';
 import { AuthProvider } from './context/AuthContext';
 import { CartProvider } from './context/CartContext';
 import { ModalProvider } from './context/ModalContext';
@@ -13,14 +14,15 @@ import ProtectedRoute from './components/ProtectedRoute';
 import ZingBiteLoader from './components/loader/ZingBiteLoader';
 import ErrorBoundary from './components/ErrorBoundary';
 import { trackPageView } from './utils/analytics';
+import { HomeIntro } from './pages/AuthLogo';
+import Login from './pages/Login';
+import Register from './pages/Register';
 
 const Home = React.lazy(() => import('./pages/Home'));
 const Menu = React.lazy(() => import('./pages/Menu'));
 const Restaurants = React.lazy(() => import('./pages/Restaurants'));
 const Cart = React.lazy(() => import('./pages/Cart'));
 const Checkout = React.lazy(() => import('./pages/Checkout'));
-const Login = React.lazy(() => import('./pages/Login'));
-const Register = React.lazy(() => import('./pages/Register'));
 const Info = React.lazy(() => import('./pages/Info'));
 const Profile = React.lazy(() => import('./pages/Profile'));
 const Mailbox = React.lazy(() => import('./pages/Mailbox'));
@@ -59,12 +61,34 @@ function InteractionFX() {
   return null;
 }
 
+function HomeEntry() {
+  return (
+    <>
+      <HomeIntro />
+      <React.Suspense fallback={null}>
+        <Home />
+      </React.Suspense>
+    </>
+  );
+}
+
 function RouteMotionFrame({ children }) {
   const location = useLocation();
+  const action = useNavigationType();
+  const success = action === 'PUSH' && location.state?.authSuccess;
+  const message = success === 'login' ? 'Signed in' : success === 'register' ? 'Account created' : '';
   return (
-    <div className="route-motion-frame" key={`${location.pathname}${location.search}`}>
-      {children}
-    </div>
+    <>
+      {message && (
+        <div key={location.key} className="auth-success" role="status">
+          <CircleCheck size={21} aria-hidden="true" />
+          {message}
+        </div>
+      )}
+      <div className="route-motion-frame" key={`${location.pathname}${location.search}`}>
+        {children}
+      </div>
+    </>
   );
 }
 
@@ -89,8 +113,8 @@ function App() {
                       <React.Suspense fallback={<ZingBiteLoader />}>
                         <RouteMotionFrame>
                           <Routes>
-                            <Route path="/" element={<Home />} />
-                            <Route path="/home" element={<Home />} />
+                            <Route path="/" element={<HomeEntry />} />
+                            <Route path="/home" element={<HomeEntry />} />
                             <Route path="/restaurants" element={<Restaurants />} />
                             <Route path="/menu" element={<Menu />} />
                             <Route path="/login" element={<Login />} />
