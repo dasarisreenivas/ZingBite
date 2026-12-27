@@ -13,7 +13,7 @@ describe('MorphSlider', () => {
     expect(slider).toBeInTheDocument();
 
     expect(screen.getByText('50% OFF')).toBeInTheDocument();
-    expect(screen.getByText(/up to ₹100 \| use code: zing50/i)).toBeInTheDocument();
+    expect(screen.getByText(/up to ₹150 \| use code: zing50/i)).toBeInTheDocument();
     expect(screen.getByText(/code zing50/i)).toBeInTheDocument();
   });
 

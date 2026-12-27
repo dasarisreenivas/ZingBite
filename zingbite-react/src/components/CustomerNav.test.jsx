@@ -27,7 +27,7 @@ it('submits trimmed restaurant searches and encodes query characters', () => {
 
 it('shows the delivery address and cart count in both navigation layouts', () => {
   const nav = setup({ user: { address: 'Bengaluru' }, count: 3 });
-  expect(nav.getByText('Bengaluru').closest('a')).toHaveAttribute('href', '/profile');
+  expect(nav.getByText('Bengaluru').closest('a')).toHaveAttribute('href', '/profile/delivery');
   expect(screen.getAllByText('3')).toHaveLength(2);
   expect(nav.getByText('Offers')).toHaveAttribute('href', '/home#offers');
   expect(nav.getByRole('link', { name: 'ZingBite home' })).toHaveTextContent(/^$/);

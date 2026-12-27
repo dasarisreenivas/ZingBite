@@ -1,8 +1,12 @@
 import { cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import axios from 'axios';
 import { BrowserRouter } from 'react-router-dom';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import RestaurantCard from './RestaurantCard';
+
+vi.mock('axios');
+vi.mocked(axios.get).mockResolvedValue({ data: [] });
 
 afterEach(cleanup);
 
@@ -21,6 +25,18 @@ const mockRestaurant = {
 };
 
 describe('RestaurantCard Component', () => {
+  test('calculates distance from customer coordinates instead of displaying a stale distance', () => {
+    render(
+      <BrowserRouter>
+        <RestaurantCard
+          restaurant={{ ...mockRestaurant, latitude: 13.01, longitude: 77 }}
+          customerCoords={{ lat: 13, lng: 77 }}
+        />
+      </BrowserRouter>
+    );
+    expect(screen.getByText('1.1 km')).toBeInTheDocument();
+  });
+
   test('renders restaurant name, eyebrow, cuisines, rating, and metadata dynamically', () => {
     render(
       <BrowserRouter>
@@ -43,7 +59,7 @@ describe('RestaurantCard Component', () => {
     // Metadata
     expect(screen.getByText(/25–30 min|25 mins|25 min/i)).toBeInTheDocument();
     expect(screen.getByText('₹99 – ₹499')).toBeInTheDocument();
-    expect(screen.getByText('2.4 km')).toBeInTheDocument();
+    expect(screen.queryByText(/\d+(\.\d+)? km/i)).not.toBeInTheDocument();
 
     // Description
     expect(screen.getByText(/authentic indian flavors/i)).toBeInTheDocument();
@@ -53,7 +69,7 @@ describe('RestaurantCard Component', () => {
     expect(screen.getByRole('link', { name: /view restaurant/i })).toBeInTheDocument();
   });
 
-  test('toggles wishlist and triggers onWishlist callback with ClickSpark', async () => {
+  test('toggles wishlist and triggers onWishlist callback', async () => {
     const user = userEvent.setup();
     const handleWishlist = vi.fn();
 
